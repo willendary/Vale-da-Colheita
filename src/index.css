@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'Nunito', system-ui, -apple-system, sans-serif;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-body);
+    background-color: #1e311a;
+    color: #fdf8ec;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+}
+
+/* Display typography class (keeps utility name compatible across HUD/modals) */
+.font-pixel {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.smooth-canvas {
+  image-rendering: auto;
+}
+
+/* Warm handcrafted timber & cream parchment UI surfaces */
+.hm-wood-panel {
+  background: linear-gradient(180deg, #fbf3df 0%, #f1e0bc 100%);
+  color: #362012;
+  border: 2px solid #5c3619;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 240, 0.9),
+    inset 0 0 0 2px rgba(186, 134, 72, 0.35),
+    0 8px 20px rgba(20, 12, 6, 0.38);
+}
+
+.hm-wood-dark {
+  background: linear-gradient(180deg, #6c4120 0%, #4d2c14 100%);
+  color: #fdf8ec;
+  border: 1.5px solid #2e1708;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 218, 168, 0.28),
+    0 4px 12px rgba(15, 9, 4, 0.42);
+}
+
+.hm-btn {
+  background: linear-gradient(180deg, #e59338 0%, #c8701d 100%);
+  color: #fffcf5;
+  border: 1.5px solid #592d0c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.55),
+    0 4px 10px rgba(28, 16, 8, 0.35);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease;
+}
+
+.hm-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.hm-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.hm-btn-green {
+  background: linear-gradient(180deg, #5da446 0%, #3d792d 100%);
+  color: #fffef9;
+  border: 1.5px solid #234919;
+  box-shadow:
+    inset 0 1px 0 rgba(196, 245, 168, 0.45),
+    0 4px 10px rgba(18, 34, 14, 0.38);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease;
+}
+
+.hm-btn-green:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.hm-btn-green:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.hm-btn-cream {
+  background: linear-gradient(180deg, #f8edd4 0%, #ead5ac 100%);
+  color: #3a2314;
+  border: 1.5px solid #8a5c32;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 245, 0.85),
+    0 2px 6px rgba(38, 22, 10, 0.16);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease;
+}
+
+.hm-btn-cream:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.hm-btn-cream:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.text-stroke-dark {
+  text-shadow:
+    0 1px 2px rgba(24, 14, 6, 0.85),
+    0 2px 6px rgba(24, 14, 6, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

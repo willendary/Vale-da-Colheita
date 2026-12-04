@@ -1,0 +1,6 @@
+{
+  "name": "Vale da Colheita",
+  "description": "Jogo completo de fazenda e vida social em pixel art nostálgico inspirado em Harvest Moon: Back to Nature, com estações dinâmicas, animais, vila interativa e suporte offline para dispositivos móveis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
