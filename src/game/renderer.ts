@@ -5,29 +5,34 @@ import {
   MAP_COLS,
   MAP_ROWS,
   SEASON_META,
+  TOOL_UPGRADE_COSTS,
   VILLAGERS,
   VILLAGER_LIST,
   ZONE_MAPS,
 } from './data';
-import { getFacingTile } from './engine';
+import { getFacingTile, getVillagerLocation } from './engine';
 import type {
   Animal,
+  Beehive,
   Direction,
   FarmPlot,
   GamePhase,
   ItemId,
+  MineNode,
+  OrchardTree,
   Season,
+  ToolId,
   VillagerId,
   WorldState,
   ZoneId,
 } from './types';
 
-// High-definition 2D illustrated tile unit (48px per tile -> 960x672 lush hand-painted world)
+// High-definition 2D illustrated tile unit (48px per tile -> 1536x1056 lush hand-painted 32x22 world)
 export const RENDER_TILE = 48;
 
 interface Particle {
   active: boolean;
-  kind: 'dirt' | 'water' | 'sparkle' | 'heart' | 'leaf' | 'coin' | 'steam' | 'weather' | 'smoke';
+  kind: 'dirt' | 'water' | 'sparkle' | 'heart' | 'leaf' | 'coin' | 'steam' | 'weather' | 'smoke' | 'ore';
   x: number;
   y: number;
   vx: number;
@@ -48,6 +53,14 @@ interface FloatingText {
   life: number;
   maxLife: number;
   color: string;
+}
+
+interface Footprint {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  zone: ZoneId;
 }
 
 const PARTICLE_POOL_SIZE = 120;
@@ -79,6 +92,8 @@ function roundRectPath(
 export class FarmRenderer {
   private particles: Particle[];
   private floatTexts: FloatingText[];
+  private footprints: Footprint[] = [];
+  private footprintTimer = 0;
   private particleCursor = 0;
   private textCursor = 0;
   private weatherTimer = 0;
@@ -86,6 +101,7 @@ export class FarmRenderer {
   private cameraX = 0;
   private cameraY = 0;
   private cameraInitialized = false;
+  private lastAmbientSeason: Season | null = null;
 
   // Cached offscreen hand-painted world layer per (zone, season, night)
   private terrainCache: HTMLCanvasElement | null = null;
@@ -195,6 +211,16 @@ export class FarmRenderer {
   }
 
   public updateParticles(dt: number, world: WorldState): void {
+    if (this.lastAmbientSeason !== null && this.lastAmbientSeason !== world.season) {
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const p = this.particles[i];
+        if (p.active && (p.kind === 'weather' || p.kind === 'leaf')) {
+          p.active = false;
+        }
+      }
+    }
+    this.lastAmbientSeason = world.season;
+
     for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
@@ -222,17 +248,39 @@ export class FarmRenderer {
       if (f.life >= f.maxLife) f.active = false;
     }
 
-    // Soft chimney smoke & steaming hot spring mist
+    // Fading footsteps on snowy winter ground or rainy soil
+    for (let i = this.footprints.length - 1; i >= 0; i--) {
+      this.footprints[i].life += dt;
+      if (this.footprints[i].life >= this.footprints[i].maxLife) {
+        this.footprints.splice(i, 1);
+      }
+    }
+    if (world.player.isMoving && (world.season === 'inverno' || world.weather === 'chuvoso')) {
+      this.footprintTimer += dt;
+      if (this.footprintTimer >= 0.22) {
+        this.footprintTimer = 0;
+        this.footprints.push({
+          x: world.player.x * RENDER_TILE + 24 + (Math.random() - 0.5) * 6,
+          y: world.player.y * RENDER_TILE + 41,
+          life: 0,
+          maxLife: 2.2,
+          zone: world.zone,
+        });
+        if (this.footprints.length > 26) this.footprints.shift();
+      }
+    }
+
+    // Soft chimney smoke, forge smoke & steaming hot spring mist
     this.smokeTimer += dt;
-    if (this.smokeTimer >= 0.48) {
+    if (this.smokeTimer >= 0.46) {
       this.smokeTimer = 0;
       if (world.zone === 'farm') {
         const p = this.particles[this.particleCursor];
         this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
         p.active = true;
         p.kind = 'smoke';
-        p.x = 2 * RENDER_TILE + 155;
-        p.y = 1 * RENDER_TILE - 16;
+        p.x = 3 * RENDER_TILE + 155;
+        p.y = 2 * RENDER_TILE - 16;
         p.vx = 10 + Math.random() * 9;
         p.vy = -20 - Math.random() * 9;
         p.rot = 0;
@@ -241,13 +289,29 @@ export class FarmRenderer {
         p.maxLife = 2.0;
         p.size = 6.5;
         p.color = 'rgba(255, 250, 244, 0.5)';
+      } else if (world.zone === 'village') {
+        // Blacksmith Forge warm chimney smoke
+        const p = this.particles[this.particleCursor];
+        this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
+        p.active = true;
+        p.kind = 'smoke';
+        p.x = 26 * RENDER_TILE + 148;
+        p.y = 2 * RENDER_TILE - 14;
+        p.vx = 8 + Math.random() * 10;
+        p.vy = -24 - Math.random() * 10;
+        p.rot = 0;
+        p.vrot = 0;
+        p.life = 0;
+        p.maxLife = 1.9;
+        p.size = 7;
+        p.color = 'rgba(215, 200, 188, 0.48)';
       } else if (world.zone === 'lake') {
         const p = this.particles[this.particleCursor];
         this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
         p.active = true;
         p.kind = 'steam';
-        p.x = (2.4 + Math.random() * 2.2) * RENDER_TILE;
-        p.y = (2.4 + Math.random() * 1.6) * RENDER_TILE;
+        p.x = (3.4 + Math.random() * 2.8) * RENDER_TILE;
+        p.y = (4.4 + Math.random() * 2.4) * RENDER_TILE;
         p.vx = (Math.random() - 0.5) * 10;
         p.vy = -22 - Math.random() * 10;
         p.rot = 0;
@@ -259,9 +323,19 @@ export class FarmRenderer {
       }
     }
 
-    // Drifting seasonal cherry petals, autumn leaves, rain, snow, or summer fireflies
+    if (world.settings.particleQuality === 'low') {
+      return;
+    }
+
+    // Drifting seasonal cherry petals, autumn leaves, rain, snow, cave dust, or summer fireflies
     const spawnInterval =
-      world.weather === 'chuvoso' ? 0.05 : world.weather === 'nevando' ? 0.09 : 0.28;
+      world.zone === 'mine'
+        ? 0.35
+        : world.weather === 'chuvoso'
+        ? 0.045
+        : world.weather === 'nevando'
+        ? 0.08
+        : 0.24;
     this.weatherTimer += dt;
     while (this.weatherTimer >= spawnInterval) {
       this.weatherTimer -= spawnInterval;
@@ -270,33 +344,39 @@ export class FarmRenderer {
       p.active = true;
       p.kind = 'weather';
       p.x = Math.random() * MAP_COLS * RENDER_TILE;
-      p.y = -10;
+      p.y = world.zone === 'mine' ? Math.random() * MAP_ROWS * RENDER_TILE : -10;
       p.rot = Math.random() * Math.PI * 2;
       p.vrot = (Math.random() - 0.5) * 3;
       p.life = 0;
 
-      if (world.weather === 'chuvoso') {
+      if (world.zone === 'mine') {
+        p.vx = (Math.random() - 0.5) * 12;
+        p.vy = -8 - Math.random() * 10;
+        p.maxLife = 4.2;
+        p.size = 2.6 + Math.random() * 1.6;
+        p.color = Math.random() > 0.45 ? 'rgba(255, 224, 140, 0.55)' : 'rgba(130, 232, 255, 0.55)';
+      } else if (world.weather === 'chuvoso') {
         p.vx = -60;
         p.vy = 380;
-        p.maxLife = 2.0;
+        p.maxLife = 2.6;
         p.size = 2;
         p.color = 'rgba(185, 228, 255, 0.65)';
       } else if (world.weather === 'nevando' || world.season === 'inverno') {
         p.vx = -18 + Math.random() * 36;
         p.vy = 52 + Math.random() * 36;
-        p.maxLife = 7.0;
+        p.maxLife = 9.0;
         p.size = 3 + Math.random() * 2.5;
         p.color = 'rgba(255, 255, 255, 0.9)';
       } else if (world.season === 'primavera') {
         p.vx = 34 + Math.random() * 24;
         p.vy = 42 + Math.random() * 20;
-        p.maxLife = 6.5;
+        p.maxLife = 8.5;
         p.size = 4.5;
         p.color = Math.random() > 0.35 ? '#ffb3d1' : '#ffe4ef';
       } else if (world.season === 'outono') {
         p.vx = -38 - Math.random() * 22;
         p.vy = 48 + Math.random() * 24;
-        p.maxLife = 6.2;
+        p.maxLife = 8.2;
         p.size = 5.5;
         p.color = Math.random() > 0.5 ? '#df6a28' : '#ebb842';
       } else {
@@ -304,7 +384,7 @@ export class FarmRenderer {
         p.vx = (Math.random() - 0.5) * 28;
         p.vy = isDusk ? -14 + (Math.random() - 0.5) * 18 : 22;
         p.y = isDusk ? Math.random() * MAP_ROWS * RENDER_TILE : -10;
-        p.maxLife = 4.5;
+        p.maxLife = 5.5;
         p.size = isDusk ? 4 : 3;
         p.color = isDusk ? '#e0ff82' : 'rgba(255, 248, 195, 0.68)';
       }
@@ -333,9 +413,13 @@ export class FarmRenderer {
     const map = ZONE_MAPS[zone];
     const isWinter = season === 'inverno';
 
-    // 1. Continuous sunlit painterly meadow base (zero tile seams!)
+    // 1. Continuous sunlit painterly meadow, cavern floor, or coastal base (zero tile seams!)
     const bgGrad = ctx.createLinearGradient(0, 0, worldW, worldH);
-    if (season === 'primavera') {
+    if (zone === 'mine') {
+      bgGrad.addColorStop(0, '#5a4d45');
+      bgGrad.addColorStop(0.5, '#473c36');
+      bgGrad.addColorStop(1, '#352c27');
+    } else if (season === 'primavera') {
       bgGrad.addColorStop(0, '#78be56');
       bgGrad.addColorStop(0.5, '#60a944');
       bgGrad.addColorStop(1, '#4c9036');
@@ -355,15 +439,55 @@ export class FarmRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, worldW, worldH);
 
+    // 1b. Golden Beach Sand Shore (rows 4..14) when in Praia Mineral
+    if (zone === 'beach') {
+      const sandGrad = ctx.createLinearGradient(0, 4 * RENDER_TILE, 0, 14.5 * RENDER_TILE);
+      if (isWinter) {
+        sandGrad.addColorStop(0, '#e6dcc8');
+        sandGrad.addColorStop(0.6, '#d9cbb0');
+        sandGrad.addColorStop(1, '#bfb095');
+      } else {
+        sandGrad.addColorStop(0, '#f5dd9f');
+        sandGrad.addColorStop(0.65, '#e8c47a');
+        sandGrad.addColorStop(1, '#cfa45c');
+      }
+      ctx.fillStyle = sandGrad;
+      ctx.fillRect(0, 4 * RENDER_TILE - 8, worldW, 11 * RENDER_TILE);
+
+      // Soft scalloped grass-to-sand dune transition ridge along row 4
+      ctx.fillStyle = isWinter ? '#d8e6f0' : season === 'outono' ? '#bf9540' : '#5ea844';
+      for (let x = 0; x < worldW; x += 64) {
+        ctx.beginPath();
+        ctx.ellipse(x + 32, 4 * RENDER_TILE - 6, 44, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Gentle wind-swept sand ripples & scattered tiny seashells
+      ctx.strokeStyle = 'rgba(175, 130, 62, 0.22)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 65; i++) {
+        const sx = seededRand(i * 19 + 4) * (worldW - 60) + 30;
+        const sy = (4.4 + seededRand(i * 23 + 7) * 8.8) * RENDER_TILE;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(sx + 18, sy - 3, sx + 36, sy);
+        ctx.stroke();
+      }
+    }
+
     // 2. Watercolor sunlit & dappled shade patches across the valley
-    for (let i = 0; i < 85; i++) {
+    for (let i = 0; i < 120; i++) {
       const rx = seededRand(i * 3.1 + 1) * worldW;
       const ry = seededRand(i * 7.3 + 2) * worldH;
-      const rad = 36 + seededRand(i * 11.7 + 3) * 68;
+      const rad = 36 + seededRand(i * 11.7 + 3) * 76;
       const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rad);
       g.addColorStop(
         0,
-        isWinter
+        zone === 'mine'
+          ? i % 2 === 0
+            ? 'rgba(130,108,92,0.16)'
+            : 'rgba(18,12,10,0.22)'
+          : isWinter
           ? 'rgba(255,255,255,0.24)'
           : i % 2 === 0
           ? 'rgba(255,248,185,0.13)'
@@ -473,12 +597,12 @@ export class FarmRenderer {
       }
     }
 
-    // 4. Unified continuous loamy farmland field (no rectangular tile seams!)
+    // 4. Unified continuous loamy farmland field (160 fertile plots: cols 3..18, rows 8..17!)
     if (zone === 'farm') {
-      const fx = 2 * RENDER_TILE;
-      const fy = 6 * RENDER_TILE;
-      const fw = 9 * RENDER_TILE;
-      const fh = 6 * RENDER_TILE;
+      const fx = 3 * RENDER_TILE;
+      const fy = 8 * RENDER_TILE;
+      const fw = 16 * RENDER_TILE;
+      const fh = 10 * RENDER_TILE;
 
       // Soft organic earthen embankment shadow
       ctx.fillStyle = isWinter ? 'rgba(120, 145, 165, 0.35)' : 'rgba(72, 50, 22, 0.28)';
@@ -500,10 +624,10 @@ export class FarmRenderer {
       ctx.fill();
 
       // Soft watercolor earth mottling & tiny topsoil clods across the entire field
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 90; i++) {
         const mx = fx + 12 + seededRand(i * 17 + 4) * (fw - 24);
         const my = fy + 12 + seededRand(i * 23 + 8) * (fh - 24);
-        const mr = 14 + seededRand(i * 31) * 28;
+        const mr = 14 + seededRand(i * 31) * 30;
         const mg = ctx.createRadialGradient(mx, my, 2, mx, my, mr);
         mg.addColorStop(0, i % 2 === 0 ? 'rgba(92, 58, 24, 0.11)' : 'rgba(245, 222, 178, 0.10)');
         mg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -513,10 +637,10 @@ export class FarmRenderer {
         ctx.fill();
       }
 
-      // Very delicate subtle plot guide dots (feels natural, keeps farming readable!)
+      // Very delicate subtle plot guide speckles (feels natural, keeps 160-plot farming readable!)
       ctx.fillStyle = isWinter ? 'rgba(130,152,172,0.25)' : 'rgba(98,64,28,0.20)';
-      for (let ty = 6; ty <= 11; ty++) {
-        for (let tx = 2; tx <= 10; tx++) {
+      for (let ty = 8; ty <= 17; ty++) {
+        for (let tx = 3; tx <= 18; tx++) {
           const seed = tx * 41 + ty * 83;
           for (let d = 0; d < 3; d++) {
             const dx = tx * RENDER_TILE + 8 + seededRand(seed + d * 11) * 32;
@@ -603,22 +727,34 @@ export class FarmRenderer {
       }
     }
 
-    // 6. Seamless Natural Water Basins & Hot Spring (no horizontal banded tiles!)
+    // 6. Seamless Natural Water Basins, Crystal Pool, Ocean & Hot Spring
     this.drawSeamlessWaterBase(ctx, zone, season);
 
-    // 7. Hand-Painted Wooden Fences
+    // 6b. Wooden Fishing Piers extending over water
     for (let ty = 0; ty < MAP_ROWS; ty++) {
       for (let tx = 0; tx < MAP_COLS; tx++) {
-        if (map.tiles[ty][tx] === 'fence') {
-          this.drawPaintedFence(ctx, tx * RENDER_TILE, ty * RENDER_TILE);
+        if (map.tiles[ty][tx] === 'pier') {
+          this.drawWoodenPierTile(ctx, tx * RENDER_TILE, ty * RENDER_TILE);
         }
       }
     }
 
-    // 8. Detailed Illustrated Architecture (farmhouse, coop, barn, clinic, store, fountain base)
+    // 7. Hand-Painted Wooden Fences & Sculpted Cave Walls
+    for (let ty = 0; ty < MAP_ROWS; ty++) {
+      for (let tx = 0; tx < MAP_COLS; tx++) {
+        const t = map.tiles[ty][tx];
+        if (t === 'fence') {
+          this.drawPaintedFence(ctx, tx * RENDER_TILE, ty * RENDER_TILE);
+        } else if (t === 'cave_wall') {
+          this.drawCaveWallBlock(ctx, tx * RENDER_TILE, ty * RENDER_TILE, tx * 29 + ty * 61);
+        }
+      }
+    }
+
+    // 8. Detailed Illustrated Architecture across all 5 zones
     this.drawZoneStructuresStatic(ctx, zone, season, isNight);
 
-    // 9. Lush Overlapping Botanical Forest Border (natural varied trees, zero cookie-cutter stamps!)
+    // 9. Lush Overlapping Botanical Forest Border (natural varied trees)
     for (let ty = 0; ty < MAP_ROWS; ty++) {
       for (let tx = 0; tx < MAP_COLS; tx++) {
         if (map.tiles[ty][tx] === 'tree') {
@@ -630,6 +766,62 @@ export class FarmRenderer {
     this.terrainCache = off;
     this.terrainCacheKey = key;
     return off;
+  }
+
+  private drawWoodenPierTile(ctx: CanvasRenderingContext2D, px: number, py: number): void {
+    // Timber support shadow in water
+    ctx.fillStyle = 'rgba(14, 34, 48, 0.35)';
+    ctx.fillRect(px + 2, py + 4, RENDER_TILE - 4, RENDER_TILE + 4);
+    // Plank deck
+    const deckGrad = ctx.createLinearGradient(px, py, px + RENDER_TILE, py);
+    deckGrad.addColorStop(0, '#c68a4d');
+    deckGrad.addColorStop(0.5, '#b2753c');
+    deckGrad.addColorStop(1, '#945c2a');
+    ctx.fillStyle = deckGrad;
+    ctx.fillRect(px, py, RENDER_TILE, RENDER_TILE);
+    // Horizontal plank seams & nail dots
+    ctx.strokeStyle = '#5e3615';
+    ctx.lineWidth = 1.4;
+    for (let y = py + 8; y < py + RENDER_TILE; y += 12) {
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + RENDER_TILE, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#47270d';
+    ctx.fillRect(px + 3, py + 3, 4, 4);
+    ctx.fillRect(px + RENDER_TILE - 7, py + 3, 4, 4);
+    ctx.fillRect(px + 3, py + RENDER_TILE - 7, 4, 4);
+    ctx.fillRect(px + RENDER_TILE - 7, py + RENDER_TILE - 7, 4, 4);
+  }
+
+  private drawCaveWallBlock(ctx: CanvasRenderingContext2D, px: number, py: number, seed: number): void {
+    // Rocky subterranean cliff face
+    const g = ctx.createLinearGradient(px, py, px, py + RENDER_TILE);
+    g.addColorStop(0, '#5a504b');
+    g.addColorStop(0.45, '#3b3330');
+    g.addColorStop(1, '#221c1a');
+    ctx.fillStyle = g;
+    roundRectPath(ctx, px - 2, py - 2, RENDER_TILE + 4, RENDER_TILE + 4, 10);
+    ctx.fill();
+
+    // Sculpted faceted rock highlight ridges
+    ctx.fillStyle = 'rgba(138, 124, 114, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(px + 6, py + 12);
+    ctx.lineTo(px + 20 + seededRand(seed) * 12, py + 5);
+    ctx.lineTo(px + 42, py + 18);
+    ctx.lineTo(px + 28, py + 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Occasional tiny glowing crystal speck embedded in cave wall
+    if (seededRand(seed + 7) > 0.78) {
+      ctx.fillStyle = seededRand(seed + 9) > 0.5 ? '#7ae4ff' : '#ffd166';
+      ctx.beginPath();
+      ctx.arc(px + 14 + seededRand(seed + 3) * 20, py + 14 + seededRand(seed + 5) * 18, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   private drawSeamlessWaterBase(ctx: CanvasRenderingContext2D, zone: ZoneId, season: Season): void {
@@ -673,6 +865,22 @@ export class FarmRenderer {
       ctx.lineWidth = 2.5;
       roundRectPath(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(4, radius - 3));
       ctx.stroke();
+
+      // Winter crystalline ice sheen reflections on frozen ponds
+      if (isWinter && !isSpring) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(242, 250, 255, 0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.16, y + h * 0.25);
+        ctx.lineTo(x + w * 0.42, y + h * 0.16);
+        ctx.moveTo(x + w * 0.54, y + h * 0.68);
+        ctx.lineTo(x + w * 0.82, y + h * 0.56);
+        ctx.moveTo(x + w * 0.28, y + h * 0.74);
+        ctx.lineTo(x + w * 0.48, y + h * 0.64);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Decorative natural shoreline boulders & reeds
       const stonePositions = isSpring
@@ -733,13 +941,40 @@ export class FarmRenderer {
     };
 
     if (zone === 'farm') {
-      // Farm Pond: cols 14..17, rows 9..11
-      paintNaturalPond(14 * RENDER_TILE, 9 * RENDER_TILE, 4 * RENDER_TILE, 3 * RENDER_TILE, 22);
+      // Farm Pond: cols 23..28, rows 13..18
+      paintNaturalPond(23 * RENDER_TILE, 13 * RENDER_TILE, 6 * RENDER_TILE, 6 * RENDER_TILE, 28);
     } else if (zone === 'lake') {
-      // Mother's Lake: cols 6..15, rows 2..7
-      paintNaturalPond(6 * RENDER_TILE, 2 * RENDER_TILE, 10 * RENDER_TILE, 6 * RENDER_TILE, 34);
-      // Steaming Mountain Hot Spring: cols 2..4, rows 2..4
-      paintNaturalPond(2 * RENDER_TILE, 2 * RENDER_TILE, 3 * RENDER_TILE, 3 * RENDER_TILE, 28, true);
+      // Mother's Mountain Lake: cols 9..22, rows 2..9
+      paintNaturalPond(9 * RENDER_TILE, 2 * RENDER_TILE, 14 * RENDER_TILE, 8 * RENDER_TILE, 38);
+      // Steaming Mountain Hot Spring: cols 3..6, rows 4..7
+      paintNaturalPond(3 * RENDER_TILE, 4 * RENDER_TILE, 4 * RENDER_TILE, 4 * RENDER_TILE, 30, true);
+    } else if (zone === 'mine') {
+      // Underground Crystal Pool: cols 3..8, rows 3..7
+      paintNaturalPond(3 * RENDER_TILE, 3 * RENDER_TILE, 6 * RENDER_TILE, 5 * RENDER_TILE, 28, true);
+    } else if (zone === 'beach') {
+      // Mineral Ocean along southern shoreline (rows 14..21)
+      const oy = 14 * RENDER_TILE;
+      const oh = 8 * RENDER_TILE;
+      // Wet sand tidal border
+      ctx.fillStyle = isWinter ? '#a89f8e' : '#b88c48';
+      ctx.fillRect(0, oy - 12, MAP_COLS * RENDER_TILE, 18);
+      // Ocean depth gradient
+      const oceanGrad = ctx.createLinearGradient(0, oy, 0, oy + oh);
+      if (isWinter) {
+        oceanGrad.addColorStop(0, '#7cc0d8');
+        oceanGrad.addColorStop(0.35, '#468bb5');
+        oceanGrad.addColorStop(1, '#265885');
+      } else {
+        oceanGrad.addColorStop(0, '#5ee0de');
+        oceanGrad.addColorStop(0.28, '#28a4cc');
+        oceanGrad.addColorStop(0.7, '#1d78b5');
+        oceanGrad.addColorStop(1, '#14518c');
+      }
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, oy, MAP_COLS * RENDER_TILE, oh);
+    } else if (zone === 'orchard') {
+      // Orchard Hills Irrigation Pond: cols 14..18, rows 16..19
+      paintNaturalPond(14 * RENDER_TILE, 16 * RENDER_TILE, 5 * RENDER_TILE, 4 * RENDER_TILE, 24);
     }
   }
 
@@ -890,12 +1125,46 @@ export class FarmRenderer {
   ): void {
     const isWinter = season === 'inverno';
 
-    if (zone === 'farm') {
-      // 1. Hand-Painted Farmhouse (cols 2..5, rows 1..3 -> 192x144px)
-      const hx = 2 * RENDER_TILE;
-      const hy = 1 * RENDER_TILE;
+    const drawQuestBoard = (tx: number, ty: number) => {
+      const qx = tx * RENDER_TILE;
+      const qy = ty * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(qx + 24, qy + 44, 20, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Wooden legs
+      ctx.fillStyle = '#6b3e1b';
+      roundRectPath(ctx, qx + 7, qy + 20, 6, 24, 2);
+      ctx.fill();
+      roundRectPath(ctx, qx + 35, qy + 20, 6, 24, 2);
+      ctx.fill();
+      // Framed notice board
+      ctx.fillStyle = '#a36530';
+      roundRectPath(ctx, qx + 3, qy + 4, 42, 28, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#47250c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#c98e4e';
+      roundRectPath(ctx, qx + 7, qy + 8, 34, 20, 2);
+      ctx.fill();
+      // Pinned paper mission flyers
+      ctx.fillStyle = '#fff9e6';
+      ctx.fillRect(qx + 10, qy + 11, 11, 13);
+      ctx.fillStyle = '#ffeeb8';
+      ctx.fillRect(qx + 24, qy + 10, 13, 14);
+      ctx.fillStyle = '#d93838';
+      ctx.beginPath();
+      ctx.arc(qx + 15.5, qy + 12.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(qx + 30.5, qy + 11.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    };
 
-      // Ground contact & soft diagonal shadow
+    if (zone === 'farm') {
+      // 1. Hand-Painted Farmhouse (cols 3..6, rows 2..4 -> 192x144px, door at 5,4)
+      const hx = 3 * RENDER_TILE;
+      const hy = 2 * RENDER_TILE;
+
       ctx.fillStyle = 'rgba(20, 16, 10, 0.28)';
       roundRectPath(ctx, hx + 5, hy + 132, 186, 19, 9);
       ctx.fill();
@@ -911,7 +1180,6 @@ export class FarmRenderer {
       ctx.strokeStyle = '#47423c';
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      // Stone chimney cap
       ctx.fillStyle = '#c2bab0';
       roundRectPath(ctx, hx + 139, hy - 20, 32, 6, 2);
       ctx.fill();
@@ -962,7 +1230,7 @@ export class FarmRenderer {
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      // Overlapping roof shingle texture courses
+      // Overlapping roof shingle courses
       ctx.strokeStyle = isWinter ? 'rgba(130,160,185,0.35)' : 'rgba(72,20,10,0.28)';
       ctx.lineWidth = 1.4;
       for (let r = 1; r <= 4; r++) {
@@ -971,7 +1239,6 @@ export class FarmRenderer {
         ctx.moveTo(hx + 12 - r * 4, ry);
         ctx.lineTo(hx + 180 + r * 4, ry);
         ctx.stroke();
-        // Scalloped vertical tile joints
         for (let sx = hx + 22 - r * 3; sx < hx + 174 + r * 3; sx += 16) {
           ctx.beginPath();
           ctx.moveTo(sx + (r % 2) * 8, ry - 12);
@@ -980,11 +1247,9 @@ export class FarmRenderer {
         }
       }
 
-      // Roof eave cast shadow on wall
       ctx.fillStyle = 'rgba(38, 18, 6, 0.24)';
       ctx.fillRect(hx + 8, hy + 68, 176, 9);
 
-      // Climbing green ivy along left wall corner (non-winter)
       if (!isWinter) {
         ctx.fillStyle = '#388234';
         for (let i = 0; i < 6; i++) {
@@ -992,9 +1257,27 @@ export class FarmRenderer {
           ctx.ellipse(hx + 14 + (i % 2) * 5, hy + 78 + i * 9, 5, 3.2, i * 0.4, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else {
+        // Winter snow eaves & sparkling crystal icicles hanging from farmhouse roof
+        ctx.fillStyle = '#eef8ff';
+        for (let ix = hx - 2; ix <= hx + 190; ix += 14) {
+          ctx.beginPath();
+          ctx.arc(ix + 5, hy + 68, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(186, 232, 255, 0.9)';
+        for (let ix = hx + 4; ix <= hx + 184; ix += 18) {
+          const dropH = 7 + ((ix * 7) % 8);
+          ctx.beginPath();
+          ctx.moveTo(ix - 2.5, hy + 70);
+          ctx.lineTo(ix + 2.5, hy + 70);
+          ctx.lineTo(ix, hy + 70 + dropH);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
 
-      // Paned Cottage Window with Glass Glint & Flowerbox
+      // Paned Cottage Window & Flowerbox
       const winGrad = ctx.createLinearGradient(hx + 28, hy + 80, hx + 68, hy + 112);
       if (isNight) {
         winGrad.addColorStop(0, '#fff0a6');
@@ -1006,7 +1289,6 @@ export class FarmRenderer {
       ctx.fillStyle = winGrad;
       roundRectPath(ctx, hx + 28, hy + 80, 42, 32, 4);
       ctx.fill();
-      // Subtle diagonal glass highlight
       ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
       ctx.beginPath();
       ctx.moveTo(hx + 32, hy + 108);
@@ -1026,7 +1308,6 @@ export class FarmRenderer {
       ctx.lineTo(hx + 70, hy + 96);
       ctx.stroke();
 
-      // Flowerbox with blooming flowers
       ctx.fillStyle = '#7c4822';
       roundRectPath(ctx, hx + 24, hy + 111, 50, 10, 3);
       ctx.fill();
@@ -1041,7 +1322,7 @@ export class FarmRenderer {
         ctx.fill();
       }
 
-      // Stone Porch Step & Arched Planked Oak Door at col 4, row 3
+      // Porch Step & Arched Door at col 5, row 4
       ctx.fillStyle = '#b5aaa0';
       roundRectPath(ctx, hx + 101, hy + 139, 46, 11, 4);
       ctx.fill();
@@ -1060,7 +1341,6 @@ export class FarmRenderer {
       ctx.lineTo(hx + 142, hy + 142);
       ctx.closePath();
       ctx.fill();
-      // Plank seams on door
       ctx.strokeStyle = 'rgba(54, 26, 8, 0.45)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1078,15 +1358,14 @@ export class FarmRenderer {
       ctx.lineTo(hx + 142, hy + 142);
       ctx.closePath();
       ctx.stroke();
-      // Brass doorknob
       ctx.fillStyle = '#f6cc52';
       ctx.beginPath();
       ctx.arc(hx + 135, hy + 116, 3.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Shipping Bin (col 6, row 3)
-      const sx = 6 * RENDER_TILE;
-      const sy = 3 * RENDER_TILE;
+      // 2. Shipping Bin (col 7, row 4)
+      const sx = 7 * RENDER_TILE;
+      const sy = 4 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
       ctx.beginPath();
       ctx.ellipse(sx + 24, sy + 44, 21, 6, 0, 0, Math.PI * 2);
@@ -1108,30 +1387,98 @@ export class FarmRenderer {
       roundRectPath(ctx, sx + 20, sy + 17, 8, 8, 2);
       ctx.fill();
 
-      // 3. Chicken Coop (cols 9..11, rows 1..2)
-      const cx = 9 * RENDER_TILE;
-      const cy = 1 * RENDER_TILE;
+      // 2b. Farm Quest Board (col 8, row 4)
+      drawQuestBoard(8, 4);
+
+      // 2c. Stone Farm Well (col 10, row 4)
+      const wlx = 10 * RENDER_TILE;
+      const wly = 4 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(wlx + 24, wly + 42, 20, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Stone rim cylinder
+      ctx.fillStyle = '#8b9299';
+      roundRectPath(ctx, wlx + 6, wly + 20, 36, 22, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#474e54';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#3ba6d6';
+      ctx.beginPath();
+      ctx.ellipse(wlx + 24, wly + 23, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Well timber canopy posts & mini roof
+      ctx.fillStyle = '#784720';
+      ctx.fillRect(wlx + 9, wly + 3, 4.5, 22);
+      ctx.fillRect(wlx + 34.5, wly + 3, 4.5, 22);
+      ctx.fillStyle = isWinter ? '#e6f2fa' : '#b8482f';
+      ctx.beginPath();
+      ctx.moveTo(wlx + 3, wly + 9);
+      ctx.lineTo(wlx + 24, wly - 6);
+      ctx.lineTo(wlx + 45, wly + 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#521e12';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 2d. Artisan Workshop Bench (col 11, row 4)
+      const abx = 11 * RENDER_TILE;
+      const aby = 4 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(abx + 24, aby + 43, 21, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6b3e1b';
+      ctx.fillRect(abx + 7, aby + 24, 6, 18);
+      ctx.fillRect(abx + 35, aby + 24, 6, 18);
+      const benchGrad = ctx.createLinearGradient(abx + 4, aby + 12, abx + 4, aby + 28);
+      benchGrad.addColorStop(0, '#d69c5c');
+      benchGrad.addColorStop(1, '#9c622b');
+      ctx.fillStyle = benchGrad;
+      roundRectPath(ctx, abx + 3, aby + 14, 42, 16, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#4a260c';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      // Artisan Cheese Press & Jam Jar props on workbench
+      ctx.fillStyle = '#f7d154';
+      roundRectPath(ctx, abx + 9, aby + 7, 13, 10, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#855610';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#e04f5f';
+      roundRectPath(ctx, abx + 27, aby + 6, 11, 11, 3.5);
+      ctx.fill();
+      ctx.fillStyle = '#f5e2ba';
+      ctx.fillRect(abx + 28, aby + 4, 9, 3);
+    
+
+      // 3. Expanded Chicken Coop (cols 13..16, rows 2..3 -> 192x96px)
+      const cx = 13 * RENDER_TILE;
+      const cy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,14,8,0.25)';
-      roundRectPath(ctx, cx + 6, cy + 88, 132, 13, 6);
+      roundRectPath(ctx, cx + 6, cy + 88, 180, 13, 6);
       ctx.fill();
       const coopWall = ctx.createLinearGradient(cx, cy + 44, cx, cy + 94);
       coopWall.addColorStop(0, '#ebd0a2');
       coopWall.addColorStop(1, '#cfa972');
       ctx.fillStyle = coopWall;
-      roundRectPath(ctx, cx + 8, cy + 44, 128, 50, 4);
+      roundRectPath(ctx, cx + 8, cy + 44, 176, 50, 4);
       ctx.fill();
-      // Horizontal plank siding lines
       ctx.strokeStyle = 'rgba(105, 64, 28, 0.25)';
       ctx.lineWidth = 1.2;
       for (let ly = cy + 54; ly < cy + 90; ly += 9) {
         ctx.beginPath();
         ctx.moveTo(cx + 9, ly);
-        ctx.lineTo(cx + 135, ly);
+        ctx.lineTo(cx + 183, ly);
         ctx.stroke();
       }
       ctx.strokeStyle = '#6c4221';
       ctx.lineWidth = 2;
-      roundRectPath(ctx, cx + 8, cy + 44, 128, 50, 4);
+      roundRectPath(ctx, cx + 8, cy + 44, 176, 50, 4);
       ctx.stroke();
       const coopRoof = ctx.createLinearGradient(cx, cy + 6, cx, cy + 48);
       coopRoof.addColorStop(0, isWinter ? '#f0f7fc' : '#da843a');
@@ -1139,37 +1486,35 @@ export class FarmRenderer {
       ctx.fillStyle = coopRoof;
       ctx.beginPath();
       ctx.moveTo(cx - 2, cy + 48);
-      ctx.lineTo(cx + 16, cy + 8);
-      ctx.lineTo(cx + 128, cy + 8);
-      ctx.lineTo(cx + 146, cy + 48);
+      ctx.lineTo(cx + 18, cy + 8);
+      ctx.lineTo(cx + 174, cy + 8);
+      ctx.lineTo(cx + 194, cy + 48);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#5c2c0e';
       ctx.stroke();
-      // Arched coop door & mini ramp
       ctx.fillStyle = '#4a2811';
-      roundRectPath(ctx, cx + 56, cy + 62, 32, 32, 10);
+      roundRectPath(ctx, cx + 80, cy + 62, 32, 32, 10);
       ctx.fill();
       ctx.fillStyle = '#ba8146';
-      roundRectPath(ctx, cx + 61, cy + 90, 22, 8, 2);
+      roundRectPath(ctx, cx + 85, cy + 90, 22, 8, 2);
       ctx.fill();
 
-      // 4. Classic Red Cow Barn (cols 13..16, rows 1..2)
-      const bx = 13 * RENDER_TILE;
-      const by = 1 * RENDER_TILE;
+      // 4. Grand Red Cow & Sheep Barn (cols 18..22, rows 2..3 -> 240x96px)
+      const bx = 18 * RENDER_TILE;
+      const by = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,14,8,0.28)';
-      roundRectPath(ctx, bx + 6, by + 88, 180, 13, 6);
+      roundRectPath(ctx, bx + 6, by + 88, 228, 13, 6);
       ctx.fill();
       const barnWall = ctx.createLinearGradient(bx, by + 42, bx, by + 94);
       barnWall.addColorStop(0, '#cc4839');
       barnWall.addColorStop(1, '#962b20');
       ctx.fillStyle = barnWall;
-      roundRectPath(ctx, bx + 8, by + 42, 176, 52, 4);
+      roundRectPath(ctx, bx + 8, by + 42, 224, 52, 4);
       ctx.fill();
-      // Vertical barn board lines
       ctx.strokeStyle = 'rgba(72, 18, 12, 0.25)';
       ctx.lineWidth = 1.2;
-      for (let lx = bx + 20; lx < bx + 180; lx += 12) {
+      for (let lx = bx + 20; lx < bx + 228; lx += 12) {
         ctx.beginPath();
         ctx.moveTo(lx, by + 44);
         ctx.lineTo(lx, by + 94);
@@ -1177,7 +1522,7 @@ export class FarmRenderer {
       }
       ctx.strokeStyle = '#5a1a13';
       ctx.lineWidth = 2;
-      roundRectPath(ctx, bx + 8, by + 42, 176, 52, 4);
+      roundRectPath(ctx, bx + 8, by + 42, 224, 52, 4);
       ctx.stroke();
 
       const barnRoof = ctx.createLinearGradient(bx, by, bx, by + 46);
@@ -1186,51 +1531,109 @@ export class FarmRenderer {
       ctx.fillStyle = barnRoof;
       ctx.beginPath();
       ctx.moveTo(bx - 4, by + 46);
-      ctx.lineTo(bx + 22, by + 2);
-      ctx.lineTo(bx + 170, by + 2);
-      ctx.lineTo(bx + 196, by + 46);
+      ctx.lineTo(bx + 24, by + 2);
+      ctx.lineTo(bx + 216, by + 2);
+      ctx.lineTo(bx + 244, by + 46);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#4a1510';
       ctx.stroke();
 
-      // Hayloft window with golden hay peeking out
+      // Hayloft window
       ctx.fillStyle = '#4a2611';
-      roundRectPath(ctx, bx + 82, by + 16, 28, 22, 4);
+      roundRectPath(ctx, bx + 106, by + 15, 28, 22, 4);
       ctx.fill();
       ctx.strokeStyle = '#f8f0df';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#e5b842';
       ctx.beginPath();
-      ctx.ellipse(bx + 96, by + 35, 11, 5, 0, Math.PI, 0);
+      ctx.ellipse(bx + 120, by + 34, 11, 5, 0, Math.PI, 0);
       ctx.fill();
 
       // White X-braced double barn doors
       ctx.fillStyle = '#f8f0df';
-      roundRectPath(ctx, bx + 66, by + 50, 60, 44, 3);
+      roundRectPath(ctx, bx + 90, by + 50, 60, 44, 3);
       ctx.fill();
       ctx.fillStyle = '#8b3e2b';
-      ctx.fillRect(bx + 71, by + 55, 23, 39);
-      ctx.fillRect(bx + 98, by + 55, 23, 39);
+      ctx.fillRect(bx + 95, by + 55, 23, 39);
+      ctx.fillRect(bx + 122, by + 55, 23, 39);
       ctx.strokeStyle = '#f8f0df';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(bx + 71, by + 55);
-      ctx.lineTo(bx + 94, by + 94);
-      ctx.moveTo(bx + 94, by + 55);
-      ctx.lineTo(bx + 71, by + 94);
-      ctx.moveTo(bx + 98, by + 55);
-      ctx.lineTo(bx + 121, by + 94);
-      ctx.moveTo(bx + 121, by + 55);
-      ctx.lineTo(bx + 98, by + 94);
+      ctx.moveTo(bx + 95, by + 55);
+      ctx.lineTo(bx + 118, by + 94);
+      ctx.moveTo(bx + 118, by + 55);
+      ctx.lineTo(bx + 95, by + 94);
+      ctx.moveTo(bx + 122, by + 55);
+      ctx.lineTo(bx + 145, by + 94);
+      ctx.moveTo(bx + 145, by + 55);
+      ctx.lineTo(bx + 122, by + 94);
+      ctx.stroke();
+
+      // 5. Iconic Farm Windmill & Silo Tower (cols 25..27, rows 2..4 -> 144x144px)
+      const wx = 25 * RENDER_TILE;
+      const wy = 2 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20,14,8,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(wx + 72, wy + 136, 56, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Copper Grain Silo cylinder on right
+      const siloGrad = ctx.createLinearGradient(wx + 94, wy + 28, wx + 134, wy + 28);
+      siloGrad.addColorStop(0, '#e3ceb0');
+      siloGrad.addColorStop(0.55, '#c4ab88');
+      siloGrad.addColorStop(1, '#947c5c');
+      ctx.fillStyle = siloGrad;
+      roundRectPath(ctx, wx + 94, wy + 34, 40, 102, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#5c462b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = isWinter ? '#e6f2fa' : '#4a8572';
+      ctx.beginPath();
+      ctx.arc(wx + 114, wy + 38, 20, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Main Tapered Stone & Stucco Windmill Tower
+      const millGrad = ctx.createLinearGradient(wx + 24, wy + 16, wx + 100, wy + 16);
+      millGrad.addColorStop(0, '#f5ead6');
+      millGrad.addColorStop(0.65, '#dbcaa8');
+      millGrad.addColorStop(1, '#b59f7a');
+      ctx.fillStyle = millGrad;
+      ctx.beginPath();
+      ctx.moveTo(wx + 22, wy + 138);
+      ctx.lineTo(wx + 36, wy + 24);
+      ctx.lineTo(wx + 88, wy + 24);
+      ctx.lineTo(wx + 102, wy + 138);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#5c3f21';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Conical windmill cap roof
+      ctx.fillStyle = isWinter ? '#f0f7fc' : '#b8422b';
+      ctx.beginPath();
+      ctx.moveTo(wx + 28, wy + 28);
+      ctx.lineTo(wx + 62, wy - 12);
+      ctx.lineTo(wx + 96, wy + 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Arched mill door
+      ctx.fillStyle = '#6b3e1b';
+      roundRectPath(ctx, wx + 49, wy + 104, 26, 34, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#3d200c';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
 
     if (zone === 'village') {
-      // Clinic (cols 2..5, rows 1..3)
-      const hx = 2 * RENDER_TILE;
-      const hy = 1 * RENDER_TILE;
+      // 1. Elli's Clinic (cols 3..6, rows 2..4)
+      const hx = 3 * RENDER_TILE;
+      const hy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.22)';
       roundRectPath(ctx, hx + 6, hy + 134, 180, 14, 7);
       ctx.fill();
@@ -1261,9 +1664,12 @@ export class FarmRenderer {
       roundRectPath(ctx, hx + 80, hy + 98, 32, 44, 6);
       ctx.fill();
 
-      // Jeff's General Store (Armazém) cols 8..12, rows 1..3
-      const sx = 8 * RENDER_TILE;
-      const sy = 1 * RENDER_TILE;
+      // Village Quest Board (col 8, row 4)
+      drawQuestBoard(8, 4);
+
+      // 2. Jeff's General Store (cols 10..14, rows 2..4, counter at 12,4)
+      const sx = 10 * RENDER_TILE;
+      const sy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.24)';
       roundRectPath(ctx, sx + 6, sy + 134, 228, 14, 7);
       ctx.fill();
@@ -1285,7 +1691,6 @@ export class FarmRenderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Scalloped red-and-cream striped cloth awning + soft shadow
       ctx.fillStyle = 'rgba(42, 24, 10, 0.2)';
       ctx.fillRect(sx + 14, sy + 82, 212, 6);
       for (let i = 0; i < 8; i++) {
@@ -1293,7 +1698,6 @@ export class FarmRenderer {
         roundRectPath(ctx, sx + 14 + i * 26.5, sy + 62, 26.5, 22, 6);
         ctx.fill();
       }
-      // Wooden shop counter at col 10, row 3
       const cntGrad = ctx.createLinearGradient(sx + 80, sy + 110, sx + 80, sy + 142);
       cntGrad.addColorStop(0, '#c98846');
       cntGrad.addColorStop(1, '#7d4920');
@@ -1303,7 +1707,6 @@ export class FarmRenderer {
       ctx.strokeStyle = '#47250c';
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Overflowing produce crates outside store
       ctx.fillStyle = '#9e632f';
       roundRectPath(ctx, sx + 22, sy + 114, 36, 24, 5);
       ctx.fill();
@@ -1320,33 +1723,487 @@ export class FarmRenderer {
         ctx.fill();
       }
 
-      // Sculpted Tiered Stone Fountain base (cols 9..10, rows 7..8)
-      const fcx = 10 * RENDER_TILE;
-      const fcy = 8 * RENDER_TILE;
+      // 3. Ann's Cozy Village Inn (cols 17..21, rows 2..4)
+      const ix = 17 * RENDER_TILE;
+      const iy = 2 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20,16,10,0.24)';
+      roundRectPath(ctx, ix + 6, iy + 134, 228, 14, 7);
+      ctx.fill();
+      ctx.fillStyle = '#f5dfba';
+      roundRectPath(ctx, ix + 8, iy + 60, 224, 82, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#663c1d';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      const innRoof = ctx.createLinearGradient(ix, iy + 4, ix, iy + 64);
+      innRoof.addColorStop(0, isWinter ? '#f0f7fc' : '#d67e36');
+      innRoof.addColorStop(1, isWinter ? '#c0d6e6' : '#8f4716');
+      ctx.fillStyle = innRoof;
+      ctx.beginPath();
+      ctx.moveTo(ix - 6, iy + 64);
+      ctx.lineTo(ix + 16, iy + 6);
+      ctx.lineTo(ix + 224, iy + 6);
+      ctx.lineTo(ix + 246, iy + 64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Warm inn windows & wooden sign
+      ctx.fillStyle = isNight ? '#ffe380' : '#a8dbf5';
+      roundRectPath(ctx, ix + 28, iy + 82, 44, 28, 4);
+      ctx.fill();
+      roundRectPath(ctx, ix + 168, iy + 82, 44, 28, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#5c3317';
+      ctx.lineWidth = 2.2;
+      roundRectPath(ctx, ix + 28, iy + 82, 44, 28, 4);
+      ctx.stroke();
+      roundRectPath(ctx, ix + 168, iy + 82, 44, 28, 4);
+      ctx.stroke();
+      ctx.fillStyle = '#73421e';
+      roundRectPath(ctx, ix + 100, iy + 96, 40, 46, 8);
+      ctx.fill();
+      ctx.stroke();
+      // Hanging Inn plaque
+      ctx.fillStyle = '#fff3cf';
+      roundRectPath(ctx, ix + 88, iy + 68, 64, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#6b3e1b';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.font = '800 10px "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#5c2f10';
+      ctx.fillText('POUSADA', ix + 120, iy + 80.5);
+
+      // 4. Saibara's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
+      const fx = 26 * RENDER_TILE;
+      const fy = 2 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20,16,10,0.28)';
+      roundRectPath(ctx, fx + 6, fy + 134, 180, 14, 7);
+      ctx.fill();
+      // Forge stone chimney
+      ctx.fillStyle = '#635c56';
+      roundRectPath(ctx, fx + 136, fy - 16, 26, 42, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#38332f';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Stone walls
+      const forgeWall = ctx.createLinearGradient(fx, fy + 62, fx, fy + 142);
+      forgeWall.addColorStop(0, '#9e978e');
+      forgeWall.addColorStop(1, '#706a63');
+      ctx.fillStyle = forgeWall;
+      roundRectPath(ctx, fx + 8, fy + 62, 176, 80, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#3d3935';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Slate roof
+      const forgeRoof = ctx.createLinearGradient(fx, fy + 6, fx, fy + 66);
+      forgeRoof.addColorStop(0, isWinter ? '#e8f3fa' : '#586370');
+      forgeRoof.addColorStop(1, isWinter ? '#b6cddf' : '#323a42');
+      ctx.fillStyle = forgeRoof;
+      ctx.beginPath();
+      ctx.moveTo(fx - 6, fy + 66);
+      ctx.lineTo(fx + 14, fy + 8);
+      ctx.lineTo(fx + 178, fy + 8);
+      ctx.lineTo(fx + 198, fy + 66);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Glowing furnace hearth window
+      const hearthGrad = ctx.createRadialGradient(fx + 48, fy + 104, 4, fx + 48, fy + 104, 24);
+      hearthGrad.addColorStop(0, '#fff29c');
+      hearthGrad.addColorStop(0.6, '#f27829');
+      hearthGrad.addColorStop(1, '#782210');
+      ctx.fillStyle = hearthGrad;
+      roundRectPath(ctx, fx + 26, fy + 88, 44, 34, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#3b332e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Blacksmith Anvil & Counter at col 28, row 4
+      ctx.fillStyle = '#8f592c';
+      roundRectPath(ctx, fx + 92, fy + 112, 74, 30, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#47250c';
+      ctx.stroke();
+      // Iron anvil silhouette
+      ctx.fillStyle = '#42474d';
+      roundRectPath(ctx, fx + 112, fy + 100, 32, 12, 3);
+      ctx.fill();
+      ctx.fillRect(fx + 120, fy + 110, 16, 8);
+
+      // 5. Grand Sculpted Tiered Stone Fountain base (cols 15..16, rows 11..12)
+      const fcx = 16 * RENDER_TILE;
+      const fcy = 12 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,18,14,0.22)';
       ctx.beginPath();
-      ctx.ellipse(fcx, fcy + 6, 46, 38, 0, 0, Math.PI * 2);
+      ctx.ellipse(fcx, fcy + 6, 48, 40, 0, 0, Math.PI * 2);
       ctx.fill();
-      const rimGrad = ctx.createLinearGradient(fcx - 42, fcy - 40, fcx + 42, fcy + 40);
+      const rimGrad = ctx.createLinearGradient(fcx - 44, fcy - 40, fcx + 44, fcy + 40);
       rimGrad.addColorStop(0, '#d6dce0');
       rimGrad.addColorStop(1, '#858e96');
       ctx.fillStyle = rimGrad;
       ctx.beginPath();
-      ctx.ellipse(fcx, fcy, 44, 36, 0, 0, Math.PI * 2);
+      ctx.ellipse(fcx, fcy, 46, 38, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#5c6369';
       ctx.lineWidth = 2;
       ctx.stroke();
-      const basinGrad = ctx.createRadialGradient(fcx, fcy - 4, 6, fcx, fcy, 36);
+      const basinGrad = ctx.createRadialGradient(fcx, fcy - 4, 6, fcx, fcy, 38);
       basinGrad.addColorStop(0, '#72cff2');
       basinGrad.addColorStop(1, '#2b7db0');
       ctx.fillStyle = basinGrad;
       ctx.beginPath();
-      ctx.ellipse(fcx, fcy, 36, 28, 0, 0, Math.PI * 2);
+      ctx.ellipse(fcx, fcy, 38, 30, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#c2c9cf';
       ctx.beginPath();
       ctx.arc(fcx, fcy - 4, 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6. Mary's Library & Valley Museum (cols 2..5, rows 15..17, counter at 4,17)
+      const lx = 2 * RENDER_TILE;
+      const ly = 15 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 16, 10, 0.24)';
+      roundRectPath(ctx, lx + 6, ly + 132, 180, 16, 8);
+      ctx.fill();
+      const libWall = ctx.createLinearGradient(lx, ly + 58, lx, ly + 138);
+      libWall.addColorStop(0, '#f4ebd8');
+      libWall.addColorStop(1, '#d9cbb0');
+      ctx.fillStyle = libWall;
+      roundRectPath(ctx, lx + 8, ly + 58, 176, 80, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#4e485c';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      const libRoof = ctx.createLinearGradient(lx, ly + 4, lx, ly + 62);
+      libRoof.addColorStop(0, isWinter ? '#eef6fc' : '#65599e');
+      libRoof.addColorStop(1, isWinter ? '#bfd5e6' : '#3d346b');
+      ctx.fillStyle = libRoof;
+      ctx.beginPath();
+      ctx.moveTo(lx - 6, ly + 62);
+      ctx.lineTo(lx + 16, ly + 8);
+      ctx.lineTo(lx + 176, ly + 8);
+      ctx.lineTo(lx + 198, ly + 62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Library arched windows & bookish sign
+      ctx.fillStyle = isNight ? '#ffe68c' : '#b2dcf5';
+      roundRectPath(ctx, lx + 24, ly + 82, 38, 32, 8);
+      ctx.fill();
+      roundRectPath(ctx, lx + 130, ly + 82, 38, 32, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#45385c';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, lx + 24, ly + 82, 38, 32, 8);
+      ctx.stroke();
+      roundRectPath(ctx, lx + 130, ly + 82, 38, 32, 8);
+      ctx.stroke();
+      ctx.fillStyle = '#6c4224';
+      roundRectPath(ctx, lx + 78, ly + 94, 36, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff5d9';
+      roundRectPath(ctx, lx + 64, ly + 65, 64, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#45385c';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.font = '800 10px "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#3d2d5c';
+      ctx.fillText('MUSEU', lx + 96, ly + 77.5);
+    }
+
+    if (zone === 'lake') {
+      // Harvest Goddess Shrine at (11, 10)
+      const gx = 11 * RENDER_TILE;
+      const gy = 10 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 26, 22, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(gx + 24, gy + 42, 20, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Carved stone pedestal & arched shrine
+      ctx.fillStyle = '#c6cec9';
+      roundRectPath(ctx, gx + 8, gy + 26, 32, 16, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#5b6660';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#dce3de';
+      roundRectPath(ctx, gx + 12, gy + 6, 24, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+      // Emerald Harvest Gem emblem
+      ctx.fillStyle = '#2ec48f';
+      ctx.beginPath();
+      ctx.moveTo(gx + 24, gy + 11);
+      ctx.lineTo(gx + 30, gy + 18);
+      ctx.lineTo(gx + 24, gy + 25);
+      ctx.lineTo(gx + 18, gy + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#146b4b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Harvest Sprites Woodland Hut (cols 2..4, rows 16..18 -> 144x144px)
+      const shx = 2 * RENDER_TILE;
+      const shy = 16 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(18, 28, 16, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(shx + 72, shy + 132, 58, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Cozy tree-stump cottage walls
+      const hutWall = ctx.createLinearGradient(shx + 22, shy + 58, shx + 122, shy + 58);
+      hutWall.addColorStop(0, '#f2dfc0');
+      hutWall.addColorStop(1, '#c9ab80');
+      ctx.fillStyle = hutWall;
+      roundRectPath(ctx, shx + 22, shy + 60, 100, 74, 18);
+      ctx.fill();
+      ctx.strokeStyle = '#5c3b1e';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Whimsical Toadstool Mushroom Cap Roof!
+      const capGrad = ctx.createRadialGradient(shx + 60, shy + 32, 8, shx + 72, shy + 48, 72);
+      capGrad.addColorStop(0, isWinter ? '#f5fbff' : '#ef5350');
+      capGrad.addColorStop(1, isWinter ? '#c2d8ea' : '#9c2222');
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.ellipse(shx + 72, shy + 54, 68, 44, 0, Math.PI, 0);
+      ctx.quadraticCurveTo(shx + 72, shy + 68, shx + 4, shy + 54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#5e1414';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Cream mushroom spots
+      ctx.fillStyle = '#fff5d9';
+      for (const [sx, sy, sr] of [
+        [36, 38, 9],
+        [72, 24, 11],
+        [108, 40, 8.5],
+        [54, 48, 6.5],
+        [92, 49, 6.5],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(shx + sx, shy + sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Round Fairy Door & glowing windows
+      ctx.fillStyle = '#734520';
+      ctx.beginPath();
+      ctx.arc(shx + 72, shy + 114, 18, Math.PI, 0);
+      ctx.lineTo(shx + 90, shy + 134);
+      ctx.lineTo(shx + 54, shy + 134);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3d220c';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = isNight ? '#ffe985' : '#9ce2ff';
+      ctx.beginPath();
+      ctx.arc(shx + 39, shy + 94, 9, 0, Math.PI * 2);
+      ctx.arc(shx + 105, shy + 94, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c3b1e';
+      ctx.stroke();
+    }
+
+    if (zone === 'mine') {
+      // Wooden Depth Ladder at cols 15..16, row 3 (descend floors 1..5!)
+      const ldx = 15 * RENDER_TILE;
+      const ldy = 3 * RENDER_TILE;
+      ctx.fillStyle = '#151018';
+      roundRectPath(ctx, ldx + 12, ldy + 6, 72, 38, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#6e5c4e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Timber rails & rungs
+      ctx.fillStyle = '#a86b34';
+      ctx.fillRect(ldx + 28, ldy + 4, 7, 42);
+      ctx.fillRect(ldx + 61, ldy + 4, 7, 42);
+      ctx.fillStyle = '#d49a5a';
+      for (let r = 0; r < 4; r++) {
+        ctx.fillRect(ldx + 31, ldy + 10 + r * 9.5, 34, 4.5);
+      }
+    }
+
+    if (zone === 'orchard') {
+      // 1. Crystal All-Season Greenhouse (cols 4..11, rows 3..8; interior soil cols 5..10, rows 4..7)
+      const gx = 4 * RENDER_TILE;
+      const gy = 3 * RENDER_TILE;
+      const gw = 8 * RENDER_TILE;
+      const gh = 6 * RENDER_TILE;
+
+      // Rich all-season dark loam floor inside greenhouse
+      ctx.fillStyle = '#9c7448';
+      roundRectPath(ctx, gx + 12, gy + 12, gw - 24, gh - 20, 12);
+      ctx.fill();
+      // Translucent crystal glass perimeter framing
+      ctx.strokeStyle = '#529eb5';
+      ctx.lineWidth = 6;
+      roundRectPath(ctx, gx + 6, gy + 6, gw - 12, gh - 12, 16);
+      ctx.stroke();
+      ctx.strokeStyle = '#c8f5ff';
+      ctx.lineWidth = 2.4;
+      roundRectPath(ctx, gx + 10, gy + 10, gw - 20, gh - 20, 13);
+      ctx.stroke();
+      // Archway Glass Roof Header along top border (row 3)
+      const domeGrad = ctx.createLinearGradient(gx, gy, gx, gy + 44);
+      domeGrad.addColorStop(0, 'rgba(182, 240, 255, 0.85)');
+      domeGrad.addColorStop(1, 'rgba(116, 206, 232, 0.45)');
+      ctx.fillStyle = domeGrad;
+      roundRectPath(ctx, gx + 8, gy + 4, gw - 16, 38, 12);
+      ctx.fill();
+      // Vertical glass mullions
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2;
+      for (let c = 1; c < 8; c++) {
+        ctx.beginPath();
+        ctx.moveTo(gx + c * RENDER_TILE, gy + 6);
+        ctx.lineTo(gx + c * RENDER_TILE, gy + 42);
+        ctx.stroke();
+      }
+      // Greenhouse Entrance Mat (cols 7..8, row 8)
+      ctx.fillStyle = '#d9b47c';
+      roundRectPath(ctx, gx + 3 * RENDER_TILE + 6, gy + gh - 20, 2 * RENDER_TILE - 12, 20, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fff9e6';
+      roundRectPath(ctx, gx + 3 * RENDER_TILE + 14, gy + 12, 2 * RENDER_TILE - 28, 18, 5);
+      ctx.fill();
+      ctx.font = '800 10px "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1d5d73';
+      ctx.fillText('ESTUFA', gx + 4 * RENDER_TILE, gy + 24.5);
+
+      // 2. Gotz's Lumber & Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
+      const cx = 23 * RENDER_TILE;
+      const cy = 2 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
+      roundRectPath(ctx, cx + 6, cy + 178, 228, 18, 9);
+      ctx.fill();
+      // Warm Cedar Log Cabin Walls
+      const logWall = ctx.createLinearGradient(cx, cy + 68, cx, cy + 186);
+      logWall.addColorStop(0, '#c28144');
+      logWall.addColorStop(1, '#854e20');
+      ctx.fillStyle = logWall;
+      roundRectPath(ctx, cx + 10, cy + 68, 220, 118, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#47250b';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      // Horizontal timber log seams
+      ctx.strokeStyle = 'rgba(66, 33, 10, 0.35)';
+      ctx.lineWidth = 1.6;
+      for (let ly = cy + 82; ly < cy + 182; ly += 14) {
+        ctx.beginPath();
+        ctx.moveTo(cx + 12, ly);
+        ctx.lineTo(cx + 228, ly);
+        ctx.stroke();
+      }
+      // Steep Alpine Forest-Green Roof
+      const cabinRoof = ctx.createLinearGradient(cx, cy + 4, cx, cy + 74);
+      cabinRoof.addColorStop(0, isWinter ? '#eef6fc' : '#3a7a4a');
+      cabinRoof.addColorStop(1, isWinter ? '#bed4e6' : '#214d2c');
+      ctx.fillStyle = cabinRoof;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy + 74);
+      ctx.lineTo(cx + 22, cy + 8);
+      ctx.lineTo(cx + 218, cy + 8);
+      ctx.lineTo(cx + 248, cy + 74);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#183820';
+      ctx.stroke();
+      // Warm Cabin Window & Stacked Lumber Logs
+      ctx.fillStyle = isNight ? '#ffe380' : '#a8dbf5';
+      roundRectPath(ctx, cx + 28, cy + 96, 44, 34, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#47250b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Carpenter Counter at col 25, row 5
+      ctx.fillStyle = '#a3642d';
+      roundRectPath(ctx, cx + 92, cy + 146, 56, 38, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Stacked cedar logs on right
+      for (let l = 0; l < 3; l++) {
+        ctx.fillStyle = '#d9b077';
+        ctx.beginPath();
+        ctx.arc(cx + 182 + l * 14, cy + 168, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#5c3312';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fff5d9';
+      roundRectPath(ctx, cx + 80, cy + 74, 80, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#47250b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.font = '800 10px "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#4a260c';
+      ctx.fillText('OFICINA GOTZ', cx + 120, cy + 86.5);
+    }
+
+    if (zone === 'beach') {
+      // Kai's Tropical Beach Shack (cols 22..26, rows 4..6 -> 240x144px)
+      const kx = 22 * RENDER_TILE;
+      const ky = 4 * RENDER_TILE;
+      ctx.fillStyle = 'rgba(40, 28, 12, 0.24)';
+      roundRectPath(ctx, kx + 6, ky + 130, 228, 18, 9);
+      ctx.fill();
+      // Bamboo-timber walls
+      const shackGrad = ctx.createLinearGradient(kx, ky + 56, kx, ky + 138);
+      shackGrad.addColorStop(0, '#ebd09b');
+      shackGrad.addColorStop(1, '#c49656');
+      ctx.fillStyle = shackGrad;
+      roundRectPath(ctx, kx + 10, ky + 56, 220, 82, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#6b421c';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Tropical purple-and-gold roof & striped awning
+      const kRoof = ctx.createLinearGradient(kx, ky + 4, kx, ky + 62);
+      kRoof.addColorStop(0, '#8d52ba');
+      kRoof.addColorStop(1, '#582980');
+      ctx.fillStyle = kRoof;
+      ctx.beginPath();
+      ctx.moveTo(kx - 8, ky + 62);
+      ctx.lineTo(kx + 20, ky + 8);
+      ctx.lineTo(kx + 220, ky + 8);
+      ctx.lineTo(kx + 248, ky + 62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#381554';
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#ffd159' : '#7b3fa8';
+        roundRectPath(ctx, kx + 14 + i * 26.5, ky + 60, 26.5, 20, 5);
+        ctx.fill();
+      }
+      // Beach bar counter & tropical surfboards
+      ctx.fillStyle = '#9c5d2c';
+      roundRectPath(ctx, kx + 62, ky + 106, 116, 32, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#4f2a10';
+      ctx.stroke();
+      // Colorful leaning surfboards
+      ctx.fillStyle = '#38c4d9';
+      ctx.beginPath();
+      ctx.ellipse(kx + 34, ky + 112, 9, 26, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f26a4b';
+      ctx.beginPath();
+      ctx.ellipse(kx + 206, ky + 112, 9, 26, 0.18, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1359,22 +2216,23 @@ export class FarmRenderer {
     phase: GamePhase,
     showHeldOverhead: boolean,
     timeSec: number,
-    dt: number
+    dt: number,
+    activeToolId?: ToolId
   ): void {
     const worldW = MAP_COLS * RENDER_TILE;
     const worldH = MAP_ROWS * RENDER_TILE;
 
     const isNarrow = canvasW < 768;
     const scale = isNarrow
-      ? Math.max(canvasH / worldH, canvasW / (9.2 * RENDER_TILE))
-      : Math.max(canvasW / worldW, canvasH / worldH);
+      ? Math.max(1.02, canvasW / (9.6 * RENDER_TILE))
+      : Math.max(1.22, canvasW / (21 * RENDER_TILE));
 
     let targetCamX = world.player.x * RENDER_TILE + RENDER_TILE * 0.5;
     let targetCamY = world.player.y * RENDER_TILE + RENDER_TILE * 0.5;
 
     if (phase === 'title') {
-      targetCamX = worldW * 0.5 + Math.sin(timeSec * 0.2) * 55;
-      targetCamY = worldH * 0.48 + Math.cos(timeSec * 0.15) * 26;
+      targetCamX = 11 * RENDER_TILE + Math.sin(timeSec * 0.22) * 90;
+      targetCamY = 8.5 * RENDER_TILE + Math.cos(timeSec * 0.16) * 45;
     }
 
     if (!this.cameraInitialized) {
@@ -1427,13 +2285,57 @@ export class FarmRenderer {
     const terrain = this.ensureTerrainCache(world.zone, world.season, isNight);
     ctx.drawImage(terrain, 0, 0);
 
-    // 2. Live animated water ripples, lotus pads, fountain jets & portal glows
+    // 2. Live animated water ripples, lotus pads, fountain jets, rain rings & portal glows
     this.drawLiveWaterAndDetails(ctx, world, timeSec);
 
-    // 3. Sculpted Farm Plots & Botanical Crops
+    // 2b. Soft footsteps in snow or rain
+    for (const fp of this.footprints) {
+      if (fp.zone !== world.zone) continue;
+      const a = Math.max(0, (1 - fp.life / fp.maxLife) * 0.35);
+      ctx.fillStyle = world.season === 'inverno' ? `rgba(110, 145, 175, ${a})` : `rgba(54, 34, 16, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(fp.x, fp.y, 4.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2c. Interactive Farm Mailbox (col 1, row 3) with unread red flag
+    if (world.zone === 'farm') {
+      this.drawMailbox(ctx, world, timeSec);
+    }
+
+    // 3. Sculpted Farm Plots, Stones, Branches, Weeds & Botanical Crops
     if (world.zone === 'farm') {
       for (const plot of Object.values(world.plots)) {
         this.drawFarmPlot(ctx, plot, world.season, timeSec);
+      }
+    }
+
+    // 3a. All-Season Crystal Greenhouse Plots + Perennial Fruit Trees + Beehives in Orchard
+    if (world.zone === 'orchard') {
+      for (const plot of Object.values(world.greenhousePlots)) {
+        this.drawFarmPlot(ctx, plot, world.season, timeSec);
+      }
+      if (world.upgrades.greenhouse) {
+        // Subtle sunlit crystal glass shimmer over active greenhouse
+        ctx.fillStyle = 'rgba(205, 248, 255, 0.11)';
+        roundRectPath(ctx, 5 * RENDER_TILE, 4 * RENDER_TILE, 6 * RENDER_TILE, 4 * RENDER_TILE, 8);
+        ctx.fill();
+      }
+    }
+
+    // 3a2. Beehives (on farm or orchard)
+    for (const hive of world.beehives) {
+      if (hive.zone === world.zone) {
+        this.drawBeehive(ctx, hive, timeSec);
+      }
+    }
+
+    // 3b. Glowing Subterranean Ore Veins inside Mina do Vale
+    if (world.zone === 'mine') {
+      for (const node of world.mineNodes) {
+        if (!node.mined) {
+          this.drawMineNode(ctx, node, timeSec);
+        }
       }
     }
 
@@ -1443,20 +2345,38 @@ export class FarmRenderer {
       this.drawGroundItem(ctx, g.x, g.y, g.itemId, timeSec);
     }
 
-    // 5. Soft Glowing Target Tile Reticle
+    // 5. Soft Glowing Target Tile Reticle (multi-tile reach when holding upgraded tools!)
     if (phase === 'playing') {
       const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
-      if (tx >= 0 && tx < MAP_COLS && ty >= 0 && ty < MAP_ROWS) {
-        this.drawTargetReticle(ctx, tx, ty, timeSec);
+      const upgradeable = activeToolId === 'enxada' || activeToolId === 'regador' || activeToolId === 'foice';
+      const tier = upgradeable ? world.player.toolTiers[activeToolId] : 0;
+      const reach = tier === 0 ? 1 : TOOL_UPGRADE_COSTS[tier].reach;
+      const dx = world.player.dir === 'right' ? 1 : world.player.dir === 'left' ? -1 : 0;
+      const dy = world.player.dir === 'down' ? 1 : world.player.dir === 'up' ? -1 : 0;
+      for (let i = 0; i < reach; i++) {
+        const rx = tx + dx * i;
+        const ry = ty + dy * i;
+        if (rx >= 0 && rx < MAP_COLS && ry >= 0 && ry < MAP_ROWS) {
+          this.drawTargetReticle(ctx, rx, ry, timeSec, i > 0);
+        }
       }
     }
 
     // 6. Handcrafted Wooden Signposts
     this.drawZoneSignposts(ctx, world.zone, timeSec);
 
-    // 7. Y-Sorted Realistic Illustrated Characters & Animals
+    // 7. Y-Sorted Realistic Illustrated Characters, Animals, Fruit Trees & Harvest Sprites
     type Drawable = { sortY: number; draw: () => void };
     const actors: Drawable[] = [];
+
+    if (world.zone === 'orchard') {
+      for (const tree of world.orchardTrees) {
+        actors.push({
+          sortY: tree.y,
+          draw: () => this.drawOrchardTree(ctx, tree, world.season, timeSec),
+        });
+      }
+    }
 
     actors.push({
       sortY: world.player.y,
@@ -1465,28 +2385,52 @@ export class FarmRenderer {
 
     for (const animal of world.animals) {
       if (animal.zone !== world.zone) continue;
+      if (animal.type === 'horse' && world.player.ridingHorse) continue;
       actors.push({
         sortY: animal.y,
         draw: () => this.drawAnimal(ctx, animal, timeSec),
       });
     }
 
+    // Active Harvest Sprites dancing on the farm when hired!
+    if (world.zone === 'farm') {
+      const activeSprites: Array<{ x: number; y: number; color: string; label: string }> = [];
+      if (world.sprites.waterDaysLeft > 0) {
+        activeSprites.push({ x: 6.2 + Math.sin(timeSec * 0.9) * 1.4, y: 10.5, color: '#3b9ae1', label: 'Chef' });
+      }
+      if (world.sprites.harvestDaysLeft > 0) {
+        activeSprites.push({ x: 12.2 + Math.cos(timeSec * 0.8) * 1.4, y: 12.4, color: '#e85a4f', label: 'Nappy' });
+      }
+      if (world.sprites.animalsDaysLeft > 0) {
+        activeSprites.push({ x: 17.5 + Math.sin(timeSec * 0.7) * 1.2, y: 5.5, color: '#43a84a', label: 'Timid' });
+      }
+      for (const sp of activeSprites) {
+        actors.push({
+          sortY: sp.y,
+          draw: () => this.drawHarvestSprite(ctx, sp.x, sp.y, sp.color, timeSec),
+        });
+      }
+    }
+
     for (const vid of VILLAGER_LIST) {
-      const def = VILLAGERS[vid];
-      if (def.homeZone !== world.zone) continue;
+      const loc = getVillagerLocation(world, vid);
+      if (loc.zone !== world.zone) continue;
       actors.push({
-        sortY: def.y,
-        draw: () => this.drawVillager(ctx, vid, world, timeSec),
+        sortY: loc.y,
+        draw: () => this.drawVillager(ctx, vid, loc.x, loc.y, world, timeSec),
       });
     }
 
     actors.sort((a, b) => a.sortY - b.sortY);
     for (const actor of actors) actor.draw();
 
-    // 8. Festival Pennants on Day 10
+    // 8. Festival Pennants on Festival Day
     if (world.zone === 'village' && world.day === FESTIVAL_DAY) {
       this.drawFestivalDecorations(ctx, timeSec);
     }
+
+    // 8b. Drifting Soft Cloud Shadows & Seasonal Butterflies/Songbirds
+    this.drawAmbientWildlifeAndClouds(ctx, worldW, worldH, world, timeSec);
 
     // 9. Smooth Organic Particles
     this.drawParticles(ctx, world);
@@ -1507,10 +2451,142 @@ export class FarmRenderer {
     }
     ctx.globalAlpha = 1;
 
-    // 11. Lightweight Atmospheric Time-of-Day & Weather Lighting
-    this.drawDaylightOverlay(ctx, worldW, worldH, world, SEASON_META[world.season].skyTint);
+    // 11. Atmospheric Time-of-Day, Warm Window/Lantern Glow & Fireflies
+    this.drawDaylightOverlay(ctx, worldW, worldH, world, SEASON_META[world.season].skyTint, timeSec);
 
     ctx.restore();
+  }
+
+  private drawMineNode(ctx: CanvasRenderingContext2D, node: MineNode, timeSec: number): void {
+    const px = node.x * RENDER_TILE;
+    const py = node.y * RENDER_TILE;
+    const palette =
+      node.tier === 'mithril'
+        ? { main: '#5ef2ff', glow: '#e2b8ff', rock: '#3b4259' }
+        : node.tier === 'gem'
+        ? { main: '#7ae4ff', glow: '#e0fbff', rock: '#4b5059' }
+        : node.tier === 'gold'
+        ? { main: '#f5c23b', glow: '#fff2a6', rock: '#595044' }
+        : node.tier === 'silver'
+        ? { main: '#c5d3de', glow: '#f2f8fc', rock: '#52575c' }
+        : { main: '#d9763b', glow: '#f7ba86', rock: '#5c4d44' };
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(10, 8, 8, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 36, 17, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sculpted cave boulder
+    ctx.fillStyle = palette.rock;
+    ctx.strokeStyle = '#292421';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(px + 8, py + 34);
+    ctx.lineTo(px + 11, py + 15);
+    ctx.lineTo(px + 24, py + 10);
+    ctx.lineTo(px + 38, py + 17);
+    ctx.lineTo(px + 40, py + 33);
+    ctx.lineTo(px + 24, py + 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Embedded metallic / gem crystal clusters
+    ctx.fillStyle = palette.main;
+    ctx.beginPath();
+    ctx.moveTo(px + 15, py + 23);
+    ctx.lineTo(px + 21, py + 14);
+    ctx.lineTo(px + 27, py + 21);
+    ctx.lineTo(px + 21, py + 28);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(px + 26, py + 27);
+    ctx.lineTo(px + 33, py + 20);
+    ctx.lineTo(px + 36, py + 29);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated glint sparkle on ore veins
+    const glint = 0.4 + Math.sin(timeSec * 4.5 + node.x * 1.7 + node.y) * 0.45;
+    ctx.fillStyle = palette.glow;
+    ctx.globalAlpha = glint;
+    ctx.beginPath();
+    ctx.arc(px + 22, py + 16, node.tier === 'gem' ? 3.8 : 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  private drawMailbox(ctx: CanvasRenderingContext2D, world: WorldState, timeSec: number): void {
+    const mx = 2 * RENDER_TILE + 24;
+    const my = 4 * RENDER_TILE + 24;
+    const hasUnread = world.mailbox.some((m) => !m.read);
+
+    // Soft cast shadow
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(mx, my + 19, 12, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Timber post
+    ctx.fillStyle = '#7c4c24';
+    roundRectPath(ctx, mx - 3.5, my - 2, 7, 22, 2);
+    ctx.fill();
+    ctx.strokeStyle = '#47270e';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Painted rural mailbox dome
+    const boxGrad = ctx.createLinearGradient(mx - 12, my - 16, mx + 12, my);
+    boxGrad.addColorStop(0, '#5a8cb8');
+    boxGrad.addColorStop(1, '#365f85');
+    ctx.fillStyle = boxGrad;
+    roundRectPath(ctx, mx - 12, my - 15, 24, 15, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#233f59';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Mail slot front accent
+    ctx.fillStyle = '#243c54';
+    roundRectPath(ctx, mx - 9, my - 11, 10, 8, 3);
+    ctx.fill();
+
+    // Red signal flag (raised if unread mail!)
+    ctx.strokeStyle = '#d93838';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (hasUnread) {
+      ctx.moveTo(mx + 10, my - 7);
+      ctx.lineTo(mx + 10, my - 21);
+      ctx.stroke();
+      ctx.fillStyle = '#e53935';
+      roundRectPath(ctx, mx + 10, my - 22, 9, 6, 1.5);
+      ctx.fill();
+
+      // Gentle bobbing parchment envelope indicator
+      const bob = Math.sin(timeSec * 4.5) * 2.5;
+      const ex = mx;
+      const ey = my - 30 + bob;
+      ctx.fillStyle = '#fff9e6';
+      ctx.strokeStyle = '#75461f';
+      ctx.lineWidth = 1.4;
+      roundRectPath(ctx, ex - 9, ey - 6, 18, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex - 8, ey - 5);
+      ctx.lineTo(ex, ey + 1);
+      ctx.lineTo(ex + 8, ey - 5);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(mx + 10, my - 7);
+      ctx.lineTo(mx + 16, my - 7);
+      ctx.stroke();
+    }
   }
 
   private drawLiveWaterAndDetails(
@@ -1558,30 +2634,77 @@ export class FarmRenderer {
     };
 
     if (world.zone === 'farm') {
-      // Pond ripples (cols 14..17, rows 9..11)
-      drawRipple(14.6 * RENDER_TILE, 9.6 * RENDER_TILE, 24, 0.4);
-      drawRipple(16.2 * RENDER_TILE, 10.1 * RENDER_TILE, 20, 1.7);
-      drawRipple(14.9 * RENDER_TILE, 10.9 * RENDER_TILE, 26, 2.8);
-      drawRipple(16.6 * RENDER_TILE, 11.4 * RENDER_TILE, 18, 4.1);
-      drawLotus(15.6 * RENDER_TILE, 10.45 * RENDER_TILE, 0.5);
-      drawLotus(17.1 * RENDER_TILE, 9.8 * RENDER_TILE, 2.1);
+      // Pond ripples (cols 23..28, rows 13..18)
+      drawRipple(23.8 * RENDER_TILE, 13.9 * RENDER_TILE, 26, 0.4);
+      drawRipple(26.0 * RENDER_TILE, 14.8 * RENDER_TILE, 24, 1.7);
+      drawRipple(24.4 * RENDER_TILE, 16.5 * RENDER_TILE, 28, 2.8);
+      drawRipple(26.6 * RENDER_TILE, 17.6 * RENDER_TILE, 22, 4.1);
+      drawLotus(25.2 * RENDER_TILE, 15.1 * RENDER_TILE, 0.5);
+      drawLotus(27.3 * RENDER_TILE, 16.9 * RENDER_TILE, 2.1);
+
+      // Animated Spinning Wooden Windmill Sails (centered on windmill tower cols 25..27, rows 2..4)
+      const hubX = 25 * RENDER_TILE + 62;
+      const hubY = 2 * RENDER_TILE + 42;
+      const spin = timeSec * (world.weather === 'ventando' ? 1.75 : 0.75);
+      ctx.save();
+      ctx.translate(hubX, hubY);
+      ctx.rotate(spin);
+      for (let b = 0; b < 4; b++) {
+        ctx.rotate(Math.PI * 0.5);
+        // Timber spar
+        ctx.strokeStyle = '#5c3314';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -48);
+        ctx.stroke();
+        // Canvas sail lattice
+        ctx.fillStyle = 'rgba(252, 245, 228, 0.92)';
+        ctx.strokeStyle = '#8a592b';
+        ctx.lineWidth = 1.4;
+        roundRectPath(ctx, 2, -46, 14, 34, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(2, -35);
+        ctx.lineTo(16, -35);
+        ctx.moveTo(2, -23);
+        ctx.lineTo(16, -23);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#854e22';
+      ctx.strokeStyle = '#3d1f0a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     } else if (world.zone === 'lake') {
-      // Mother's Lake ripples
-      for (let i = 0; i < 9; i++) {
-        const rx = (6.6 + (i % 3) * 3.1 + (i % 2) * 0.6) * RENDER_TILE;
-        const ry = (2.7 + Math.floor(i / 3) * 1.8) * RENDER_TILE;
+      // Mountain Lake ripples (cols 9..22, rows 2..9)
+      for (let i = 0; i < 12; i++) {
+        const rx = (9.8 + (i % 4) * 3.1 + (i % 2) * 0.5) * RENDER_TILE;
+        const ry = (3.0 + Math.floor(i / 4) * 2.1) * RENDER_TILE;
         drawRipple(rx, ry, 28, i * 1.1, isWinter ? 'rgba(240,250,255,0.48)' : 'rgba(205,244,255,0.42)');
       }
-      drawLotus(7.5 * RENDER_TILE, 3.6 * RENDER_TILE, 0.4);
-      drawLotus(13.8 * RENDER_TILE, 6.2 * RENDER_TILE, 1.9);
+      drawLotus(11.2 * RENDER_TILE, 4.2 * RENDER_TILE, 0.4);
+      drawLotus(19.4 * RENDER_TILE, 6.8 * RENDER_TILE, 1.9);
+      drawLotus(14.5 * RENDER_TILE, 3.5 * RENDER_TILE, 3.1);
 
-      // Hot Spring soothing turquoise shimmer
-      drawRipple(2.6 * RENDER_TILE, 3.1 * RENDER_TILE, 22, 0.8, 'rgba(230,255,252,0.58)');
-      drawRipple(3.4 * RENDER_TILE, 4.1 * RENDER_TILE, 18, 2.3, 'rgba(230,255,252,0.52)');
+      // Hot Spring soothing turquoise shimmer (cols 3..6, rows 4..7)
+      drawRipple(3.6 * RENDER_TILE, 5.1 * RENDER_TILE, 24, 0.8, 'rgba(230,255,252,0.58)');
+      drawRipple(4.5 * RENDER_TILE, 6.4 * RENDER_TILE, 20, 2.3, 'rgba(230,255,252,0.52)');
+
+      // Harvest Goddess Shrine gentle emerald aura at (11, 10)
+      const glow = 0.35 + Math.sin(timeSec * 3.1) * 0.25;
+      ctx.fillStyle = `rgba(92, 245, 190, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(11 * RENDER_TILE + 24, 10 * RENDER_TILE + 18, 12, 0, Math.PI * 2);
+      ctx.fill();
     } else if (world.zone === 'village') {
-      // Animated arcing fountain water jets
-      const fcx = 10 * RENDER_TILE;
-      const fcy = 8 * RENDER_TILE;
+      // Animated arcing fountain water jets (cols 15..16, rows 11..12)
+      const fcx = 16 * RENDER_TILE;
+      const fcy = 12 * RENDER_TILE;
       const jetH = 12 + Math.sin(timeSec * 5.5) * 3;
       ctx.strokeStyle = 'rgba(230, 249, 255, 0.88)';
       ctx.lineWidth = 2.4;
@@ -1591,6 +2714,84 @@ export class FarmRenderer {
       ctx.moveTo(fcx, fcy - 8);
       ctx.quadraticCurveTo(fcx + 14, fcy - 18 - jetH, fcx + 22, fcy + 2);
       ctx.stroke();
+    } else if (world.zone === 'mine') {
+      // Crystal Pool shimmer (cols 3..8, rows 3..7)
+      drawRipple(4.0 * RENDER_TILE, 4.4 * RENDER_TILE, 26, 0.6, 'rgba(180, 252, 255, 0.52)');
+      drawRipple(5.8 * RENDER_TILE, 5.9 * RENDER_TILE, 24, 2.1, 'rgba(180, 252, 255, 0.45)');
+      // Flickering wall torches lighting the mining chambers
+      const torches = [
+        [14.5, 19.2],
+        [17.5, 19.2],
+        [11.5, 8.2],
+        [20.5, 8.2],
+        [5.5, 13.8],
+        [25.5, 13.8],
+      ];
+      for (let i = 0; i < torches.length; i++) {
+        const [tx, ty] = torches[i];
+        const cx = tx * RENDER_TILE;
+        const cy = ty * RENDER_TILE;
+        const fl = 1 + Math.sin(timeSec * 11 + i * 2.1) * 0.14;
+        ctx.fillStyle = '#5c3416';
+        ctx.fillRect(cx - 2.5, cy, 5, 14);
+        ctx.fillStyle = '#ff9824';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 2, 6 * fl, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff199';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 3, 3.2 * fl, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (world.zone === 'beach') {
+      // Rolling white ocean surf foam waves along row 14
+      const waveY = 14 * RENDER_TILE + Math.sin(timeSec * 1.9) * 5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      for (let x = 0; x <= MAP_COLS * RENDER_TILE; x += 48) {
+        const sy = waveY + Math.sin(x * 0.018 + timeSec * 2.1) * 5;
+        if (x === 0) ctx.moveTo(x, sy);
+        else ctx.lineTo(x, sy);
+      }
+      ctx.stroke();
+
+      // Sparkling deep ocean ripples
+      for (let i = 0; i < 14; i++) {
+        const rx = (1.5 + (i % 7) * 4.3 + (i % 2) * 1.2) * RENDER_TILE;
+        const ry = (15.4 + Math.floor(i / 7) * 2.6) * RENDER_TILE;
+        drawRipple(rx, ry, 34, i * 0.9, 'rgba(220, 250, 255, 0.45)');
+      }
+    } else if (world.zone === 'orchard') {
+      // Orchard Pond ripples & lily pad (cols 14..18, rows 16..19)
+      drawRipple(14.8 * RENDER_TILE, 17.0 * RENDER_TILE, 24, 0.5);
+      drawRipple(16.6 * RENDER_TILE, 18.4 * RENDER_TILE, 22, 1.9);
+      drawLotus(15.6 * RENDER_TILE, 17.8 * RENDER_TILE, 1.1);
+    }
+
+    // Concentric raindrop rings on ponds & lake when raining
+    if (world.weather === 'chuvoso' && (world.zone === 'farm' || world.zone === 'lake' || world.zone === 'beach')) {
+      const ringCount = world.zone === 'farm' ? 5 : 8;
+      for (let i = 0; i < ringCount; i++) {
+        const phase = (timeSec * 1.4 + i * 0.37) % 1;
+        const rx =
+          world.zone === 'farm'
+            ? (23.4 + seededRand(i * 19 + 1) * 4.8) * RENDER_TILE
+            : world.zone === 'lake'
+            ? (9.6 + seededRand(i * 23 + 2) * 12.2) * RENDER_TILE
+            : (2 + seededRand(i * 23 + 2) * 27) * RENDER_TILE;
+        const ry =
+          world.zone === 'farm'
+            ? (13.4 + seededRand(i * 29 + 3) * 4.8) * RENDER_TILE
+            : world.zone === 'lake'
+            ? (2.6 + seededRand(i * 31 + 4) * 6.4) * RENDER_TILE
+            : (15.2 + seededRand(i * 31 + 4) * 5.2) * RENDER_TILE;
+        ctx.strokeStyle = `rgba(220, 245, 255, ${(1 - phase) * 0.6})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 2 + phase * 11, 1.2 + phase * 6.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // Gentle sunlit portal shimmer at map exits
@@ -1641,6 +2842,88 @@ export class FarmRenderer {
         ctx.quadraticCurveTo(px + 24, py + fy + 1.5, px + RENDER_TILE - 9, py + fy);
         ctx.stroke();
       }
+
+      // Organic fertilizer emerald-gold flecks
+      if (plot.fertilized) {
+        const glint = 0.55 + Math.sin(timeSec * 3.8 + plot.x + plot.y) * 0.35;
+        ctx.fillStyle = `rgba(148, 245, 118, ${glint})`;
+        ctx.beginPath();
+        ctx.arc(px + 12, py + 12, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 35, py + 18, 2.0, 0, Math.PI * 2);
+        ctx.arc(px + 18, py + 35, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (plot.stone) {
+      // Sculpted mossy field boulder (clearable with Enxada -> +1 Pedra)
+      ctx.fillStyle = 'rgba(22, 16, 10, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(px + 25, py + 34, 15, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rockGrad = ctx.createRadialGradient(px + 19, py + 21, 2, px + 24, py + 26, 16);
+      rockGrad.addColorStop(0, '#c4c9cc');
+      rockGrad.addColorStop(0.6, '#8c9296');
+      rockGrad.addColorStop(1, '#585d61');
+      ctx.fillStyle = rockGrad;
+      ctx.beginPath();
+      ctx.moveTo(px + 10, py + 31);
+      ctx.quadraticCurveTo(px + 11, py + 15, px + 24, py + 14);
+      ctx.quadraticCurveTo(px + 37, py + 15, px + 38, py + 31);
+      ctx.quadraticCurveTo(px + 24, py + 36, px + 10, py + 31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3d4145';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Subtle moss tuft on stone (non-winter)
+      if (season !== 'inverno') {
+        ctx.fillStyle = 'rgba(72, 138, 62, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(px + 17, py + 29, 5.5, 2.8, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+
+    if (plot.branch) {
+      // Dry weathered timber branch (clearable with Foice -> +1 Madeira)
+      ctx.fillStyle = 'rgba(22, 16, 10, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(px + 24, py + 34, 16, 5, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4f2c14';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px + 11, py + 31);
+      ctx.lineTo(px + 36, py + 20);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#8f592c';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 11, py + 31);
+      ctx.lineTo(px + 36, py + 20);
+      ctx.stroke();
+
+      // Side twig fork
+      ctx.strokeStyle = '#73441e';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 23, py + 25);
+      ctx.lineTo(px + 28, py + 15);
+      ctx.stroke();
+
+      // Cut end pale wood grain
+      ctx.fillStyle = '#e0be8b';
+      ctx.beginPath();
+      ctx.ellipse(px + 36, py + 20, 2.4, 3.2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      return;
     }
 
     if (plot.weed) {
@@ -1710,8 +2993,194 @@ export class FarmRenderer {
       ctx.ellipse(cx + 5, cy - 3, 6.2, 3.5, 0.3, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      this.drawMatureBotanicalCrop(ctx, px + 24 + sway, py + 28, plot.cropId, timeSec, plot.x);
+      if (plot.giant) {
+        ctx.save();
+        ctx.translate(px + 24 + sway, py + 28);
+        ctx.scale(1.28, 1.28);
+        this.drawMatureBotanicalCrop(ctx, 0, 0, plot.cropId, timeSec, plot.x);
+        ctx.restore();
+      } else {
+        this.drawMatureBotanicalCrop(ctx, px + 24 + sway, py + 28, plot.cropId, timeSec, plot.x);
+      }
     }
+  }
+
+  private drawOrchardTree(
+    ctx: CanvasRenderingContext2D,
+    tree: OrchardTree,
+    season: Season,
+    timeSec: number
+  ): void {
+    const cx = tree.x * RENDER_TILE + 24;
+    const cy = tree.y * RENDER_TILE + 16;
+    const sway = Math.sin(timeSec * 1.8 + tree.x) * 1.4;
+    const fruitDef = ITEMS[tree.fruitItemId];
+
+    // Shadow
+    ctx.fillStyle = 'rgba(18, 32, 14, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 28, 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Trunk
+    ctx.fillStyle = '#6b3f1d';
+    roundRectPath(ctx, cx - 6, cy + 2, 12, 26, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#3d200c';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Lush Fruit Tree Canopy
+    const leafMid = season === 'inverno' ? '#6c95a6' : season === 'outono' ? '#d47f2f' : '#439c44';
+    const leafLight = season === 'inverno' ? '#d4e8f2' : season === 'outono' ? '#f5b84c' : '#73cc5e';
+    ctx.fillStyle = leafMid;
+    ctx.beginPath();
+    ctx.arc(cx - 12 + sway * 0.4, cy - 4, 16, 0, Math.PI * 2);
+    ctx.arc(cx + 12 + sway * 0.4, cy - 4, 16, 0, Math.PI * 2);
+    ctx.arc(cx + sway * 0.5, cy - 16, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = leafLight;
+    ctx.beginPath();
+    ctx.arc(cx - 5 + sway * 0.5, cy - 18, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hanging Ripe Fruits!
+    if (tree.fruitReady) {
+      const fruitPos = [
+        [-11, -3],
+        [10, -5],
+        [0, -14],
+        [6, 3],
+      ];
+      for (const [fx, fy] of fruitPos) {
+        ctx.fillStyle = fruitDef.color;
+        ctx.strokeStyle = '#5c2614';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx + fx + sway * 0.6, cy + fy, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.arc(cx + fx - 1.5 + sway * 0.6, cy + fy - 1.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const glow = 0.5 + Math.sin(timeSec * 4 + tree.x) * 0.4;
+      ctx.fillStyle = `rgba(255, 245, 160, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(cx + 14, cy - 22, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  private drawBeehive(ctx: CanvasRenderingContext2D, hive: Beehive, timeSec: number): void {
+    const px = hive.x * RENDER_TILE;
+    const py = hive.y * RENDER_TILE;
+
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(px + 24, py + 41, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wooden legs & slatted hive box
+    ctx.fillStyle = '#6e421c';
+    ctx.fillRect(px + 12, py + 31, 4, 10);
+    ctx.fillRect(px + 32, py + 31, 4, 10);
+    ctx.fillStyle = '#e3a942';
+    roundRectPath(ctx, px + 9, py + 13, 30, 21, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#6e4216';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    // Slatted horizontal grooves
+    ctx.strokeStyle = 'rgba(110, 66, 22, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(px + 11, py + 20);
+    ctx.lineTo(px + 37, py + 20);
+    ctx.moveTo(px + 11, py + 27);
+    ctx.lineTo(px + 37, py + 27);
+    ctx.stroke();
+    // Pitched lid
+    ctx.fillStyle = '#b86826';
+    roundRectPath(ctx, px + 6, py + 8, 36, 7, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#52280a';
+    ctx.stroke();
+
+    // Orbiting tiny golden honeybees
+    for (let i = 0; i < 2; i++) {
+      const a = timeSec * (3.2 + i) + hive.x + i * Math.PI;
+      const bx = px + 24 + Math.cos(a) * 18;
+      const by = py + 14 + Math.sin(a * 1.4) * 7;
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 3, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b1e0a';
+      ctx.fillRect(bx - 0.8, by - 1.5, 1.4, 3);
+    }
+
+    // Honey-ready golden drop bubble
+    if (hive.honeyReady) {
+      const bob = Math.sin(timeSec * 4.5 + hive.x) * 2;
+      ctx.fillStyle = '#fff9d9';
+      ctx.strokeStyle = '#b36b00';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(px + 24, py - 4 + bob, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = hive.floralBonus ? '#ff9f1a' : '#f5b800';
+      ctx.beginPath();
+      ctx.arc(px + 24, py - 3 + bob, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  private drawHarvestSprite(
+    ctx: CanvasRenderingContext2D,
+    tx: number,
+    ty: number,
+    hatColor: string,
+    timeSec: number
+  ): void {
+    const cx = tx * RENDER_TILE + 24;
+    const cy = ty * RENDER_TILE + 26;
+    const hop = Math.abs(Math.sin(timeSec * 5.2 + tx)) * 5.5;
+    const y = cy - hop;
+
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 12, 9, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tunic
+    ctx.fillStyle = hatColor;
+    roundRectPath(ctx, cx - 6.5, y - 2, 13, 12, 4);
+    ctx.fill();
+    // Face
+    ctx.fillStyle = '#fde0c4';
+    ctx.beginPath();
+    ctx.arc(cx, y - 8, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Pointed Harvest Sprite Hat
+    ctx.fillStyle = hatColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, y - 10);
+    ctx.quadraticCurveTo(cx, y - 25, cx + 8, y - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff4b8';
+    ctx.beginPath();
+    ctx.arc(cx, y - 19, 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Twinkling eyes
+    ctx.fillStyle = '#24140a';
+    ctx.beginPath();
+    ctx.arc(cx - 2, y - 8, 1.1, 0, Math.PI * 2);
+    ctx.arc(cx + 2, y - 8, 1.1, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   private drawMatureBotanicalCrop(
@@ -1870,13 +3339,14 @@ export class FarmRenderer {
     ctx: CanvasRenderingContext2D,
     tx: number,
     ty: number,
-    timeSec: number
+    timeSec: number,
+    secondary = false
   ): void {
     const px = tx * RENDER_TILE;
     const py = ty * RENDER_TILE;
-    const alpha = 0.45 + Math.sin(timeSec * 4.2) * 0.2;
-    ctx.strokeStyle = `rgba(255, 246, 190, ${alpha})`;
-    ctx.lineWidth = 2.4;
+    const alpha = (secondary ? 0.3 : 0.48) + Math.sin(timeSec * 4.2) * 0.18;
+    ctx.strokeStyle = secondary ? `rgba(185, 238, 255, ${alpha})` : `rgba(255, 246, 190, ${alpha})`;
+    ctx.lineWidth = secondary ? 1.8 : 2.4;
     roundRectPath(ctx, px + 4, py + 4, RENDER_TILE - 8, RENDER_TILE - 8, 9);
     ctx.stroke();
   }
@@ -1892,39 +3362,99 @@ export class FarmRenderer {
     timeSec: number
   ): void {
     const { player } = world;
+    const app = player.appearance;
     const cx = player.x * RENDER_TILE + 24;
     const cy = player.y * RENDER_TILE + 24;
+    const mounted = player.ridingHorse;
     const bob = player.isMoving
-      ? Math.abs(Math.sin(player.walkCycle * 6)) * 3.8
+      ? Math.abs(Math.sin(player.walkCycle * (mounted ? 8 : 6))) * (mounted ? 4.4 : 3.8)
       : Math.sin(timeSec * 2.2) * 1.0;
     const swing = player.isMoving ? Math.sin(player.walkCycle * 6) * 4 : 0;
 
     // Ground contact shadow
     ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 19, 13.5, 5.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 19, mounted ? 22 : 13.5, mounted ? 6.5 : 5.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const y = cy - bob;
+    // If riding horse Relâmpago, paint chestnut steed beneath farmer!
+    if (mounted) {
+      const hFlip = player.dir === 'left' ? -1 : 1;
+      const gallop = player.isMoving ? Math.sin(player.walkCycle * 9) * 5 : 0;
+      ctx.save();
+      ctx.translate(cx, cy + 4 - bob * 0.4);
+      ctx.scale(hFlip, 1);
+      // Legs
+      ctx.strokeStyle = '#5e3214';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(-13 - gallop, 15);
+      ctx.moveTo(-5, 5);
+      ctx.lineTo(-4 + gallop, 15);
+      ctx.moveTo(6, 5);
+      ctx.lineTo(5 - gallop, 15);
+      ctx.moveTo(12, 5);
+      ctx.lineTo(14 + gallop, 15);
+      ctx.stroke();
+      // Flowing tail
+      ctx.strokeStyle = '#3d1e0c';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(-18, -2);
+      ctx.quadraticCurveTo(-26, 2 + gallop * 0.3, -24, 10);
+      ctx.stroke();
+      // Chestnut horse body & saddle
+      ctx.fillStyle = '#a85a2a';
+      ctx.strokeStyle = '#4d260e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 18.5, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c93a32';
+      roundRectPath(ctx, -8, -9, 14, 7, 3);
+      ctx.fill();
+      // Neck & proud head
+      ctx.fillStyle = '#a85a2a';
+      ctx.beginPath();
+      ctx.ellipse(15, -9, 7, 10.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3d1e0c';
+      ctx.beginPath();
+      ctx.ellipse(11, -11, 3.2, 8.5, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.ellipse(21, -11, 2.2, 4, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const y = cy - bob - (mounted ? 11 : 0);
 
     // Sturdy leather farm boots & denim legs
-    ctx.fillStyle = '#254e8f';
+    ctx.fillStyle = app.outfitColor;
     roundRectPath(ctx, cx - 7.5, y + 8, 6, 9 + (swing > 0 ? -1.5 : 1), 2.5);
     ctx.fill();
     roundRectPath(ctx, cx + 1.5, y + 8, 6, 9 + (swing < 0 ? -1.5 : 1), 2.5);
     ctx.fill();
 
-    ctx.fillStyle = '#633a1d';
-    ctx.strokeStyle = '#381f0d';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(cx - 4.5, cy + 16.5 + (swing > 0 ? -2 : 0), 4.6, 3.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cx + 4.5, cy + 16.5 + (swing < 0 ? -2 : 0), 4.6, 3.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (!mounted) {
+      ctx.fillStyle = '#633a1d';
+      ctx.strokeStyle = '#381f0d';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(cx - 4.5, cy + 16.5 + (swing > 0 ? -2 : 0), 4.6, 3.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx + 4.5, cy + 16.5 + (swing < 0 ? -2 : 0), 4.6, 3.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Cream shirt sleeves & hands
     ctx.fillStyle = '#faf2e1';
@@ -1939,18 +3469,17 @@ export class FarmRenderer {
     ctx.fill();
     ctx.stroke();
     // Hands
-    ctx.fillStyle = '#f5cfa8';
+    ctx.fillStyle = app.skinColor;
     ctx.beginPath();
     ctx.arc(cx - 12.2, y + 6.5 + swing * 0.55, 2.7, 0, Math.PI * 2);
     ctx.arc(cx + 12.2, y + 6.5 - swing * 0.55, 2.7, 0, Math.PI * 2);
     ctx.fill();
 
-    // Contoured Denim Overalls Torso
-    ctx.fillStyle = '#366ec2';
+    // Contoured Overalls Torso (customizable appearance!)
+    ctx.fillStyle = app.outfitColor;
     roundRectPath(ctx, cx - 9, y - 5, 18, 17, 5);
     ctx.fill();
-    // Subtle fabric shade on right side
-    ctx.fillStyle = 'rgba(20, 42, 85, 0.25)';
+    ctx.fillStyle = 'rgba(20, 42, 85, 0.22)';
     roundRectPath(ctx, cx + 1, y - 4, 7.5, 15, 3);
     ctx.fill();
     ctx.strokeStyle = '#1b3866';
@@ -1959,7 +3488,7 @@ export class FarmRenderer {
     ctx.stroke();
 
     // Front overall pocket & golden brass buttons
-    ctx.strokeStyle = 'rgba(180, 212, 255, 0.45)';
+    ctx.strokeStyle = 'rgba(255, 245, 220, 0.45)';
     ctx.lineWidth = 1;
     roundRectPath(ctx, cx - 5, y + 1, 10, 6, 2);
     ctx.stroke();
@@ -1969,7 +3498,7 @@ export class FarmRenderer {
     ctx.arc(cx + 4.8, y - 1.5, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Classic Red Neckerchief
+    // Classic Neckerchief
     ctx.fillStyle = '#d94436';
     ctx.beginPath();
     ctx.moveTo(cx - 7.5, y - 5.5);
@@ -1978,18 +3507,17 @@ export class FarmRenderer {
     ctx.fill();
 
     // Head with natural jawline & ear accents
-    ctx.fillStyle = '#f6cfa9';
+    ctx.fillStyle = app.skinColor;
     ctx.beginPath();
     ctx.arc(cx - 9.5, y - 13, 2.4, 0, Math.PI * 2);
     ctx.arc(cx + 9.5, y - 13, 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#fde0c2';
+    ctx.fillStyle = app.skinColor;
     ctx.beginPath();
     ctx.ellipse(cx, y - 14.5, 9.8, 10.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Soft chin/cheek contour shade
-    ctx.fillStyle = 'rgba(210, 145, 98, 0.25)';
+    ctx.fillStyle = 'rgba(180, 115, 78, 0.18)';
     ctx.beginPath();
     ctx.arc(cx + 2, y - 12.5, 8.2, 0.1, Math.PI * 0.9);
     ctx.fill();
@@ -1999,8 +3527,8 @@ export class FarmRenderer {
     ctx.ellipse(cx, y - 14.5, 9.8, 10.2, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Layered chestnut hair bangs & side tufts
-    ctx.fillStyle = '#663c1e';
+    // Layered Hair Bangs & Side Tufts
+    ctx.fillStyle = app.hairColor;
     ctx.beginPath();
     ctx.ellipse(cx - 8.5, y - 15.5, 3.2, 5.2, 0.15, 0, Math.PI * 2);
     ctx.ellipse(cx + 8.5, y - 15.5, 3.2, 5.2, -0.15, 0, Math.PI * 2);
@@ -2011,17 +3539,17 @@ export class FarmRenderer {
       ctx.fill();
     }
 
-    // Iconic Harvest Moon Cap
-    ctx.fillStyle = '#336ac0';
+    // Iconic Harvest Moon Cap (customizable color!)
+    ctx.fillStyle = app.hatColor;
     ctx.beginPath();
     ctx.arc(cx, y - 17.5, 10.5, Math.PI, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#1b3661';
+    ctx.strokeStyle = '#241b14';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Curved red visor facing direction
+    // Curved visor facing direction
     ctx.fillStyle = '#d9483b';
     const brimDx = player.dir === 'right' ? 5.5 : player.dir === 'left' ? -5.5 : 0;
     ctx.beginPath();
@@ -2059,6 +3587,24 @@ export class FarmRenderer {
 
     if (player.actionAnimTimer > 0 && player.actionTool) {
       this.drawToolSwing(ctx, cx, y, player.dir, player.actionTool);
+    }
+
+    // PS1-style animated sweat-drop fatigue indicator when exhausted
+    if (player.stamina <= 20 || player.fatigue >= 50) {
+      const dropPhase = (timeSec * 2.2) % 1;
+      const sx = cx + 13;
+      const sy = y - 22 + dropPhase * 10;
+      ctx.globalAlpha = 1 - dropPhase * 0.7;
+      ctx.fillStyle = player.fatigue >= 75 ? '#80c4ff' : '#9ee2ff';
+      ctx.strokeStyle = '#255e8a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 4.5);
+      ctx.quadraticCurveTo(sx + 3.8, sy + 1, sx, sy + 3.5);
+      ctx.quadraticCurveTo(sx - 3.8, sy + 1, sx, sy - 4.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // Overhead Held Item Bubble (only when slot 6 active)
@@ -2134,13 +3680,15 @@ export class FarmRenderer {
   private drawVillager(
     ctx: CanvasRenderingContext2D,
     vid: VillagerId,
+    tileX: number,
+    tileY: number,
     world: WorldState,
     timeSec: number
   ): void {
     const def = VILLAGERS[vid];
-    const cx = def.x * RENDER_TILE + 24;
-    const cy = def.y * RENDER_TILE + 24;
-    const bob = Math.sin(timeSec * 2.1 + def.x) * 1.2;
+    const cx = tileX * RENDER_TILE + 24;
+    const cy = tileY * RENDER_TILE + 24;
+    const bob = Math.sin(timeSec * 2.1 + tileX) * 1.2;
     const y = cy - bob;
 
     ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
@@ -2217,16 +3765,17 @@ export class FarmRenderer {
     ctx.arc(cx, y - 9.4, 2.3, 0.2, Math.PI - 0.2);
     ctx.stroke();
 
-    // Warm name label when player is nearby
-    const dist = Math.hypot(world.player.x - def.x, world.player.y - def.y);
+    // Warm name label when player is nearby (with heart badge for married spouse!)
+    const dist = Math.hypot(world.player.x - tileX, world.player.y - tileY);
     if (dist < 3.4) {
+      const label = world.story.spouseId === vid ? `♥ ${def.name}` : def.name;
       ctx.font = '800 12px "Nunito", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(42, 22, 10, 0.85)';
-      ctx.strokeText(def.name, cx, y - 30);
-      ctx.fillStyle = '#fff6d6';
-      ctx.fillText(def.name, cx, y - 30);
+      ctx.strokeText(label, cx, y - 30);
+      ctx.fillStyle = world.story.spouseId === vid ? '#ffb3c6' : '#fff6d6';
+      ctx.fillText(label, cx, y - 30);
     }
   }
 
@@ -2386,6 +3935,101 @@ export class FarmRenderer {
       ctx.beginPath();
       ctx.arc(15.5, -7.5, 1.6, 0, Math.PI * 2);
       ctx.fill();
+    } else if (animal.type === 'sheep') {
+      // Four slender dark hooves
+      ctx.fillStyle = '#4a3d36';
+      for (const lx of [-9, -3, 4, 9]) {
+        roundRectPath(ctx, lx - 2, 5, 4, 8, 1.6);
+        ctx.fill();
+      }
+      // Fluffy cloud-like woolly fleece body (puffier when wool is ready to shear!)
+      const woolColor = animal.productReady ? '#fdfaf2' : '#e8decb';
+      const woolR = animal.productReady ? 9.5 : 7.2;
+      ctx.fillStyle = woolColor;
+      ctx.strokeStyle = '#857766';
+      ctx.lineWidth = 1.3;
+      for (const [wx, wy, r] of [
+        [-9, 0, woolR * 0.85],
+        [-2, -5, woolR],
+        [6, -3, woolR * 0.9],
+        [-3, 3, woolR * 0.9],
+        [5, 3, woolR * 0.82],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(wx, wy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Cute dark sheep face & floppy ears
+      ctx.fillStyle = '#5c4b42';
+      ctx.beginPath();
+      ctx.ellipse(13, -3.5, 6.2, 5.4, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(9, -6.5, 3.2, 2.0, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Wool tuft on forehead
+      ctx.fillStyle = woolColor;
+      ctx.beginPath();
+      ctx.arc(11.5, -8, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Gentle bright eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(14.5, -4.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#241812';
+      ctx.beginPath();
+      ctx.arc(14.9, -4.5, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (animal.type === 'horse') {
+      // Noble Chestnut Farm Horse (Relâmpago)
+      ctx.fillStyle = '#733b18';
+      ctx.strokeStyle = '#3d1d0a';
+      ctx.lineWidth = 1.3;
+      for (const lx of [-12, -5, 6, 12]) {
+        roundRectPath(ctx, lx - 2.4, 4, 4.8, 10.5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Flowing tail
+      ctx.strokeStyle = '#3a1b0a';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-18, -2);
+      ctx.quadraticCurveTo(-25, 2, -23, 10);
+      ctx.stroke();
+      // Sleek chestnut body
+      ctx.fillStyle = '#a85a2a';
+      ctx.strokeStyle = '#4d260e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(-1, -1, 18.5, 10.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Red saddle blanket
+      ctx.fillStyle = '#c93a32';
+      roundRectPath(ctx, -7, -10, 13, 8, 3);
+      ctx.fill();
+      // Neck, dark mane & head with white blaze
+      ctx.fillStyle = '#a85a2a';
+      ctx.beginPath();
+      ctx.ellipse(14, -9, 7, 10.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3a1b0a';
+      ctx.beginPath();
+      ctx.ellipse(10, -11, 3.2, 8, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.ellipse(20, -10, 2.2, 4, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#241208';
+      ctx.beginPath();
+      ctx.arc(16.5, -12, 1.5, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       // Loyal Golden Farm Dog (Bolinha)
       const tailWag = Math.sin(timeSec * 10) * 3;
@@ -2447,19 +4091,20 @@ export class FarmRenderer {
 
     ctx.restore();
 
-    // Floating product-ready bubble
+    // Floating product-ready bubble (with golden aura for 6+ heart Grade-S animals!)
     if (animal.productReady) {
       const bY = y - 24 + Math.sin(timeSec * 4.2) * 2.2;
-      ctx.fillStyle = '#fff9e6';
-      ctx.strokeStyle = '#6c4221';
-      ctx.lineWidth = 1.6;
+      const isGold = animal.hearts >= 6;
+      ctx.fillStyle = isGold ? '#fff2a6' : '#fff9e6';
+      ctx.strokeStyle = isGold ? '#c98a0c' : '#6c4221';
+      ctx.lineWidth = isGold ? 2.2 : 1.6;
       ctx.beginPath();
-      ctx.arc(cx, bY, 8.8, 0, Math.PI * 2);
+      ctx.arc(cx, bY, 9.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = animal.type === 'cow' ? '#58a8e2' : '#f2b830';
+      ctx.fillStyle = isGold ? '#f5b800' : animal.type === 'cow' ? '#58a8e2' : '#f2b830';
       ctx.beginPath();
-      ctx.arc(cx, bY, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx, bY, 4.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2491,14 +4136,14 @@ export class FarmRenderer {
     ctx.strokeStyle = '#5c3a1f';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(5 * RENDER_TILE, 5 * RENDER_TILE);
-    ctx.quadraticCurveTo(10 * RENDER_TILE, 5.8 * RENDER_TILE, 15 * RENDER_TILE, 5 * RENDER_TILE);
+    ctx.moveTo(9 * RENDER_TILE, 7 * RENDER_TILE);
+    ctx.quadraticCurveTo(16 * RENDER_TILE, 8.0 * RENDER_TILE, 23 * RENDER_TILE, 7 * RENDER_TILE);
     ctx.stroke();
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10;
-      const x = (5 + t * 10) * RENDER_TILE;
-      const sag = Math.sin(t * Math.PI) * 18;
-      const y = 5 * RENDER_TILE + sag + Math.sin(timeSec * 3 + i) * 2;
+    for (let i = 0; i < 15; i++) {
+      const t = i / 14;
+      const x = (9 + t * 14) * RENDER_TILE;
+      const sag = Math.sin(t * Math.PI) * 24;
+      const y = 7 * RENDER_TILE + sag + Math.sin(timeSec * 3 + i) * 2;
       ctx.fillStyle = colors[i % colors.length];
       ctx.beginPath();
       ctx.moveTo(x - 7, y);
@@ -2521,7 +4166,7 @@ export class FarmRenderer {
       roundRectPath(ctx, cx - 3, cy + 4, 6, 17, 2);
       ctx.fill();
       ctx.fillStyle = '#c28342';
-      roundRectPath(ctx, cx - 25, cy - 10, 50, 18, 5);
+      roundRectPath(ctx, cx - 28, cy - 10, 56, 18, 5);
       ctx.fill();
       ctx.strokeStyle = '#4a260d';
       ctx.lineWidth = 1.5;
@@ -2535,14 +4180,27 @@ export class FarmRenderer {
     };
 
     if (zone === 'farm') {
-      drawSign(18, 3.2, 'right', 'Vila');
-      drawSign(16.6, 0.9, 'up', 'Lago');
+      drawSign(29.8, 4.2, 'right', 'Vila');
+      drawSign(28.5, 1.0, 'up', 'Lago');
+      drawSign(20.5, 19.6, 'down', 'Praia');
+      drawSign(1.2, 12.2, 'left', 'Pomar');
     } else if (zone === 'village') {
-      drawSign(1.2, 3.2, 'left', 'Fazenda');
-      drawSign(14.6, 0.9, 'up', 'Lago');
+      drawSign(1.2, 4.2, 'left', 'Fazenda');
+      drawSign(23.5, 1.0, 'up', 'Lago');
+      drawSign(15.5, 19.6, 'down', 'Praia');
     } else if (zone === 'lake') {
-      drawSign(3.5, 11.7, 'down', 'Fazenda');
-      drawSign(13.5, 11.7, 'down', 'Vila');
+      drawSign(6.5, 19.6, 'down', 'Fazenda');
+      drawSign(24.5, 19.6, 'down', 'Vila');
+      drawSign(25.5, 1.2, 'up', 'Mina');
+      drawSign(1.2, 11.2, 'left', 'Pomar');
+    } else if (zone === 'mine') {
+      drawSign(17.5, 19.2, 'down', 'Lago');
+    } else if (zone === 'beach') {
+      drawSign(6.5, 1.1, 'up', 'Fazenda');
+      drawSign(15.5, 1.1, 'up', 'Vila');
+    } else if (zone === 'orchard') {
+      drawSign(30.0, 12.2, 'right', 'Fazenda');
+      drawSign(30.0, 4.2, 'right', 'Lago');
     }
   }
 
@@ -2581,13 +4239,190 @@ export class FarmRenderer {
     ctx.globalAlpha = 1;
   }
 
+  private drawAmbientWildlifeAndClouds(
+    ctx: CanvasRenderingContext2D,
+    worldW: number,
+    worldH: number,
+    world: WorldState,
+    timeSec: number
+  ): void {
+    // 1. Slow drifting soft cloud shadows across sunlit valley
+    if (world.weather === 'ensolarado' || world.weather === 'ventando') {
+      const speed = world.weather === 'ventando' ? 28 : 13;
+      ctx.fillStyle = 'rgba(20, 42, 32, 0.055)';
+      for (let i = 0; i < 3; i++) {
+        const cx = ((timeSec * speed + i * 380) % (worldW + 260)) - 130;
+        const cy = 110 + i * 210 + Math.sin(timeSec * 0.25 + i) * 20;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 110 + i * 18, 42 + i * 6, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 1b. Golden Summer sunlit diagonal sunbeams
+    if (world.season === 'verao' && world.weather === 'ensolarado' && world.minutes >= 420 && world.minutes < 1020) {
+      ctx.save();
+      const beamAlpha = 0.065 + Math.sin(timeSec * 0.6) * 0.015;
+      ctx.fillStyle = `rgba(255, 240, 175, ${beamAlpha})`;
+      for (let i = 0; i < 3; i++) {
+        const bx = 220 + i * 420;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + 115, 0);
+        ctx.lineTo(bx - 90, worldH);
+        ctx.lineTo(bx - 210, worldH);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. Fluttering butterflies in Spring/Summer daylight
+    if (
+      (world.season === 'primavera' || world.season === 'verao') &&
+      world.weather === 'ensolarado' &&
+      world.minutes < 1050
+    ) {
+      const count = world.season === 'primavera' ? 5 : 3;
+      for (let i = 0; i < count; i++) {
+        const bx = ((timeSec * (16 + i * 4) + i * 240) % (worldW - 120)) + 60;
+        const by = 140 + i * 145 + Math.sin(timeSec * 3.1 + i * 2) * 28;
+        const flap = Math.abs(Math.sin(timeSec * 12 + i)) * 4.5 + 1.5;
+        ctx.fillStyle = i % 3 === 0 ? '#ffe066' : i % 3 === 1 ? '#ffb8d9' : '#9be8ff';
+        ctx.beginPath();
+        ctx.ellipse(bx - 2.5, by, flap, 2.8, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(bx + 2.5, by, flap, 2.8, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 3. Living flocks of songbirds (or white coastal seagulls on Beach) gliding across the valley
+    if (world.weather !== 'chuvoso' && world.minutes < 1120) {
+      const isBeach = world.zone === 'beach';
+      const birdCount = world.season === 'inverno' ? 2 : 4;
+      for (let i = 0; i < birdCount; i++) {
+        const speed = (isBeach ? 36 : 44) + i * 7;
+        const birdX = ((timeSec * speed + i * 310) % (worldW + 320)) - 160;
+        const birdY = 72 + i * 120 + Math.sin(timeSec * 0.9 + i * 1.4) * 22;
+        const wing = Math.sin(timeSec * (8.5 + i * 0.7) + i) * 4.6;
+        // Soft ground shadow below gliding bird
+        ctx.fillStyle = 'rgba(20, 28, 22, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(birdX + 8, birdY + 34, 6, 2.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = isBeach ? 'rgba(252, 252, 255, 0.88)' : 'rgba(54, 42, 34, 0.62)';
+        ctx.lineWidth = isBeach ? 2.4 : 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(birdX - 9, birdY + wing);
+        ctx.quadraticCurveTo(birdX - 3, birdY - 3.5, birdX, birdY);
+        ctx.quadraticCurveTo(birdX + 3, birdY - 3.5, birdX + 9, birdY + wing);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Easter Egg Visual: Cute Green Kappa peeking in Mountain Lake (in rain or once discovered!)
+    if (
+      world.zone === 'lake' &&
+      (world.weather === 'chuvoso' || world.discoveredSecrets.includes('kappa_lake'))
+    ) {
+      const kx = 15.5 * RENDER_TILE;
+      const ky = 6.1 * RENDER_TILE + Math.sin(timeSec * 2.4) * 2.5;
+      const bobVisible = Math.sin(timeSec * 0.55) > -0.35;
+      if (bobVisible) {
+        // Water ripple rings around Kappa
+        ctx.strokeStyle = 'rgba(206, 255, 240, 0.6)';
+        ctx.lineWidth = 1.6;
+        const ripR = 14 + ((timeSec * 12) % 10);
+        ctx.beginPath();
+        ctx.ellipse(kx, ky + 6, ripR, ripR * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Kappa head & classic water-dish crown
+        ctx.fillStyle = '#3fb86a';
+        ctx.strokeStyle = '#1f5e36';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(kx, ky, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#8ef5ec';
+        ctx.beginPath();
+        ctx.ellipse(kx, ky - 7, 6.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Cute eyes & golden beak
+        ctx.fillStyle = '#1d2922';
+        ctx.beginPath();
+        ctx.arc(kx - 3.5, ky - 1, 1.5, 0, Math.PI * 2);
+        ctx.arc(kx + 3.5, ky - 1, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f2b830';
+        ctx.beginPath();
+        ctx.ellipse(kx, ky + 2.5, 3.2, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 5. Easter Egg Visual: Hand-painted Rainbow Arc during Rain outdoors!
+    if (world.weather === 'chuvoso' && world.zone !== 'mine') {
+      const rx = worldW * 0.56;
+      const ry = 235;
+      const rainbowColors = [
+        'rgba(255, 92, 114, 0.22)',
+        'rgba(255, 168, 76, 0.22)',
+        'rgba(255, 232, 92, 0.22)',
+        'rgba(102, 224, 138, 0.22)',
+        'rgba(92, 196, 255, 0.22)',
+        'rgba(166, 128, 255, 0.22)',
+      ];
+      ctx.save();
+      ctx.lineWidth = 9;
+      for (let i = 0; i < rainbowColors.length; i++) {
+        ctx.strokeStyle = rainbowColors[i];
+        ctx.beginPath();
+        ctx.arc(rx, ry, 240 - i * 9, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   private drawDaylightOverlay(
     ctx: CanvasRenderingContext2D,
     worldW: number,
     worldH: number,
     world: WorldState,
-    seasonTint: string
+    seasonTint: string,
+    timeSec: number
   ): void {
+    if (world.zone === 'mine') {
+      // Underground cavern warm torchlight atmosphere (independent of outdoor sun)
+      ctx.fillStyle = 'rgba(18, 12, 22, 0.24)';
+      ctx.fillRect(0, 0, worldW, worldH);
+      const torches = [
+        [14.5, 19.2],
+        [17.5, 19.2],
+        [11.5, 8.2],
+        [20.5, 8.2],
+        [5.5, 13.8],
+        [25.5, 13.8],
+      ];
+      for (const [tx, ty] of torches) {
+        const gx = tx * RENDER_TILE;
+        const gy = ty * RENDER_TILE;
+        const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, 155);
+        g.addColorStop(0, 'rgba(255, 208, 112, 0.32)');
+        g.addColorStop(0.55, 'rgba(255, 154, 52, 0.10)');
+        g.addColorStop(1, 'rgba(255, 140, 40, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 155, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+
     ctx.fillStyle = seasonTint;
     ctx.fillRect(0, 0, worldW, worldH);
 
@@ -2598,16 +4433,135 @@ export class FarmRenderer {
 
     if (world.minutes < 450) {
       const t = 1 - (world.minutes - 360) / 90;
-      ctx.fillStyle = `rgba(255, 192, 138, ${Math.max(0, t * 0.14)})`;
+      ctx.fillStyle = `rgba(255, 192, 138, ${Math.max(0, t * 0.15)})`;
       ctx.fillRect(0, 0, worldW, worldH);
     } else if (world.minutes >= 1000 && world.minutes < 1160) {
       const t = (world.minutes - 1000) / 160;
-      ctx.fillStyle = `rgba(235, 120, 48, ${t * 0.24})`;
+      ctx.fillStyle = `rgba(235, 120, 48, ${t * 0.25})`;
       ctx.fillRect(0, 0, worldW, worldH);
     } else if (world.minutes >= 1160) {
       const t = Math.min(1, (world.minutes - 1160) / 180);
-      ctx.fillStyle = `rgba(18, 28, 72, ${0.24 + t * 0.32})`;
+      const nightScale = world.settings.nightBrightness === 'bright' ? 0.58 : 1;
+      ctx.fillStyle = `rgba(16, 26, 68, ${(0.26 + t * 0.32) * nightScale})`;
       ctx.fillRect(0, 0, worldW, worldH);
+    }
+
+    // Warm cozy window & lantern halos + dancing golden fireflies at dusk/night!
+    if (world.minutes >= 1060) {
+      const glowStrength = Math.min(1, (world.minutes - 1060) / 140);
+      const drawWarmHalo = (gx: number, gy: number, rad: number) => {
+        const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, rad);
+        g.addColorStop(0, `rgba(255, 224, 130, ${0.42 * glowStrength})`);
+        g.addColorStop(0.55, `rgba(255, 178, 72, ${0.16 * glowStrength})`);
+        g.addColorStop(1, 'rgba(255, 160, 50, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      // Farmer's handheld evening lantern halo
+      if (world.minutes >= 1100) {
+        drawWarmHalo(world.player.x * RENDER_TILE + 24, world.player.y * RENDER_TILE + 24, 96);
+      }
+
+      if (world.zone === 'farm') {
+        drawWarmHalo(3 * RENDER_TILE + 49, 2 * RENDER_TILE + 96, 72);
+        drawWarmHalo(5 * RENDER_TILE + 24, 4 * RENDER_TILE + 28, 56);
+        drawWarmHalo(26.2 * RENDER_TILE, 4.2 * RENDER_TILE, 64);
+      } else if (world.zone === 'village') {
+        drawWarmHalo(4.9 * RENDER_TILE, 3.9 * RENDER_TILE, 74);
+        drawWarmHalo(12.5 * RENDER_TILE, 3.9 * RENDER_TILE, 86);
+        drawWarmHalo(19.5 * RENDER_TILE, 3.9 * RENDER_TILE, 86);
+        drawWarmHalo(27.0 * RENDER_TILE, 4.1 * RENDER_TILE, 88);
+        drawWarmHalo(16 * RENDER_TILE, 12 * RENDER_TILE, 82);
+        drawWarmHalo(4.0 * RENDER_TILE, 16.5 * RENDER_TILE, 78);
+      } else if (world.zone === 'beach') {
+        drawWarmHalo(24.5 * RENDER_TILE, 6.2 * RENDER_TILE, 92);
+      } else if (world.zone === 'lake') {
+        drawWarmHalo(3.5 * RENDER_TILE, 17.5 * RENDER_TILE, 78);
+      } else if (world.zone === 'orchard') {
+        drawWarmHalo(24.5 * RENDER_TILE, 4.5 * RENDER_TILE, 86);
+        drawWarmHalo(8.0 * RENDER_TILE, 6.0 * RENDER_TILE, 110);
+      }
+
+      // Festival Evening Sky Fireworks bursts!
+      if (world.day === FESTIVAL_DAY && world.minutes >= 1020 && world.settings.particleQuality !== 'low') {
+        const fwColors = ['#ff5983', '#ffd166', '#64dfdf', '#c77dff'];
+        for (let b = 0; b < 3; b++) {
+          const cycle = (timeSec * 0.7 + b * 0.37) % 1;
+          const fx = (6 + b * 9) * RENDER_TILE;
+          const fy = (3.5 + (b % 2) * 2.5) * RENDER_TILE;
+          const rad = cycle * 48;
+          ctx.fillStyle = fwColors[b % fwColors.length];
+          ctx.globalAlpha = Math.max(0, 1 - cycle) * 0.85;
+          for (let ray = 0; ray < 8; ray++) {
+            const ang = (Math.PI * 2 * ray) / 8;
+            ctx.beginPath();
+            ctx.arc(fx + Math.cos(ang) * rad, fy + Math.sin(ang) * rad, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Drifting golden fireflies in Spring/Summer/Autumn nights
+      if (world.season !== 'inverno' && world.settings.particleQuality !== 'low') {
+        for (let i = 0; i < 12; i++) {
+          const fx = seededRand(i * 17 + 3) * (worldW - 120) + 60 + Math.sin(timeSec * 0.9 + i * 2) * 26;
+          const fy = seededRand(i * 29 + 5) * (worldH - 120) + 60 + Math.cos(timeSec * 1.1 + i) * 22;
+          const pulse = (0.35 + Math.sin(timeSec * 4 + i * 1.7) * 0.35) * glowStrength;
+          ctx.fillStyle = `rgba(226, 255, 130, ${pulse})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Shimmering Aurora Borealis ribbons on Winter nights!
+      if (world.season === 'inverno' && world.minutes >= 1140) {
+        ctx.save();
+        for (let band = 0; band < 3; band++) {
+          const grad = ctx.createLinearGradient(0, 20 + band * 55, worldW, 130 + band * 55);
+          grad.addColorStop(0, 'rgba(62, 238, 198, 0)');
+          grad.addColorStop(0.32, `rgba(72, 242, 196, ${0.14 * glowStrength})`);
+          grad.addColorStop(0.66, `rgba(146, 118, 255, ${0.15 * glowStrength})`);
+          grad.addColorStop(1, 'rgba(72, 242, 196, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 26 - band * 5;
+          ctx.beginPath();
+          for (let sx = 0; sx <= worldW; sx += 80) {
+            const sy = 65 + band * 48 + Math.sin(sx * 0.005 + timeSec * 0.7 + band * 1.6) * 28;
+            if (sx === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Easter Egg Visual: Streaking Shooting Star after 21:00 outdoors!
+      if (world.minutes >= 1260 && world.weather !== 'chuvoso') {
+        const cycle = (timeSec * 0.22) % 1;
+        if (cycle < 0.35) {
+          const t = cycle / 0.35;
+          const mx = worldW * 0.15 + t * worldW * 0.7;
+          const my = 55 + t * 185;
+          const tailGrad = ctx.createLinearGradient(mx - 65, my - 22, mx, my);
+          tailGrad.addColorStop(0, 'rgba(255, 255, 230, 0)');
+          tailGrad.addColorStop(1, 'rgba(255, 250, 205, 0.92)');
+          ctx.strokeStyle = tailGrad;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(mx - 65, my - 22);
+          ctx.lineTo(mx, my);
+          ctx.stroke();
+          ctx.fillStyle = '#fffef0';
+          ctx.beginPath();
+          ctx.arc(mx, my, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
   }
 }

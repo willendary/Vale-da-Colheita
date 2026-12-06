@@ -6,22 +6,26 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true';
+
   return {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-        manifest: {
-          id: '/',
-          name: 'Vale da Colheita — Volta à Natureza',
-          short_name: 'Colheita',
-          description:
-            'Jogo de fazenda e vida social em pixel art nostálgico com estações dinâmicas, animais e suporte offline.',
-          theme_color: '#3c6e31',
-          background_color: '#1e2d1a',
-          display: 'standalone',
+      ...(!isCapacitorBuild
+        ? [
+            VitePWA({
+              registerType: 'autoUpdate',
+              includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+              manifest: {
+                id: '/',
+                name: 'Vale da Colheita — Volta à Natureza',
+                short_name: 'Colheita',
+                description:
+                  'Jogo de fazenda e vida social em 2D ilustrado com estações dinâmicas, animais, controle e suporte offline.',
+                theme_color: '#3c6e31',
+                background_color: '#1e2d1a',
+                display: 'standalone',
           orientation: 'any',
           start_url: '/',
           scope: '/',
@@ -83,7 +87,21 @@ export default defineConfig(() => {
           enabled: true,
           type: 'module',
         },
-      }),
+            }),
+          ]
+        : [
+            {
+              name: 'capacitor-pwa-register-stub',
+              resolveId(id: string) {
+                if (id === 'virtual:pwa-register') return '\0virtual:pwa-register';
+              },
+              load(id: string) {
+                if (id === '\0virtual:pwa-register') {
+                  return 'export function registerSW() { return () => Promise.resolve(); }';
+                }
+              },
+            },
+          ]),
       // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',

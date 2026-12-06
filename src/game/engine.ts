@@ -1,35 +1,72 @@
 import {
+  ANIMAL_SHOP_PRICES,
   CROPS,
   DAYS_PER_SEASON,
+  DEFAULT_SETTINGS,
+  FARM_UPGRADE_COSTS,
   FESTIVAL_DAY,
   ITEMS,
   MAP_COLS,
   MAP_ROWS,
   SEASON_META,
   SEASONS_ORDER,
+  TOOL_TIER_NAMES,
+  TOOL_UPGRADE_COSTS,
   VILLAGERS,
   VILLAGER_LIST,
   ZONE_MAPS,
+  isShopOpenNow,
   isSolidTile,
 } from './data';
+import {
+  ARTISAN_RECIPES,
+  DEFAULT_APPEARANCE,
+  MUSEUM_DONATABLE_ITEMS,
+  SPRITE_CONTRACTS,
+  createInitialBeehives,
+  createInitialOrchardTrees,
+  createInitialSkills,
+  generateDailyBounties,
+  getTimeOfDayGreeting,
+  getVillagerActiveCoords,
+  rollDailyFortune,
+  rollDailySurgeItem,
+  xpForNextSkillLevel,
+} from './expansion';
+import { QUESTS, RECIPES } from './quests';
+import { unlockSecret } from './secrets';
+import { computeStoryChapter, createMilestoneLetters, createStarterMailbox } from './story';
 import type {
   ActionFeedback,
   Animal,
+  AnimalType,
   DaySummary,
   Direction,
   FarmPlot,
+  FarmUpgrades,
   GroundItem,
   HotbarEntry,
   ItemId,
+  MineNode,
   Season,
   ShippedEntry,
+  SkillId,
+  SpriteRole,
+  ToolTier,
   VillagerId,
   Weather,
   WorldState,
   ZoneId,
 } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 4;
+
+export interface ZoneTransition {
+  targetZone: ZoneId;
+  spawnX: number;
+  spawnY: number;
+  dir: Direction;
+}
 
 export function plotKey(x: number, y: number): string {
   return `${x},${y}`;
@@ -56,6 +93,22 @@ export function getFacingTile(x: number, y: number, dir: Direction): { tx: numbe
   }
 }
 
+export function getToolLineTiles(
+  startX: number,
+  startY: number,
+  dir: Direction,
+  tier: ToolTier
+): Array<{ tx: number; ty: number }> {
+  const reach = tier === 0 ? 1 : TOOL_UPGRADE_COSTS[tier].reach;
+  const dx = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
+  const dy = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
+  const list: Array<{ tx: number; ty: number }> = [];
+  for (let i = 0; i < reach; i++) {
+    list.push({ tx: startX + dx * i, ty: startY + dy * i });
+  }
+  return list;
+}
+
 export function rollWeather(season: Season, rng: () => number = Math.random): Weather {
   const r = rng();
   if (season === 'inverno') {
@@ -64,17 +117,16 @@ export function rollWeather(season: Season, rng: () => number = Math.random): We
     return 'ventando';
   }
   if (season === 'primavera') {
-    if (r < 0.6) return 'ensolarado';
+    if (r < 0.58) return 'ensolarado';
     if (r < 0.82) return 'chuvoso';
     return 'ventando';
   }
   if (season === 'verao') {
-    if (r < 0.68) return 'ensolarado';
+    if (r < 0.66) return 'ensolarado';
     if (r < 0.88) return 'chuvoso';
     return 'ventando';
   }
-  // outono
-  if (r < 0.55) return 'ensolarado';
+  if (r < 0.54) return 'ensolarado';
   if (r < 0.78) return 'ventando';
   return 'chuvoso';
 }
@@ -84,6 +136,66 @@ export function formatClock(minutes: number): string {
   const hrs = Math.floor(clamped / 60) % 24;
   const mins = Math.floor((clamped % 60) / 10) * 10;
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+}
+
+export function grantSkillXp(
+  world: WorldState,
+  skill: SkillId,
+  xp: number
+): { leveledUp: boolean; newLevel: number } {
+  const prog = world.skills[skill];
+  if (!prog) return { leveledUp: false, newLevel: 1 };
+  if (prog.level >= 10) return { leveledUp: false, newLevel: 10 };
+  prog.xp += xp;
+  let leveledUp = false;
+  while (prog.level < 10 && prog.xp >= xpForNextSkillLevel(prog.level)) {
+    prog.xp -= xpForNextSkillLevel(prog.level);
+    prog.level += 1;
+    leveledUp = true;
+  }
+  return { leveledUp, newLevel: prog.level };
+}
+
+export function awardPowerBerry(
+  world: WorldState,
+  sourceId: string
+): { awarded: boolean; newMaxStamina: number } {
+  if (world.player.powerBerriesFound.includes(sourceId)) {
+    return { awarded: false, newMaxStamina: world.player.maxStamina };
+  }
+  world.player.powerBerriesFound.push(sourceId);
+  world.player.maxStamina += 15;
+  world.player.stamina = world.player.maxStamina;
+  world.player.fatigue = 0;
+  return { awarded: true, newMaxStamina: world.player.maxStamina };
+}
+
+export function applyEffort(world: WorldState, baseCost: number): { fainted: boolean } {
+  const isRain =
+    world.zone !== 'mine' &&
+    world.zone !== 'orchard' &&
+    (world.weather === 'chuvoso' || world.weather === 'nevando');
+  const isLate = world.minutes >= 1200; // 20:00+
+  const fatigueMult = (isRain ? 1.35 : 1) * (isLate ? 1.45 : 1);
+
+  if (world.player.stamina >= baseCost) {
+    world.player.stamina -= baseCost;
+    if (isRain || isLate) {
+      world.player.fatigue = Math.min(
+        100,
+        world.player.fatigue + Math.ceil(baseCost * 0.45 * fatigueMult)
+      );
+    }
+  } else {
+    const leftover = baseCost - world.player.stamina;
+    world.player.stamina = 0;
+    world.player.fatigue = Math.min(
+      100,
+      world.player.fatigue + Math.ceil((leftover + 2) * 1.4 * fatigueMult)
+    );
+  }
+
+  return { fainted: world.player.fatigue >= 100 };
 }
 
 export function createInitialPlots(): Record<string, FarmPlot> {
@@ -97,59 +209,145 @@ export function createInitialPlots(): Record<string, FarmPlot> {
           y,
           tilled: false,
           watered: false,
+          fertilized: false,
           weed: false,
           stone: false,
+          branch: false,
           cropId: null,
           growthDays: 0,
           mature: false,
           wilted: false,
+          quality: 0,
         };
       }
     }
   }
 
-  // Starter inviting tilled patch right near the farmhouse path!
   const starterTilled = [
-    [3, 6],
-    [4, 6],
-    [5, 6],
-    [3, 7],
-    [4, 7],
-    [5, 7],
+    [4, 8],
+    [5, 8],
+    [6, 8],
   ];
   for (const [tx, ty] of starterTilled) {
     const p = plots[plotKey(tx, ty)];
     if (p) p.tilled = true;
   }
 
-  // Two starter sprouting Turnips and one ready-to-harvest Turnip for instant tactile reward
-  const pReady = plots[plotKey(3, 6)];
-  if (pReady) {
-    pReady.cropId = 'nabo';
-    pReady.growthDays = 3;
-    pReady.mature = true;
-    pReady.watered = true;
-  }
-  const pSprout = plots[plotKey(4, 6)];
+  const pSprout = plots[plotKey(4, 8)];
   if (pSprout) {
     pSprout.cropId = 'nabo';
     pSprout.growthDays = 1;
-    pSprout.watered = true;
+    pSprout.watered = false;
   }
 
-  // A few decorative weeds on the far edge of the field to clear with Sickle
-  const weeds = [
-    [8, 10],
-    [9, 10],
-    [9, 11],
-    [2, 11],
-  ];
-  for (const [wx, wy] of weeds) {
-    const p = plots[plotKey(wx, wy)];
-    if (p) p.weed = true;
+  for (const p of Object.values(plots)) {
+    if (p.y === 8 && p.x >= 4 && p.x <= 8) continue;
+    if (p.y === 9 && p.x >= 4 && p.x <= 7) continue;
+
+    const hash = Math.abs(Math.sin(p.x * 19.31 + p.y * 47.17) * 10000) % 1;
+    if (hash < 0.14) p.weed = true;
+    else if (hash < 0.24) p.stone = true;
+    else if (hash < 0.34) p.branch = true;
+  }
+
+  const fixedStone = plots[plotKey(9, 8)];
+  if (fixedStone) {
+    fixedStone.weed = false;
+    fixedStone.branch = false;
+    fixedStone.stone = true;
+  }
+  const fixedBranch = plots[plotKey(3, 8)];
+  if (fixedBranch) {
+    fixedBranch.weed = false;
+    fixedBranch.stone = false;
+    fixedBranch.branch = true;
   }
 
   return plots;
+}
+
+export function createGreenhousePlots(): Record<string, FarmPlot> {
+  const plots: Record<string, FarmPlot> = {};
+  const orchardMap = ZONE_MAPS.orchard;
+  for (let y = 0; y < MAP_ROWS; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      if (orchardMap.tiles[y][x] === 'greenhouse_soil') {
+        plots[plotKey(x, y)] = {
+          x,
+          y,
+          tilled: true,
+          watered: false,
+          fertilized: false,
+          weed: false,
+          stone: false,
+          branch: false,
+          cropId: null,
+          growthDays: 0,
+          mature: false,
+          wilted: false,
+          quality: 0,
+        };
+      }
+    }
+  }
+  return plots;
+}
+
+export function createDailyMineNodes(day: number, floor = 1): MineNode[] {
+  const clampedFloor = Math.max(1, Math.min(5, floor));
+  const baseCoords: Array<[number, number]> = [
+    [10, 14],
+    [12, 16],
+    [13, 13],
+    [18, 13],
+    [19, 16],
+    [22, 14],
+    [8, 17],
+    [23, 17],
+    [8, 9],
+    [13, 9],
+    [18, 9],
+    [23, 9],
+    [12, 5],
+    [19, 5],
+    [25, 5],
+    [26, 7],
+  ];
+
+  return baseCoords.map(([x, y], idx) => {
+    let tier: MineNode['tier'] = 'copper';
+    if (clampedFloor === 1) {
+      if (idx >= 15) tier = 'gem';
+      else if (idx >= 12) tier = 'gold';
+      else if (idx >= 8) tier = 'silver';
+      else tier = 'copper';
+    } else if (clampedFloor === 2) {
+      if (idx >= 14) tier = 'gem';
+      else if (idx >= 10) tier = 'gold';
+      else if (idx >= 5) tier = 'silver';
+      else tier = 'copper';
+    } else if (clampedFloor === 3) {
+      if (idx >= 13) tier = 'gem';
+      else if (idx >= 7) tier = 'gold';
+      else tier = 'silver';
+    } else if (clampedFloor === 4) {
+      if (idx >= 14) tier = 'mithril';
+      else if (idx >= 10) tier = 'gem';
+      else if (idx >= 4) tier = 'gold';
+      else tier = 'silver';
+    } else {
+      if (idx >= 10) tier = 'mithril';
+      else if (idx >= 5) tier = 'gem';
+      else tier = 'gold';
+    }
+    return {
+      id: `ore_f${clampedFloor}_${day}_${idx}`,
+      x,
+      y,
+      tier,
+      mined: false,
+    };
+  });
 }
 
 export function createInitialAnimals(): Animal[] {
@@ -159,50 +357,16 @@ export function createInitialAnimals(): Animal[] {
       name: 'Pipoca',
       type: 'chicken',
       zone: 'farm',
-      x: 10,
-      y: 3.3,
+      x: 14.5,
+      y: 4.3,
       vx: 0,
       vy: 0,
       dir: 'down',
-      hearts: 2,
-      pettedToday: false,
-      fedToday: false,
-      productReady: true,
-      moveTimer: 2,
-      heartBubbleTimer: 0,
-    },
-    {
-      id: 'chicken_2',
-      name: 'Canela',
-      type: 'chicken',
-      zone: 'farm',
-      x: 11.2,
-      y: 3.5,
-      vx: 0,
-      vy: 0,
-      dir: 'left',
       hearts: 1,
       pettedToday: false,
       fedToday: false,
       productReady: false,
-      moveTimer: 3.4,
-      heartBubbleTimer: 0,
-    },
-    {
-      id: 'cow_1',
-      name: 'Mimosa',
-      type: 'cow',
-      zone: 'farm',
-      x: 14.5,
-      y: 3.4,
-      vx: 0,
-      vy: 0,
-      dir: 'down',
-      hearts: 2,
-      pettedToday: false,
-      fedToday: false,
-      productReady: true,
-      moveTimer: 4.1,
+      moveTimer: 2,
       heartBubbleTimer: 0,
     },
     {
@@ -210,12 +374,12 @@ export function createInitialAnimals(): Animal[] {
       name: 'Bolinha',
       type: 'dog',
       zone: 'farm',
-      x: 2.5,
-      y: 4.6,
+      x: 3.5,
+      y: 5.8,
       vx: 0,
       vy: 0,
       dir: 'right',
-      hearts: 3,
+      hearts: 2,
       pettedToday: false,
       fedToday: false,
       productReady: false,
@@ -227,13 +391,25 @@ export function createInitialAnimals(): Animal[] {
 
 export function createDailyGroundItems(season: Season, day: number): GroundItem[] {
   const items: GroundItem[] = [
-    { id: `egg_morning_${day}`, zone: 'farm', x: 9, y: 3, itemId: 'ovo' },
-    { id: `forage_lake_1_${day}`, zone: 'lake', x: 7, y: 9, itemId: 'erva_azul' },
+    { id: `forage_lake_1_${day}`, zone: 'lake', x: 9, y: 14, itemId: 'erva_azul' },
+    { id: `forage_lake_3_${day}`, zone: 'lake', x: 22, y: 16, itemId: 'erva_azul' },
+    { id: `forage_beach_1_${day}`, zone: 'beach', x: 9, y: 10, itemId: 'concha_mar' },
+    { id: `forage_beach_2_${day}`, zone: 'beach', x: 20, y: 11, itemId: 'concha_mar' },
+    { id: `forage_beach_3_${day}`, zone: 'beach', x: 27, y: 11, itemId: 'estrela_mar' },
+    { id: `forage_orchard_1_${day}`, zone: 'orchard', x: 8, y: 17, itemId: 'cogumelo' },
+    {
+      id: `forage_orchard_2_${day}`,
+      zone: 'orchard',
+      x: 24,
+      y: 16,
+      itemId: day % 3 === 0 || season === 'outono' ? 'trufa_negra' : 'cogumelo',
+    },
   ];
   if (season !== 'inverno') {
-    items.push({ id: `forage_lake_2_${day}`, zone: 'lake', x: 11, y: 10, itemId: 'flor_lua' });
+    items.push({ id: `forage_lake_2_${day}`, zone: 'lake', x: 15, y: 15, itemId: 'flor_lua' });
+    items.push({ id: `forage_farm_flower_${day}`, zone: 'farm', x: 24, y: 8, itemId: 'flor_lua' });
   } else {
-    items.push({ id: `forage_lake_winter_${day}`, zone: 'lake', x: 11, y: 10, itemId: 'erva_azul' });
+    items.push({ id: `forage_lake_winter_${day}`, zone: 'lake', x: 15, y: 15, itemId: 'erva_azul' });
   }
   return items;
 }
@@ -242,10 +418,10 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
   const villagers = {} as Record<VillagerId, WorldState['villagers'][VillagerId]>;
   for (const vid of VILLAGER_LIST) {
     villagers[vid] = {
-      id: vid,
-      friendship: vid === 'popuri' ? 40 : 20,
+      friendship: 10,
       talkedToday: false,
       giftedToday: false,
+      discoveredFavorites: [],
     };
   }
 
@@ -255,16 +431,19 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
     day: 1,
     season: 'primavera',
     year: 1,
-    minutes: 360, // 06:00 AM
+    minutes: 360,
     weather: 'ensolarado',
     tomorrowWeather: 'ensolarado',
-    gold: 500,
+    fortuneToday: 'alta',
+    surgeItemToday: 'nabo',
+    gold: 250,
     totalEarnedAllTime: 0,
     totalHarvested: 0,
     zone: 'farm',
+    mineFloor: 1,
     player: {
-      x: 4,
-      y: 4.5, // Wide open path right below Farmhouse porch, facing South toward farm field!
+      x: 5,
+      y: 5.5,
       dir: 'down',
       walkCycle: 0,
       isMoving: false,
@@ -272,30 +451,101 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
       actionTool: null,
       stamina: 100,
       maxStamina: 100,
+      fatigue: 0,
       waterCanLevel: 20,
       maxWaterCan: 20,
       heldItem: 'semente_nabo',
+      ridingHorse: false,
+      powerBerriesFound: [],
+      appearance: { ...DEFAULT_APPEARANCE },
+      toolTiers: { enxada: 0, regador: 0, foice: 0 },
+      toolExp: { enxada: 0, regador: 0, foice: 0 },
     },
     inventory: {
-      semente_nabo: 6,
-      semente_batata: 3,
-      racao: 4,
-      erva_azul: 2,
+      semente_nabo: 4,
+      adubo: 2,
+      racao: 3,
+      erva_azul: 1,
       flor_lua: 1,
     },
     plots: createInitialPlots(),
+    greenhousePlots: createGreenhousePlots(),
+    orchardTrees: createInitialOrchardTrees(),
+    beehives: createInitialBeehives(),
+    mineNodes: createDailyMineNodes(1, 1),
     animals: createInitialAnimals(),
     groundItems: createDailyGroundItems('primavera', 1),
     villagers,
     shippedToday: {},
+    earningsHistory: [],
+    mailbox: createStarterMailbox(),
+    claimedQuests: [],
+    pinnedQuestId: 'q_clear_field',
+    dailyBounties: generateDailyBounties('primavera', 1, () => 0.15),
+    museumDonated: [],
+    skills: createInitialSkills(),
+    sprites: {
+      waterDaysLeft: 0,
+      harvestDaysLeft: 0,
+      animalsDaysLeft: 0,
+      hearts: 1,
+      met: false,
+    },
+    upgrades: {
+      kitchen: false,
+      expandedBag: false,
+      sprinklerWell: false,
+      artisanWorkshop: false,
+      greenhouse: false,
+      horseStable: false,
+      apiary: false,
+      houseLevel2: false,
+    },
+    stats: {
+      totalFishCaught: 0,
+      totalOresMined: 0,
+      totalMealsCooked: 0,
+      totalGiftsGiven: 0,
+      totalGoddessOfferings: 0,
+      totalArtisanCrafted: 0,
+      totalBountiesCompleted: 0,
+      totalFestivalsWon: 0,
+      maxMineFloor: 1,
+      zonesVisited: ['farm'],
+      discoveredItems: ['semente_nabo', 'adubo', 'racao', 'erva_azul', 'flor_lua'],
+    },
+    settings: { ...DEFAULT_SETTINGS },
+    story: {
+      chapter: 1,
+      seenCutscenes: [],
+      goddessMet: false,
+      clearedDebrisCount: 0,
+      totalDaysPlayed: 1,
+      faintedCount: 0,
+      blueFeatherGivenTo: null,
+      spouseId: null,
+      spouseGiftClaimedToday: false,
+      festivalAttendedSeasonKey: null,
+    },
+    discoveredSecrets: [],
+    visitedSeasons: ['primavera'],
+    wellInspectCount: 0,
+    tvInspectCount: 0,
     lastSummary: null,
     savedAt: null,
   };
 }
 
+export function markItemDiscovered(world: WorldState, itemId: ItemId): void {
+  if (!world.stats.discoveredItems.includes(itemId)) {
+    world.stats.discoveredItems.push(itemId);
+  }
+}
+
 export function addInventory(world: WorldState, itemId: ItemId, qty = 1): void {
   if (qty <= 0) return;
   world.inventory[itemId] = (world.inventory[itemId] ?? 0) + qty;
+  markItemDiscovered(world, itemId);
 }
 
 export function removeInventory(world: WorldState, itemId: ItemId, qty = 1): boolean {
@@ -313,8 +563,7 @@ export function removeInventory(world: WorldState, itemId: ItemId, qty = 1): boo
   return true;
 }
 
-export function canWalkTo(zone: ZoneId, x: number, y: number): boolean {
-  // Check 4 corners of player's feet hitbox (compact 0.56 x 0.44 tile footprint)
+export function canWalkTo(zone: ZoneId, x: number, y: number, world?: WorldState): boolean {
   const hw = 0.28;
   const hh = 0.22;
   const checks = [
@@ -328,31 +577,46 @@ export function canWalkTo(zone: ZoneId, x: number, y: number): boolean {
     const ty = Math.round(cy);
     const tile = getTileAt(zone, tx, ty);
     if (isSolidTile(tile)) return false;
+    if (zone === 'mine' && world) {
+      const blockedNode = world.mineNodes.some((n) => !n.mined && n.x === tx && n.y === ty);
+      if (blockedNode) return false;
+    }
   }
   return true;
 }
 
-export function checkZonePortal(world: WorldState): ActionFeedback['zoneTransition'] | null {
+export function checkZonePortal(world: WorldState): ZoneTransition | null {
   const tx = Math.round(world.player.x);
   const ty = Math.round(world.player.y);
   const tile = getTileAt(world.zone, tx, ty);
+
   if (tile === 'portal_village') {
-    if (world.zone === 'farm') {
-      return { targetZone: 'village', spawnX: 1.4, spawnY: 4.5, dir: 'right' };
-    }
-    return { targetZone: 'village', spawnX: 15.5, spawnY: 1.4, dir: 'down' };
+    if (world.zone === 'farm') return { targetZone: 'village', spawnX: 1.5, spawnY: 5.5, dir: 'right' };
+    if (world.zone === 'lake') return { targetZone: 'village', spawnX: 23.5, spawnY: 1.5, dir: 'down' };
+    return { targetZone: 'village', spawnX: 15.5, spawnY: 19.5, dir: 'up' };
   }
   if (tile === 'portal_farm') {
-    if (world.zone === 'village') {
-      return { targetZone: 'farm', spawnX: 17.6, spawnY: 4.5, dir: 'left' };
-    }
-    return { targetZone: 'farm', spawnX: 17.5, spawnY: 1.4, dir: 'down' };
+    if (world.zone === 'village') return { targetZone: 'farm', spawnX: 29.5, spawnY: 5.5, dir: 'left' };
+    if (world.zone === 'lake') return { targetZone: 'farm', spawnX: 28.5, spawnY: 1.5, dir: 'down' };
+    if (world.zone === 'orchard') return { targetZone: 'farm', spawnX: 1.8, spawnY: 12.5, dir: 'right' };
+    return { targetZone: 'farm', spawnX: 20.5, spawnY: 19.5, dir: 'up' };
   }
   if (tile === 'portal_lake') {
-    if (world.zone === 'farm') {
-      return { targetZone: 'lake', spawnX: 4.5, spawnY: 11.6, dir: 'up' };
-    }
-    return { targetZone: 'lake', spawnX: 14.5, spawnY: 11.6, dir: 'up' };
+    if (world.zone === 'farm') return { targetZone: 'lake', spawnX: 6.5, spawnY: 19.5, dir: 'up' };
+    if (world.zone === 'village') return { targetZone: 'lake', spawnX: 24.5, spawnY: 19.5, dir: 'up' };
+    if (world.zone === 'orchard') return { targetZone: 'lake', spawnX: 1.8, spawnY: 11.5, dir: 'right' };
+    return { targetZone: 'lake', spawnX: 25.5, spawnY: 1.5, dir: 'down' };
+  }
+  if (tile === 'portal_orchard') {
+    if (world.zone === 'lake') return { targetZone: 'orchard', spawnX: 29.5, spawnY: 4.5, dir: 'left' };
+    return { targetZone: 'orchard', spawnX: 29.5, spawnY: 12.5, dir: 'left' };
+  }
+  if (tile === 'portal_mine') {
+    return { targetZone: 'mine', spawnX: 15.5, spawnY: 19.5, dir: 'up' };
+  }
+  if (tile === 'portal_beach') {
+    if (world.zone === 'farm') return { targetZone: 'beach', spawnX: 6.5, spawnY: 1.5, dir: 'down' };
+    return { targetZone: 'beach', spawnX: 15.5, spawnY: 1.5, dir: 'down' };
   }
   return null;
 }
@@ -363,50 +627,577 @@ export function travelToZone(
   spawnX?: number,
   spawnY?: number,
   dir: Direction = 'down'
-): void {
+): { triggeredCutsceneId?: string } {
   world.zone = targetZone;
+  if (targetZone === 'mine') {
+    world.player.ridingHorse = false;
+  }
+  if (!world.stats.zonesVisited.includes(targetZone)) {
+    world.stats.zonesVisited.push(targetZone);
+  }
+
   if (spawnX !== undefined && spawnY !== undefined) {
     world.player.x = spawnX;
     world.player.y = spawnY;
   } else if (targetZone === 'farm') {
-    world.player.x = 4;
-    world.player.y = 4.5;
-  } else if (targetZone === 'village') {
-    world.player.x = 3;
-    world.player.y = 4.5;
-  } else {
     world.player.x = 5;
-    world.player.y = 10.5;
+    world.player.y = 5.5;
+  } else if (targetZone === 'village') {
+    world.player.x = 15.5;
+    world.player.y = 9.5;
+  } else if (targetZone === 'lake') {
+    world.player.x = 15.5;
+    world.player.y = 12;
+  } else if (targetZone === 'orchard') {
+    world.player.x = 15.5;
+    world.player.y = 12.5;
+  } else if (targetZone === 'mine') {
+    world.player.x = 15.5;
+    world.player.y = 19.5;
+    dir = 'up';
+  } else {
+    world.player.x = 15.5;
+    world.player.y = 6;
   }
   world.player.dir = dir;
+
+  if (targetZone === 'lake' && !world.story.seenCutscenes.includes('goddess_meeting')) {
+    world.story.goddessMet = true;
+    world.player.stamina = world.player.maxStamina;
+    world.player.fatigue = 0;
+    world.story.chapter = computeStoryChapter(world);
+    return { triggeredCutsceneId: 'goddess_meeting' };
+  }
+
+  if (targetZone === 'orchard' && !world.story.seenCutscenes.includes('orchard_discovery')) {
+    world.story.chapter = computeStoryChapter(world);
+    return { triggeredCutsceneId: 'orchard_discovery' };
+  }
+
+  if (targetZone === 'mine' && !world.story.seenCutscenes.includes('mine_discovery')) {
+    world.story.chapter = computeStoryChapter(world);
+    return { triggeredCutsceneId: 'mine_discovery' };
+  }
+
+  if (targetZone === 'beach' && !world.story.seenCutscenes.includes('beach_arrival')) {
+    world.story.chapter = computeStoryChapter(world);
+    return { triggeredCutsceneId: 'beach_arrival' };
+  }
+
+  return {};
+}
+
+export function changeMineFloor(
+  world: WorldState,
+  delta: number
+): { ok: boolean; floor: number; message: string; powerBerryFound?: boolean } {
+  const nextFloor = Math.max(1, Math.min(5, world.mineFloor + delta));
+  if (nextFloor === world.mineFloor) {
+    return {
+      ok: false,
+      floor: world.mineFloor,
+      message: nextFloor === 5 ? 'Você já está no Andar 5 (Profundeza Máxima)!' : 'Você já está no Andar 1.',
+    };
+  }
+  world.mineFloor = nextFloor;
+  if (nextFloor > world.stats.maxMineFloor) {
+    world.stats.maxMineFloor = nextFloor;
+  }
+  world.mineNodes = createDailyMineNodes(world.day + world.year * 100, nextFloor);
+  world.player.x = 15.5;
+  world.player.y = 5.5;
+  world.player.dir = 'down';
+
+  let powerBerryFound = false;
+  let secretMsg = '';
+  if (nextFloor === 5) {
+    const pb = awardPowerBerry(world, 'mine_deep');
+    powerBerryFound = pb.awarded;
+    const sec = unlockSecret(world, 'mine_crystal_echo');
+    if (sec?.unlocked) {
+      secretMsg = ` ${sec.message}`;
+    }
+  }
+
+  return {
+    ok: true,
+    floor: nextFloor,
+    powerBerryFound,
+    message: powerBerryFound
+      ? `Alcançou o Andar 5 (Mitril) e descobriu uma Fruta do Poder! (+15 EN Máx!)${secretMsg}`
+      : `Desceu ao Andar ${nextFloor} da Mina do Vale! Veios mais raros apareceram!${secretMsg}`,
+  };
+}
+
+function recordVisitedSeason(world: WorldState, season: Season): string | null {
+  if (!Array.isArray(world.visitedSeasons)) {
+    world.visitedSeasons = [season];
+  } else if (!world.visitedSeasons.includes(season)) {
+    world.visitedSeasons.push(season);
+  }
+  if (SEASONS_ORDER.every((s) => world.visitedSeasons.includes(s))) {
+    const sec = unlockSecret(world, 'four_seasons_master');
+    if (sec?.unlocked) return sec.message;
+  }
+  return null;
+}
+
+export function jumpToSeason(
+  world: WorldState,
+  targetSeason: Season,
+  weatherOverride?: Weather,
+  rng: () => number = Math.random
+): { ok: boolean; message: string; secretUnlocked?: string } {
+  world.season = targetSeason;
+  world.day = 1;
+  world.weather =
+    weatherOverride ??
+    (targetSeason === 'inverno'
+      ? 'nevando'
+      : targetSeason === 'outono'
+        ? 'ventando'
+        : 'ensolarado');
+  world.tomorrowWeather = rollWeather(targetSeason, rng);
+  world.groundItems = createDailyGroundItems(targetSeason, 1);
+  world.dailyBounties = generateDailyBounties(targetSeason, 1, rng);
+  world.surgeItemToday = rollDailySurgeItem(targetSeason, rng);
+
+  for (const tree of world.orchardTrees) {
+    if (tree.season === targetSeason) {
+      tree.fruitReady = true;
+    }
+  }
+  for (const plot of Object.values(world.plots)) {
+    plot.watered = plot.tilled && world.weather === 'chuvoso';
+  }
+
+  const secretMsg = recordVisitedSeason(world, targetSeason);
+  const seasonLabel = SEASON_META[targetSeason].name;
+  const seasonPrep = targetSeason === 'primavera' ? 'à' : 'ao';
+  return {
+    ok: true,
+    secretUnlocked: secretMsg ? 'four_seasons_master' : undefined,
+    message: secretMsg
+      ? `Estação alterada para ${seasonLabel} (Dia 1)! ${secretMsg}`
+      : `Bem-vindo ${seasonPrep} ${seasonLabel} (Dia 1)! A paisagem, os sons da natureza e a música mudaram.`,
+  };
+}
+
+export function triggerTvEasterEgg(world: WorldState): { unlocked: boolean; message: string } {
+  world.tvInspectCount = (world.tvInspectCount ?? 0) + 1;
+  const is0444Window = world.minutes >= 1000 && world.minutes <= 1010; // 16:40 - 16:50
+  if (is0444Window || world.tvInspectCount >= 4) {
+    const sec = unlockSecret(world, 'grandfather_clock_0444');
+    if (sec?.unlocked) {
+      return { unlocked: true, message: sec.message };
+    }
+    return {
+      unlocked: false,
+      message: 'Canal 444 (Avô): “Quem escuta o vento e cuida da terra nunca está sozinho.”',
+    };
+  }
+  const remaining = Math.max(1, 4 - world.tvInspectCount);
+  return {
+    unlocked: false,
+    message: `Chuvisco misterioso no Canal 444... Sintonize às 16:44 ou tente mais ${remaining}x!`,
+  };
+}
+
+export function triggerKonamiSecret(world: WorldState): { unlocked: boolean; message: string } {
+  const sec = unlockSecret(world, 'konami_code');
+  if (sec?.unlocked) {
+    return { unlocked: true, message: sec.message };
+  }
+  world.player.stamina = world.player.maxStamina;
+  world.player.fatigue = 0;
+  return {
+    unlocked: false,
+    message: 'Código dos Fazendeiros ativado! Fogos no céu e Energia 100% restaurada!',
+  };
+}
+
+export function checkAmbientZoneSecrets(world: WorldState): { secretId: string; message: string } | null {
+  if (
+    world.weather === 'chuvoso' &&
+    (world.zone === 'lake' || world.zone === 'orchard' || world.zone === 'farm') &&
+    !world.discoveredSecrets.includes('rainbow_rain')
+  ) {
+    const sec = unlockSecret(world, 'rainbow_rain');
+    if (sec?.unlocked) return { secretId: 'rainbow_rain', message: sec.message };
+  }
+
+  if (
+    world.minutes >= 1260 &&
+    world.weather !== 'chuvoso' &&
+    world.zone !== 'mine' &&
+    !world.discoveredSecrets.includes('midnight_meteor')
+  ) {
+    const sec = unlockSecret(world, 'midnight_meteor');
+    if (sec?.unlocked) return { secretId: 'midnight_meteor', message: sec.message };
+  }
+
+  if (
+    world.zone === 'beach' &&
+    (world.player.x <= 4.5 || world.player.x >= 26.5) &&
+    !world.discoveredSecrets.includes('bottle_beach')
+  ) {
+    const sec = unlockSecret(world, 'bottle_beach');
+    if (sec?.unlocked) return { secretId: 'bottle_beach', message: sec.message };
+  }
+
+  return null;
+}
+
+export function toggleMountHorse(world: WorldState): { ok: boolean; mounted: boolean; message: string } {
+  const hasHorse = world.animals.some((a) => a.type === 'horse');
+  if (!hasHorse) {
+    return {
+      ok: false,
+      mounted: false,
+      message: 'Você ainda não tem um cavalo! Adote o Relâmpago no Rancho da Vila.',
+    };
+  }
+  if (world.zone === 'mine') {
+    world.player.ridingHorse = false;
+    return {
+      ok: false,
+      mounted: false,
+      message: 'Não é possível cavalgar dentro da Mina do Vale.',
+    };
+  }
+  world.player.ridingHorse = !world.player.ridingHorse;
+  return {
+    ok: true,
+    mounted: world.player.ridingHorse,
+    message: world.player.ridingHorse
+      ? 'Montou em Relâmpago! (+60% velocidade de deslocamento!)'
+      : 'Desmontou do cavalo.',
+  };
+}
+
+export function whistleAnimals(world: WorldState): { ok: boolean; message: string } {
+  if (world.zone !== 'farm') {
+    return { ok: false, message: 'O assobio chama seu cão e cavalo na Fazenda!' };
+  }
+  let called = 0;
+  for (const a of world.animals) {
+    if (a.type === 'dog' || a.type === 'horse') {
+      a.x = Math.max(2, Math.min(MAP_COLS - 3, world.player.x + (a.type === 'dog' ? -1.1 : 1.2)));
+      a.y = Math.max(4, Math.min(MAP_ROWS - 3, world.player.y + 0.5));
+      a.heartBubbleTimer = 2.0;
+      called += 1;
+    }
+  }
+  return {
+    ok: called > 0,
+    message:
+      called > 0
+        ? 'Fiuu!! Bolinha e Relâmpago correram felizes até você!'
+        : 'Nenhum animal companheiro por perto.',
+  };
+}
+
+export function craftArtisanItem(
+  world: WorldState,
+  recipeId: string
+): { ok: boolean; message: string } {
+  const recipe = ARTISAN_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { ok: false, message: 'Receita artesanal inválida.' };
+  if ((world.inventory[recipe.inputItemId] ?? 0) < recipe.inputQty) {
+    return {
+      ok: false,
+      message: `Falta ${recipe.inputQty}x ${ITEMS[recipe.inputItemId].shortName} na mochila.`,
+    };
+  }
+  removeInventory(world, recipe.inputItemId, recipe.inputQty);
+  addInventory(world, recipe.outputItemId, recipe.outputQty);
+  world.stats.totalArtisanCrafted += 1;
+  const skill: SkillId =
+    recipe.machine === 'smelter'
+      ? 'mineracao'
+      : recipe.machine === 'jam_press'
+      ? 'lavoura'
+      : 'pecuaria';
+  grantSkillXp(world, skill, 18);
+  world.story.chapter = computeStoryChapter(world);
+  return {
+    ok: true,
+    message: `Produziu ${recipe.outputQty}x ${ITEMS[recipe.outputItemId].name} na ${recipe.machineName}!`,
+  };
+}
+
+export function hireSprite(
+  world: WorldState,
+  role: SpriteRole
+): { ok: boolean; message: string } {
+  const contract = SPRITE_CONTRACTS.find((c) => c.role === role);
+  if (!contract) return { ok: false, message: 'Duende inválido.' };
+  if (world.gold < contract.costGold) {
+    return { ok: false, message: `Ouro insuficiente! Precisa de ${contract.costGold} G.` };
+  }
+  world.gold -= contract.costGold;
+  world.sprites.met = true;
+  world.sprites.hearts = Math.min(10, world.sprites.hearts + 1);
+  if (role === 'water') world.sprites.waterDaysLeft += contract.days;
+  else if (role === 'harvest') world.sprites.harvestDaysLeft += contract.days;
+  else world.sprites.animalsDaysLeft += contract.days;
+  return {
+    ok: true,
+    message: `${contract.spriteName} foi contratado por +${contract.days} dias!`,
+  };
+}
+
+export function donateToMuseum(
+  world: WorldState,
+  itemId: ItemId
+): { ok: boolean; message: string; rewardGold: number } {
+  const entry = MUSEUM_DONATABLE_ITEMS.find((m) => m.itemId === itemId);
+  if (!entry) return { ok: false, message: 'Este item não faz parte do acervo do Museu.', rewardGold: 0 };
+  if (world.museumDonated.includes(itemId)) {
+    return { ok: false, message: 'Esta peça já está exposta no Museu!', rewardGold: 0 };
+  }
+  if (!removeInventory(world, itemId, 1)) {
+    return { ok: false, message: `Você precisa ter 1x ${ITEMS[itemId].name} na mochila.`, rewardGold: 0 };
+  }
+  world.museumDonated.push(itemId);
+  world.gold += entry.rewardGold;
+  world.totalEarnedAllTime += entry.rewardGold;
+  if (world.villagers.mary) {
+    world.villagers.mary.friendship = Math.min(600, world.villagers.mary.friendship + 25);
+  }
+  grantSkillXp(world, 'mineracao', 15);
+  return {
+    ok: true,
+    rewardGold: entry.rewardGold,
+    message: `Doou ${ITEMS[itemId].name} ao Museu! Mary agradeceu (+25 Amizade, +${entry.rewardGold} G)!`,
+  };
+}
+
+export function completeDailyBounty(
+  world: WorldState,
+  bountyId: string
+): { ok: boolean; message: string } {
+  const bounty = world.dailyBounties.find((b) => b.id === bountyId);
+  if (!bounty) return { ok: false, message: 'Pedido diário não encontrado.' };
+  if (bounty.completed) return { ok: false, message: 'Este pedido já foi entregue hoje!' };
+  if ((world.inventory[bounty.itemId] ?? 0) < bounty.qty) {
+    return {
+      ok: false,
+      message: `Precisa de ${bounty.qty}x ${ITEMS[bounty.itemId].name} na mochila.`,
+    };
+  }
+  removeInventory(world, bounty.itemId, bounty.qty);
+  bounty.completed = true;
+  world.gold += bounty.rewardGold;
+  world.totalEarnedAllTime += bounty.rewardGold;
+  world.stats.totalBountiesCompleted += 1;
+  const v = world.villagers[bounty.villagerId];
+  if (v) v.friendship = Math.min(600, v.friendship + bounty.rewardFriendship);
+  return {
+    ok: true,
+    message: `Pedido entregue para ${VILLAGERS[bounty.villagerId].name}! (+${bounty.rewardGold} G, +${bounty.rewardFriendship} Amizade)`,
+  };
+}
+
+export function getSeasonKey(world: WorldState): string {
+  return `${world.season}_${world.year}`;
+}
+
+export function participateInFestival(
+  world: WorldState,
+  offeringItemId?: ItemId
+): { ok: boolean; message: string; rewardGold: number; powerBerryFound: boolean } {
+  if (world.day !== FESTIVAL_DAY) {
+    return {
+      ok: false,
+      message: `Os festivais acontecem no Dia ${FESTIVAL_DAY} de cada estação!`,
+      rewardGold: 0,
+      powerBerryFound: false,
+    };
+  }
+  const key = getSeasonKey(world);
+  if (world.story.festivalAttendedSeasonKey === key) {
+    return {
+      ok: false,
+      message: 'Você já celebrou o Festival desta estação! Aproveite a música na praça!',
+      rewardGold: 0,
+      powerBerryFound: false,
+    };
+  }
+  let bonusGold = 0;
+  if (offeringItemId && removeInventory(world, offeringItemId, 1)) {
+    bonusGold = Math.round(ITEMS[offeringItemId].sellPrice * 2.5);
+  }
+  const rewardGold = 450 + bonusGold;
+  world.story.festivalAttendedSeasonKey = key;
+  world.gold += rewardGold;
+  world.totalEarnedAllTime += rewardGold;
+  world.stats.totalFestivalsWon += 1;
+  for (const vid of VILLAGER_LIST) {
+    world.villagers[vid].friendship = Math.min(600, world.villagers[vid].friendship + 15);
+  }
+  const pb = awardPowerBerry(world, 'festival_champ');
+  return {
+    ok: true,
+    rewardGold,
+    powerBerryFound: pb.awarded,
+    message: pb.awarded
+      ? `Campeão do ${SEASON_META[world.season].festivalName}! +${rewardGold} G, +15 Amizade geral e Fruta do Poder (+15 EN Máx)!`
+      : `Celebrou o ${SEASON_META[world.season].festivalName}! +${rewardGold} G e +15 Amizade com todos os moradores!`,
+  };
+}
+
+export function resolveFishingCatch(
+  world: WorldState,
+  zone: ZoneId,
+  quality: 'miss' | 'good' | 'perfect',
+  rng: () => number = Math.random
+): ActionFeedback {
+  const { fainted } = applyEffort(world, 6);
+  world.minutes = Math.min(1380, world.minutes + 15);
+  world.player.actionAnimTimer = 0.38;
+  world.player.actionTool = 'vara';
+  if (fainted) {
+    return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
+  }
+  if (quality === 'miss') {
+    return {
+      ok: true,
+      message: 'O peixe escapou da linha... Respire fundo e tente novamente!',
+      sound: 'splash',
+    };
+  }
+
+  const skillBonus = (world.skills.pesca?.level ?? 1) * 0.03 + (quality === 'perfect' ? 0.16 : 0);
+  const roll = Math.max(0, rng() - skillBonus);
+  let caught: ItemId = 'peixe_rio';
+
+  if (zone === 'beach') {
+    if (roll < 0.14) caught = 'peixe_lua';
+    else if (roll < 0.3) caught = 'lagosta_real';
+    else if (roll < 0.52) caught = 'polvo_dourado';
+    else caught = 'atum_azul';
+  } else if (zone === 'orchard') {
+    if (roll < 0.25) caught = 'carpa_koi';
+    else if (roll < 0.52) caught = 'salmao_real';
+    else caught = 'peixe_rio';
+  } else if (zone === 'lake') {
+    if (roll < 0.24) caught = 'truta_dourada';
+    else if (roll < 0.48) caught = 'salmao_real';
+    else if (roll < 0.65) caught = 'carpa_koi';
+    else caught = 'peixe_rio';
+  } else {
+    caught = roll < 0.18 ? 'truta_dourada' : 'peixe_rio';
+  }
+
+  addInventory(world, caught, 1);
+  world.stats.totalFishCaught += 1;
+  grantSkillXp(world, 'pesca', quality === 'perfect' ? 22 : 14);
+
+  let berryMsg = '';
+  let secretUnlocked: string | undefined;
+  if (
+    zone === 'beach' &&
+    (caught === 'peixe_lua' || caught === 'lagosta_real' || world.stats.totalFishCaught >= 6)
+  ) {
+    const pb = awardPowerBerry(world, 'ocean_catch');
+    if (pb.awarded) berryMsg = ' + FRUTA DO PODER (+15 EN Máx)!';
+  }
+  if (zone === 'lake' && world.weather === 'chuvoso') {
+    const sec = unlockSecret(world, 'kappa_lake');
+    if (sec?.unlocked) {
+      berryMsg += ` ${sec.message}`;
+      secretUnlocked = 'kappa_lake';
+    }
+  }
+  if (zone === 'beach') {
+    const sec = unlockSecret(world, 'bottle_beach');
+    if (sec?.unlocked) {
+      berryMsg += ` ${sec.message}`;
+      secretUnlocked = 'bottle_beach';
+    }
+  }
+
+  const prefix = quality === 'perfect' ? 'Fisgada Perfeita! ' : '';
+  return {
+    ok: true,
+    secretUnlocked,
+    message: `${prefix}Pescou ${ITEMS[caught].name}!${berryMsg}`,
+    sound: secretUnlocked ? 'secret_chime' : quality === 'perfect' ? 'fanfare' : 'fish_bite',
+    particle: {
+      kind: quality === 'perfect' || secretUnlocked ? 'sparkle' : 'water',
+      tileX: world.player.x,
+      tileY: world.player.y,
+      color: ITEMS[caught].color,
+    },
+  };
+}
+
+export function checkHeartEventCutscene(world: WorldState, villagerId: VillagerId): string | null {
+  const friendship = world.villagers[villagerId].friendship;
+  if (villagerId === 'popuri' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_popuri_1')) {
+    return 'heart_popuri_1';
+  }
+  if (villagerId === 'elli' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_elli_1')) {
+    return 'heart_elli_1';
+  }
+  if (villagerId === 'karen' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_karen_1')) {
+    return 'heart_karen_1';
+  }
+  if (villagerId === 'ann' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_ann_1')) {
+    return 'heart_ann_1';
+  }
+  return null;
 }
 
 export function getVillagerDialogue(world: WorldState, villagerId: VillagerId): string {
   const def = VILLAGERS[villagerId];
+  const greeting = getTimeOfDayGreeting(world.minutes).prefix;
+  if (world.story.spouseId === villagerId) {
+    return `${greeting}Meu amor! Que alegria dividir a vida com você na ${world.farmName}!`;
+  }
+  if (world.season === def.birthdaySeason && world.day === def.birthdayDay) {
+    return `${greeting}Hoje é o meu aniversário! Fico tão feliz que você veio conversar comigo neste dia especial!`;
+  }
   if (world.day === FESTIVAL_DAY) {
     return def.festivalDialogue[world.season];
   }
   if (world.weather === 'chuvoso') {
-    return def.rainDialogue;
+    return `${greeting}${def.rainDialogue}`;
   }
   const lines = def.dialogues[world.season];
-  return lines[(world.day - 1) % lines.length];
+  return `${greeting}${lines[(world.day - 1) % lines.length]}`;
 }
 
 export function talkToVillager(
   world: WorldState,
   villagerId: VillagerId
-): { text: string; gainedFriendship: number } {
+): { text: string; gainedFriendship: number; triggeredCutsceneId?: string; bonusGiftItem?: ItemId } {
   const state = world.villagers[villagerId];
   let gained = 0;
   if (!state.talkedToday) {
-    gained = world.day === FESTIVAL_DAY ? 25 : 15;
+    gained = world.day === FESTIVAL_DAY ? 10 : 4;
     state.friendship = Math.min(600, state.friendship + gained);
     state.talkedToday = true;
   }
+
+  let bonusGiftItem: ItemId | undefined;
+  if (world.story.spouseId === villagerId && !world.story.spouseGiftClaimedToday) {
+    world.story.spouseGiftClaimedToday = true;
+    const spouseGifts: ItemId[] = ['omelete_caipira', 'cha_mel', 'torta_maca', 'vitamina_morango'];
+    bonusGiftItem = spouseGifts[(world.day - 1) % spouseGifts.length];
+    addInventory(world, bonusGiftItem, 1);
+  }
+
+  const heartEvent = checkHeartEventCutscene(world, villagerId);
+  const baseText = getVillagerDialogue(world, villagerId);
   return {
-    text: getVillagerDialogue(world, villagerId),
+    text: bonusGiftItem
+      ? `${baseText} Preparei 1x ${ITEMS[bonusGiftItem].name} com carinho para o seu dia!`
+      : baseText,
     gainedFriendship: gained,
+    triggeredCutsceneId: heartEvent ?? undefined,
+    bonusGiftItem,
   };
 }
 
@@ -414,9 +1205,41 @@ export function giftToVillager(
   world: WorldState,
   villagerId: VillagerId,
   itemId: ItemId
-): { ok: boolean; text: string; reaction: 'love' | 'like' | 'neutral'; gainedFriendship: number } {
+): {
+  ok: boolean;
+  text: string;
+  reaction: 'love' | 'like' | 'neutral';
+  gainedFriendship: number;
+  triggeredCutsceneId?: string;
+} {
   const state = world.villagers[villagerId];
   const def = VILLAGERS[villagerId];
+
+  if (itemId === 'pena_azul') {
+    if (state.friendship < 500) {
+      return {
+        ok: false,
+        text: `${def.name} sorri encabulado(a): “A Pena Azul é linda, mas ainda precisamos nos conhecer melhor (5 corações)!”`,
+        reaction: 'neutral',
+        gainedFriendship: 0,
+      };
+    }
+    if (!removeInventory(world, 'pena_azul', 1)) {
+      return { ok: false, text: 'Você não possui a Pena Azul.', reaction: 'neutral', gainedFriendship: 0 };
+    }
+    world.story.blueFeatherGivenTo = villagerId;
+    world.story.spouseId = villagerId;
+    state.friendship = 600;
+    world.stats.totalGiftsGiven += 1;
+    return {
+      ok: true,
+      text: `“Você... está me dando a Pena Azul?! Sim!! Aceito construir uma vida linda ao seu lado aqui no Vale Mineral!”`,
+      reaction: 'love',
+      gainedFriendship: 100,
+      triggeredCutsceneId: 'blue_feather_proposal',
+    };
+  }
+
   if (state.giftedToday) {
     return {
       ok: false,
@@ -433,18 +1256,30 @@ export function giftToVillager(
       gainedFriendship: 0,
     };
   }
+
   state.giftedToday = true;
+  world.stats.totalGiftsGiven += 1;
+  const isBirthday = world.season === def.birthdaySeason && world.day === def.birthdayDay;
+  const mult = isBirthday ? 2 : 1;
+
+  if (!state.discoveredFavorites) state.discoveredFavorites = [];
   let reaction: 'love' | 'like' | 'neutral' = 'neutral';
-  let gained = 15;
+  let gained = 3 * mult;
   let text = def.neutralGiftReply;
   if (def.lovedItems.includes(itemId)) {
     reaction = 'love';
-    gained = 55;
-    text = def.loveGiftReply;
+    gained = 18 * mult;
+    if (!state.discoveredFavorites.includes(itemId)) {
+      state.discoveredFavorites.push(itemId);
+    }
+    text = isBirthday ? `Presente de aniversário do que eu mais amo?! ${def.loveGiftReply}` : def.loveGiftReply;
   } else if (def.likedItems.includes(itemId)) {
     reaction = 'like';
-    gained = 30;
-    text = def.likeGiftReply;
+    gained = 9 * mult;
+    if (!state.discoveredFavorites.includes(itemId)) {
+      state.discoveredFavorites.push(itemId);
+    }
+    text = isBirthday ? `Que presente ótimo para o meu aniversário! ${def.likeGiftReply}` : def.likeGiftReply;
   }
   state.friendship = Math.min(600, state.friendship + gained);
   return { ok: true, text, reaction, gainedFriendship: gained };
@@ -468,6 +1303,248 @@ export function buyItem(
   return { ok: true, message: `Comprou ${qty}x ${def.name} por ${cost} G!` };
 }
 
+export function buyAnimal(
+  world: WorldState,
+  type: Exclude<AnimalType, 'dog'>,
+  customName?: string
+): { ok: boolean; message: string } {
+  const price = ANIMAL_SHOP_PRICES[type];
+  const currentCount = world.animals.filter((a) => a.type === type).length;
+  const maxAllowed = type === 'chicken' ? 6 : type === 'cow' ? 4 : type === 'sheep' ? 3 : 1;
+
+  if (currentCount >= maxAllowed) {
+    return {
+      ok: false,
+      message:
+        type === 'chicken'
+          ? 'O galinheiro já está cheio (máx. 6 galinhas).'
+          : type === 'cow'
+          ? 'O estábulo de vacas está cheio (máx. 4 vacas).'
+          : type === 'sheep'
+          ? 'O cercado de ovelhas está cheio (máx. 3 ovelhas).'
+          : 'Você já possui o seu fiel cavalo Relâmpago!',
+    };
+  }
+  if (world.gold < price) {
+    return { ok: false, message: `Ouro insuficiente! Precisa de ${price} G.` };
+  }
+
+  world.gold -= price;
+  const chickenNames = ['Pipoca', 'Canela', 'Amora', 'Pérola', 'Nuvem', 'Mel'];
+  const cowNames = ['Mimosa', 'Estrela', 'Belinha', 'Aurora'];
+  const sheepNames = ['Algodão', 'Floco', 'Lãzinha'];
+  const name =
+    customName ??
+    (type === 'chicken'
+      ? chickenNames[currentCount] ?? `Galinha ${currentCount + 1}`
+      : type === 'cow'
+      ? cowNames[currentCount] ?? `Vaca ${currentCount + 1}`
+      : type === 'sheep'
+      ? sheepNames[currentCount] ?? `Ovelha ${currentCount + 1}`
+      : 'Relâmpago');
+
+  if (type === 'horse') {
+    world.upgrades.horseStable = true;
+  }
+
+  world.animals.push({
+    id: `${type}_${Date.now()}_${currentCount}`,
+    name,
+    type,
+    zone: 'farm',
+    x:
+      type === 'chicken'
+        ? 13.5 + (currentCount % 4) * 0.9
+        : type === 'cow'
+        ? 18.5 + currentCount * 1.1
+        : type === 'sheep'
+        ? 22.8 + currentCount * 1.1
+        : 2.8,
+    y: type === 'sheep' ? 7.8 : type === 'horse' ? 6.5 : 4.4,
+    vx: 0,
+    vy: 0,
+    dir: 'down',
+    hearts: type === 'horse' ? 2 : 1,
+    pettedToday: false,
+    fedToday: true,
+    productReady: false,
+    moveTimer: 2.2,
+    heartBubbleTimer: 1.5,
+  });
+
+  world.story.chapter = computeStoryChapter(world);
+  return {
+    ok: true,
+    message:
+      type === 'horse'
+        ? `${name} chegou à fazenda! Pressione [H] para cavalgar (+60% velocidade)!`
+        : `${name} chegou à sua fazenda! Alimente todos os dias.`,
+  };
+}
+
+export function buyFarmUpgrade(
+  world: WorldState,
+  upgradeKey: keyof FarmUpgrades
+): { ok: boolean; message: string } {
+  if (world.upgrades[upgradeKey]) {
+    return { ok: false, message: 'Esta melhoria já foi construída!' };
+  }
+  const req = FARM_UPGRADE_COSTS[upgradeKey];
+  const wood = world.inventory.madeira ?? 0;
+  const stone = world.inventory.pedra ?? 0;
+  if (world.gold < req.gold || wood < req.wood || stone < req.stone) {
+    return {
+      ok: false,
+      message: `Precisa de ${req.gold} G, ${req.wood} Madeiras e ${req.stone} Pedras.`,
+    };
+  }
+  world.gold -= req.gold;
+  removeInventory(world, 'madeira', req.wood);
+  removeInventory(world, 'pedra', req.stone);
+  world.upgrades[upgradeKey] = true;
+
+  if (upgradeKey === 'expandedBag') {
+    world.player.maxStamina += 25;
+    world.player.stamina = world.player.maxStamina;
+  } else if (upgradeKey === 'sprinklerWell') {
+    world.player.maxWaterCan += 20;
+    world.player.waterCanLevel = world.player.maxWaterCan;
+  } else if (upgradeKey === 'houseLevel2') {
+    world.player.maxStamina += 20;
+    world.player.stamina = world.player.maxStamina;
+  } else if (upgradeKey === 'horseStable' && !world.animals.some((a) => a.type === 'horse')) {
+    world.animals.push({
+      id: `horse_stable_${Date.now()}`,
+      name: 'Relâmpago',
+      type: 'horse',
+      zone: 'farm',
+      x: 2.8,
+      y: 6.5,
+      vx: 0,
+      vy: 0,
+      dir: 'right',
+      hearts: 2,
+      pettedToday: false,
+      fedToday: true,
+      productReady: false,
+      moveTimer: 2,
+      heartBubbleTimer: 2,
+    });
+  }
+
+  return { ok: true, message: `Construiu ${req.name}!` };
+}
+
+export function cookRecipe(
+  world: WorldState,
+  recipeId: string
+): { ok: boolean; message: string } {
+  const recipe = RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return { ok: false, message: 'Receita não encontrada.' };
+  if (recipe.requiresKitchenUpgrade && !world.upgrades.kitchen) {
+    return { ok: false, message: 'Compre a Cozinha Completa no Armazém para fazer esta receita!' };
+  }
+  for (const ing of recipe.ingredients) {
+    if ((world.inventory[ing.itemId] ?? 0) < ing.qty) {
+      return {
+        ok: false,
+        message: `Falta ${ing.qty}x ${ITEMS[ing.itemId].name} na mochila.`,
+      };
+    }
+  }
+  for (const ing of recipe.ingredients) {
+    removeInventory(world, ing.itemId, ing.qty);
+  }
+  addInventory(world, recipe.resultItemId, 1);
+  world.stats.totalMealsCooked += 1;
+  grantSkillXp(world, 'culinaria', 16);
+  return { ok: true, message: `Preparou ${recipe.name}!` };
+}
+
+export function claimQuestReward(
+  world: WorldState,
+  questId: string
+): { ok: boolean; message: string } {
+  const quest = QUESTS.find((q) => q.id === questId);
+  if (!quest) return { ok: false, message: 'Missão inválida.' };
+  if (world.claimedQuests.includes(questId)) {
+    return { ok: false, message: 'Recompensa já resgatada!' };
+  }
+  if (quest.getProgress(world) < quest.target) {
+    return { ok: false, message: 'Você ainda não concluiu todos os objetivos desta missão.' };
+  }
+
+  world.claimedQuests.push(questId);
+  world.gold += quest.rewardGold;
+  world.totalEarnedAllTime += quest.rewardGold;
+
+  if (quest.rewardItems) {
+    for (const ri of quest.rewardItems) {
+      addInventory(world, ri.itemId, ri.qty);
+    }
+  }
+  if (quest.rewardFriendship) {
+    const v = world.villagers[quest.rewardFriendship.villagerId];
+    if (v) v.friendship = Math.min(600, v.friendship + quest.rewardFriendship.amount);
+  }
+
+  if (world.pinnedQuestId === questId) {
+    const next = QUESTS.find((q) => !world.claimedQuests.includes(q.id));
+    world.pinnedQuestId = next ? next.id : null;
+  }
+
+  return {
+    ok: true,
+    message: `Missão concluída! Recebeu ${quest.rewardGold} G${quest.rewardItems ? ' + itens bônus' : ''}!`,
+  };
+}
+
+export function upgradeTool(
+  world: WorldState,
+  tool: 'enxada' | 'regador' | 'foice'
+): { ok: boolean; message: string } {
+  const currentTier = world.player.toolTiers[tool];
+  if (currentTier >= 4) {
+    return { ok: false, message: 'Esta ferramenta já está no nível lendário (Mitril)!' };
+  }
+  if (world.player.toolExp[tool] < 100) {
+    return {
+      ok: false,
+      message: `Pratique mais no campo! Experiência atual: ${world.player.toolExp[tool]}% / 100%.`,
+    };
+  }
+  const nextTier = (currentTier + 1) as Exclude<ToolTier, 0>;
+  const req = TOOL_UPGRADE_COSTS[nextTier];
+  const oreOwned = world.inventory[req.oreId] ?? 0;
+  const wood = world.inventory.madeira ?? 0;
+
+  if (world.gold < req.gold || oreOwned < req.oreQty || wood < req.wood) {
+    return {
+      ok: false,
+      message: `Faltam recursos: precisa de ${req.gold} G, ${req.oreQty}x ${ITEMS[req.oreId].shortName} e ${req.wood} Madeiras.`,
+    };
+  }
+
+  world.gold -= req.gold;
+  removeInventory(world, req.oreId, req.oreQty);
+  removeInventory(world, 'madeira', req.wood);
+  world.player.toolTiers[tool] = nextTier;
+  world.player.toolExp[tool] = 0;
+
+  if (tool === 'regador') {
+    const bonus = world.upgrades.sprinklerWell ? 20 : 0;
+    const capacities: Record<ToolTier, number> = { 0: 20, 1: 30, 2: 45, 3: 60, 4: 80 };
+    world.player.maxWaterCan = capacities[nextTier] + bonus;
+    world.player.waterCanLevel = world.player.maxWaterCan;
+  }
+
+  world.story.chapter = computeStoryChapter(world);
+  return {
+    ok: true,
+    message: `Saibara forjou ${tool === 'enxada' ? 'Enxada' : tool === 'regador' ? 'Regador' : 'Foice'} de ${TOOL_TIER_NAMES[nextTier]}! Alcance: ${req.reach} canteiros!`,
+  };
+}
+
 export function sellItemDirect(
   world: WorldState,
   itemId: ItemId,
@@ -478,10 +1555,18 @@ export function sellItemDirect(
   if (!removeInventory(world, itemId, qty)) {
     return { ok: false, message: 'Quantidade insuficiente na mochila.', earned: 0 };
   }
-  const earned = def.sellPrice * qty;
+  const surgeMult = world.surgeItemToday === itemId ? 1.35 : 1;
+  const earned = Math.round(def.sellPrice * surgeMult) * qty;
   world.gold += earned;
   world.totalEarnedAllTime += earned;
-  return { ok: true, message: `Vendeu ${qty}x ${def.name} por ${earned} G!`, earned };
+  return {
+    ok: true,
+    message:
+      surgeMult > 1
+        ? `Vendeu ${qty}x ${def.name} em ALTA (+35%) por ${earned} G!`
+        : `Vendeu ${qty}x ${def.name} por ${earned} G!`,
+    earned,
+  };
 }
 
 export function eatItem(
@@ -495,23 +1580,42 @@ export function eatItem(
   if (!removeInventory(world, itemId, 1)) {
     return { ok: false, message: 'Você não tem mais este item.', restored: 0 };
   }
+  const cookingBonus = def.category === 'dish' ? (world.skills.culinaria?.level ?? 1) * 2 : 0;
   const before = world.player.stamina;
-  world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + def.staminaRestore);
+  world.player.stamina = Math.min(
+    world.player.maxStamina,
+    world.player.stamina + def.staminaRestore + cookingBonus
+  );
   const restored = world.player.stamina - before;
+  const fatReduce = (def.fatigueRestore ?? 5) + (def.category === 'dish' ? 2 : 0);
+  world.player.fatigue = Math.max(0, world.player.fatigue - fatReduce);
   return {
     ok: true,
-    message: `Comeu ${def.name} (+${restored} Energia)!`,
+    message: `Comeu ${def.name} (+${restored} EN, -${fatReduce} Fadiga)!`,
     restored,
   };
 }
 
+export function getVillagerLocation(
+  world: WorldState,
+  vid: VillagerId
+): { zone: ZoneId; x: number; y: number } {
+  if (world.story.spouseId === vid && world.minutes < 660) {
+    // Married spouse greets you by the farmhouse porch every morning!
+    return { zone: 'farm', x: 6.5, y: 5.2 };
+  }
+  const def = VILLAGERS[vid];
+  const coords = getVillagerActiveCoords(vid, def.x, def.y, world.minutes);
+  return { zone: def.homeZone, x: coords.x, y: coords.y };
+}
+
 function findNearbyVillager(world: WorldState, tx: number, ty: number): VillagerId | null {
   for (const vid of VILLAGER_LIST) {
-    const def = VILLAGERS[vid];
-    if (def.homeZone !== world.zone) continue;
-    const dist = Math.hypot(def.x - tx, def.y - ty);
-    const distPlayer = Math.hypot(def.x - world.player.x, def.y - world.player.y);
-    if (dist <= 1.2 || distPlayer <= 1.45) {
+    const pos = getVillagerLocation(world, vid);
+    if (pos.zone !== world.zone) continue;
+    const dist = Math.hypot(pos.x - tx, pos.y - ty);
+    const distPlayer = Math.hypot(pos.x - world.player.x, pos.y - world.player.y);
+    if (dist <= 1.35 || distPlayer <= 1.55) {
       return vid;
     }
   }
@@ -530,62 +1634,342 @@ function findNearbyAnimal(world: WorldState, tx: number, ty: number): Animal | n
   return null;
 }
 
+export function describeFacingTarget(world: WorldState): string | null {
+  const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
+  const tile = getTileAt(world.zone, tx, ty);
+
+  const v = findNearbyVillager(world, tx, ty);
+  if (v) {
+    const def = VILLAGERS[v];
+    const st = world.villagers[v];
+    const spouseTag = world.story.spouseId === v ? ' · ♥ Cônjuge' : '';
+    return `${def.name} (${def.role})${spouseTag} · Amizade ${st.friendship}/600`;
+  }
+
+  const a = findNearbyAnimal(world, tx, ty);
+  if (a) {
+    const status = a.productReady
+      ? 'Produto pronto!'
+      : a.type === 'dog'
+      ? a.pettedToday
+        ? 'Feliz'
+        : 'Quer carinho'
+      : a.type === 'horse'
+      ? 'Pressione [H] para montar!'
+      : a.fedToday
+      ? 'Alimentada'
+      : 'Precisa de Ração';
+    return `${a.name} · ♥ ${a.hearts.toFixed(1)} · ${status}`;
+  }
+
+  if (world.zone === 'orchard') {
+    const tree = world.orchardTrees.find((t) => Math.hypot(t.x - tx, t.y - ty) <= 1.1);
+    if (tree) {
+      const fName = ITEMS[tree.fruitItemId].shortName;
+      return tree.fruitReady
+        ? `${tree.name} · Frutas (${fName}) prontas para colher!`
+        : `${tree.name} · Aguardando nova safra (${SEASON_META[tree.season].name})`;
+    }
+    const gPlot = world.greenhousePlots[plotKey(tx, ty)];
+    if (gPlot) {
+      if (!world.upgrades.greenhouse) {
+        return 'Estufa de Cristal (Trancada) · Restaure com Gotz ou no Armazém!';
+      }
+      if (gPlot.cropId) {
+        const crop = CROPS[gPlot.cropId];
+        if (gPlot.mature) return `Estufa: ${crop.name} · Pronta para colher!`;
+        return `Estufa: ${crop.name} · Dia ${gPlot.growthDays}/${crop.daysToGrow} · ${gPlot.watered ? 'Regado' : 'Seco'}`;
+      }
+      return 'Solo da Estufa (Todas as Estações!) · Plante qualquer semente';
+    }
+  }
+
+  const hive = world.beehives.find((h) => h.zone === world.zone && Math.hypot(h.x - tx, h.y - ty) <= 1.0);
+  if (hive) {
+    return hive.honeyReady
+      ? 'Colmeia · Mel pronto para colher!'
+      : 'Colmeia · Abelhas produzindo mel para amanhã';
+  }
+
+  if (world.zone === 'mine') {
+    const node = world.mineNodes.find((n) => !n.mined && n.x === tx && n.y === ty);
+    if (node) {
+      const label =
+        node.tier === 'mithril'
+          ? 'Veio Lendário de Mitril!'
+          : node.tier === 'gem'
+          ? 'Veio de Gemas Raras'
+          : node.tier === 'gold'
+          ? 'Veio de Ouro'
+          : node.tier === 'silver'
+          ? 'Veio de Prata'
+          : 'Veio de Cobre';
+      return `${label} (Andar ${world.mineFloor}) · Use Enxada [2]`;
+    }
+  }
+
+  if (world.zone === 'farm') {
+    const plot = world.plots[plotKey(tx, ty)];
+    if (plot) {
+      if (plot.cropId) {
+        const crop = CROPS[plot.cropId];
+        const fertTag = plot.fertilized ? ' ★ Adubado' : '';
+        if (plot.wilted) return `${crop.name} (Murcha · corte com Foice)`;
+        if (plot.mature) return `${crop.name}${fertTag} · Pronta para colher!`;
+        return `${crop.name}${fertTag} · Dia ${plot.growthDays}/${crop.daysToGrow} · ${plot.watered ? 'Regado' : 'Seco'}`;
+      }
+      if (plot.stone) return 'Pedra no campo · Quebre com Enxada (+Pedra)';
+      if (plot.branch) return 'Galho seco · Corte com Foice (+Madeira)';
+      if (plot.weed) return 'Mato alto · Limpe com Foice';
+      if (plot.tilled) {
+        const fertTag = plot.fertilized ? ' ★ Adubado' : '';
+        return plot.watered
+          ? `Solo arado e regado${fertTag} · Pronto para semente`
+          : `Solo arado${fertTag} · Plante semente, adube ou regue`;
+      }
+    }
+  }
+
+  if (tile === 'house_door') return 'Casa da Fazenda · TV, Cozinha (20 receitas), Espelho, Diário e Dormir';
+  if (tile === 'workshop_bench') return 'Oficina Artesanal [G] · Queijo, Maionese, Geleia, Fio de Lã e Fornalha';
+  if (tile === 'mailbox') return `Caixa de Correio · ${world.mailbox.filter((m) => !m.read).length} não lidas`;
+  if (tile === 'shipping_bin') return 'Caixa de Envio · Deposite itens para vender à noite';
+  if (tile === 'well') return 'Poço da Fazenda · Encha o Regador [3]';
+  if (tile === 'quest_board' || tile === 'farm_board') return 'Quadro de Missões · 30 Missões e Pedidos Diários';
+  if (tile === 'shop_counter') return 'Armazém do Jeff · Seg–Sáb 09:00–17:00';
+  if (tile === 'forge_counter') return 'Forja do Saibara · Melhore ferramentas até Mitril';
+  if (tile === 'museum_counter') return `Biblioteca & Museu da Mary · Acervo ${world.museumDonated.length}/12`;
+  if (tile === 'carpenter_counter') return 'Carpintaria do Gotz · Obras, Estufa, Oficina e Estábulo';
+  if (tile === 'sprite_hut') return 'Cabana dos Duendes da Natureza · Contrate ajuda mágica na fazenda!';
+  if (tile === 'mine_ladder') return `Escada da Mina (Andar ${world.mineFloor}/5) · Interaja para descer mais fundo!`;
+  if (tile === 'hotspring') return 'Fonte Termal · Restaura +35 EN e reduz Fadiga';
+  if (tile === 'goddess_shrine') return 'Altar da Deusa · Ofereça uma flor ou colheita';
+
+  return null;
+}
+
 export function performAction(
   world: WorldState,
   activeEntry: HotbarEntry,
   targetOverride?: { tx: number; ty: number },
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  opts?: { skipMinigame?: boolean }
 ): ActionFeedback {
   const { tx, ty } = targetOverride ?? getFacingTile(world.player.x, world.player.y, world.player.dir);
   const tile = getTileAt(world.zone, tx, ty);
 
-  // 1. Farmhouse Door -> Sleep & Save Day
+  // 1. Farmhouse Door
   if (tile === 'house_door') {
     return {
       ok: true,
       sound: 'talk',
-      openModal: { type: 'sleep_confirm' },
+      openModal: { type: 'house_menu', initialTab: 'tv' },
     };
   }
 
-  // 2. Jeff's Shop Counter -> Open Store
-  if (tile === 'shop_counter') {
+  // 1a. Artisan Workshop Bench
+  if (tile === 'workshop_bench') {
+    return {
+      ok: true,
+      sound: 'craft',
+      openModal: { type: 'workshop' },
+    };
+  }
+
+  // 1b. Mailbox
+  if (tile === 'mailbox') {
+    return {
+      ok: true,
+      sound: 'mail',
+      openModal: { type: 'mailbox' },
+    };
+  }
+
+  // 1c. Quest Board (or Festival Board on Day 14 in Village!)
+  if (tile === 'quest_board' || tile === 'farm_board') {
+    if (
+      tile === 'quest_board' &&
+      world.day === FESTIVAL_DAY &&
+      world.story.festivalAttendedSeasonKey !== getSeasonKey(world)
+    ) {
+      return {
+        ok: true,
+        sound: 'fanfare',
+        openModal: { type: 'festival' },
+      };
+    }
+    return {
+      ok: true,
+      sound: 'mail',
+      openModal: { type: 'quests' },
+    };
+  }
+
+  // 1d. Library Museum Counter
+  if (tile === 'museum_counter') {
+    return {
+      ok: true,
+      sound: 'mail',
+      openModal: { type: 'museum' },
+    };
+  }
+
+  // 1e. Gotz Carpenter Counter
+  if (tile === 'carpenter_counter') {
     return {
       ok: true,
       sound: 'coin',
-      openModal: { type: 'shop' },
+      openModal: { type: 'shop', initialTab: 'upgrades' },
     };
   }
 
-  // 3. Hot Spring -> Relax & Restore Stamina
+  // 1f. Harvest Sprites Forest Hut
+  if (tile === 'sprite_hut') {
+    world.sprites.met = true;
+    const teaTrigger =
+      world.season === 'primavera' ||
+      (activeEntry.kind === 'item' && (activeEntry.id === 'cha_mel' || activeEntry.id === 'flor_lua'));
+    const teaSec = teaTrigger ? unlockSecret(world, 'sprite_tea_party') : null;
+    if (!world.story.seenCutscenes.includes('sprites_meeting')) {
+      return {
+        ok: true,
+        sound: teaSec?.unlocked ? 'secret_chime' : 'fanfare',
+        secretUnlocked: teaSec?.unlocked ? 'sprite_tea_party' : undefined,
+        message: teaSec?.unlocked ? teaSec.message : undefined,
+        triggerCutsceneId: 'sprites_meeting',
+      };
+    }
+    return {
+      ok: true,
+      sound: teaSec?.unlocked ? 'secret_chime' : 'quest',
+      secretUnlocked: teaSec?.unlocked ? 'sprite_tea_party' : undefined,
+      message: teaSec?.unlocked ? teaSec.message : undefined,
+      openModal: { type: 'sprites' },
+    };
+  }
+
+  // 1g. Mine Ladder
+  if (tile === 'mine_ladder') {
+    const delta = world.mineFloor < 5 ? 1 : -4;
+    const res = changeMineFloor(world, delta);
+    return {
+      ok: res.ok,
+      message: res.message,
+      sound: res.powerBerryFound ? 'fanfare' : 'mine',
+      particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#9cf5ff' },
+    };
+  }
+
+  // 1h. Goddess Shrine Offering
+  if (tile === 'goddess_shrine') {
+    const offerItem =
+      activeEntry.kind === 'item' &&
+      (ITEMS[activeEntry.id].category === 'crop' ||
+        ITEMS[activeEntry.id].category === 'forage' ||
+        ITEMS[activeEntry.id].category === 'fruit')
+        ? activeEntry.id
+        : null;
+    if (offerItem && removeInventory(world, offerItem, 1)) {
+      world.stats.totalGoddessOfferings += 1;
+      world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 45);
+      world.player.fatigue = Math.max(0, world.player.fatigue - 35);
+      let berryMsg = '';
+      if (world.stats.totalGoddessOfferings >= 3) {
+        const pb = awardPowerBerry(world, 'goddess_gift');
+        if (pb.awarded) berryMsg = ' A Deusa lhe presenteou com uma FRUTA DO PODER (+15 EN Máx)!';
+      }
+      return {
+        ok: true,
+        message: `A Deusa sorriu com seu(a) ${ITEMS[offerItem].shortName}! (+45 EN, -35 Fadiga)${berryMsg}`,
+        sound: berryMsg ? 'fanfare' : 'quest',
+        particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#8ef5d0' },
+      };
+    }
+    return {
+      ok: false,
+      message: 'Segure uma flor, fruta ou colheita [6] para oferecer no Altar da Deusa!',
+      sound: 'talk',
+    };
+  }
+
+  // 2. Shop Counter & Blacksmith Forge Counter
+  if (tile === 'shop_counter' || tile === 'forge_counter') {
+    const status = isShopOpenNow(world.day, world.minutes);
+    if (!status.open) {
+      return {
+        ok: false,
+        sound: 'error',
+        message: status.reason,
+      };
+    }
+    return {
+      ok: true,
+      sound: 'coin',
+      openModal: { type: 'shop', initialTab: tile === 'forge_counter' ? 'forge' : 'buy' },
+    };
+  }
+
+  // 3. Hot Spring
   if (tile === 'hotspring') {
-    const restored = Math.min(world.player.maxStamina - world.player.stamina, 40);
-    world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 40);
-    world.minutes = Math.min(1380, world.minutes + 20);
+    const restored = Math.min(world.player.maxStamina - world.player.stamina, 35);
+    const fatCleared = Math.min(world.player.fatigue, 35);
+    world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 35);
+    world.player.fatigue = Math.max(0, world.player.fatigue - 35);
+    world.minutes = Math.min(1380, world.minutes + 25);
     return {
       ok: true,
       message:
-        restored > 0
-          ? `Banho relaxante na Fonte Termal! (+${restored} Energia)`
+        restored > 0 || fatCleared > 0
+          ? `Banho na Fonte Termal! (+${restored} EN, -${fatCleared} Fadiga)`
           : 'A água quentinha da Fonte Termal acalma o espírito!',
       sound: 'splash',
       particle: { kind: 'steam', tileX: tx, tileY: ty },
     };
   }
 
-  // 4. Shipping Bin -> Ship held/active item (or explain if empty)
+  // 3b. Farm Well (+ Secret Treasure on 3rd inspection!)
+  if (tile === 'well') {
+    world.player.waterCanLevel = world.player.maxWaterCan;
+    world.player.actionAnimTimer = 0.25;
+    world.player.actionTool = 'regador';
+    world.wellInspectCount = (world.wellInspectCount ?? 0) + 1;
+    let wellSecMsg = '';
+    let secretUnlocked: string | undefined;
+    if (world.wellInspectCount >= 3) {
+      const sec = unlockSecret(world, 'chimney_treasure');
+      if (sec?.unlocked) {
+        wellSecMsg = ` ${sec.message}`;
+        secretUnlocked = 'chimney_treasure';
+      }
+    }
+    return {
+      ok: true,
+      secretUnlocked,
+      message: `Regador cheio no Poço da Fazenda! (${world.player.maxWaterCan}/${world.player.maxWaterCan})${wellSecMsg}`,
+      sound: secretUnlocked ? 'secret_chime' : 'water',
+      particle: { kind: secretUnlocked ? 'sparkle' : 'water', tileX: tx, tileY: ty },
+    };
+  }
+
+  // 4. Shipping Bin
   if (tile === 'shipping_bin') {
     const itemToShip: ItemId | null =
-      activeEntry.kind === 'item'
-        ? activeEntry.id
-        : world.player.heldItem;
-    if (itemToShip && ITEMS[itemToShip].category !== 'seed' && ITEMS[itemToShip].category !== 'supply') {
+      activeEntry.kind === 'item' ? activeEntry.id : world.player.heldItem;
+    if (
+      itemToShip &&
+      ITEMS[itemToShip].category !== 'seed' &&
+      ITEMS[itemToShip].category !== 'supply'
+    ) {
       if (removeInventory(world, itemToShip, 1)) {
         world.shippedToday[itemToShip] = (world.shippedToday[itemToShip] ?? 0) + 1;
         const def = ITEMS[itemToShip];
+        const isSurge = world.surgeItemToday === itemToShip;
+        const est = isSurge ? Math.round(def.sellPrice * 1.35) : def.sellPrice;
         return {
           ok: true,
-          message: `Enviado ${def.name} (${def.sellPrice} G ao dormir)!`,
+          message: isSurge
+            ? `Enviado ${def.name} em ALTA (+35% = ${est} G ao dormir)!`
+            : `Enviado ${def.name} (${est} G ao dormir)!`,
           sound: 'ship',
           particle: { kind: 'coin', tileX: tx, tileY: ty },
         };
@@ -593,84 +1977,228 @@ export function performAction(
     }
     return {
       ok: false,
-      message: 'Segure uma colheita, ovo, leite ou peixe para enviar na Caixa!',
+      message: 'Segure uma colheita, fruta, queijo, mel, minério, prato ou peixe para enviar!',
       sound: 'error',
     };
   }
 
-  // 5. Villager Interaction (Talk or Gift)
+  // 5. Villager Interaction
   const nearbyVillager = findNearbyVillager(world, tx, ty);
   if (nearbyVillager) {
+    const vPos = getVillagerLocation(world, nearbyVillager);
     const giftItem =
-      activeEntry.kind === 'item' && ITEMS[activeEntry.id].category !== 'seed'
+      activeEntry.kind === 'item' &&
+      ITEMS[activeEntry.id].category !== 'seed' &&
+      activeEntry.id !== 'adubo'
         ? activeEntry.id
-        : world.player.heldItem;
+        : null;
 
-    if (giftItem && activeEntry.kind === 'item') {
+    if (giftItem) {
       const res = giftToVillager(world, nearbyVillager, giftItem);
-      const vDef = VILLAGERS[nearbyVillager];
+      if (res.triggeredCutsceneId) {
+        return {
+          ok: true,
+          sound: 'fanfare',
+          particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
+          triggerCutsceneId: res.triggeredCutsceneId,
+        };
+      }
       return {
         ok: res.ok,
         sound: res.ok ? 'pet' : 'error',
-        particle: res.ok ? { kind: 'heart', tileX: vDef.x, tileY: vDef.y } : undefined,
+        particle: res.ok ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
         openModal: {
           type: 'dialogue',
           villagerId: nearbyVillager,
           text: res.text,
           reaction: res.reaction,
+          mood: res.reaction === 'love' ? 'blush' : res.reaction === 'like' ? 'happy' : 'neutral',
         },
       };
     }
 
     const talk = talkToVillager(world, nearbyVillager);
-    const vDef = VILLAGERS[nearbyVillager];
+    if (talk.triggeredCutsceneId) {
+      return {
+        ok: true,
+        sound: 'pet',
+        particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
+        triggerCutsceneId: talk.triggeredCutsceneId,
+      };
+    }
     return {
       ok: true,
       sound: 'talk',
-      particle: talk.gainedFriendship > 0 ? { kind: 'heart', tileX: vDef.x, tileY: vDef.y } : undefined,
+      particle: talk.gainedFriendship > 0 ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
       openModal: {
         type: 'dialogue',
         villagerId: nearbyVillager,
         text: talk.text,
+        mood: world.day === FESTIVAL_DAY || world.story.spouseId === nearbyVillager ? 'happy' : 'neutral',
       },
     };
   }
 
-  // 6. Pick up ground forageables / eggs
+  // 5b. Orchard Trees & Beehives harvesting
+  if (world.zone === 'orchard') {
+    const tree = world.orchardTrees.find((t) => Math.hypot(t.x - tx, t.y - ty) <= 1.15);
+    if (tree) {
+      if (tree.fruitReady) {
+        tree.fruitReady = false;
+        addInventory(world, tree.fruitItemId, 2);
+        grantSkillXp(world, 'lavoura', 12);
+        let berryMsg = '';
+        let secretUnlocked: string | undefined;
+        if (rng() < 0.2) {
+          const pb = awardPowerBerry(world, 'orchard_harvest');
+          if (pb.awarded) berryMsg = ' + FRUTA DO PODER (+15 EN Máx)!';
+        }
+        if (tree.fruitItemId === 'maca') {
+          const sec = unlockSecret(world, 'orchard_golden_apple');
+          if (sec?.unlocked) {
+            berryMsg += ` ${sec.message}`;
+            secretUnlocked = 'orchard_golden_apple';
+          }
+        }
+        return {
+          ok: true,
+          secretUnlocked,
+          message: `Colheu 2x ${ITEMS[tree.fruitItemId].name} frescas da ${tree.name}!${berryMsg}`,
+          sound: secretUnlocked ? 'secret_chime' : berryMsg ? 'fanfare' : 'harvest',
+          particle: {
+            kind: 'sparkle',
+            tileX: tree.x,
+            tileY: tree.y,
+            color: ITEMS[tree.fruitItemId].color,
+          },
+        };
+      }
+      return {
+        ok: false,
+        message: `${tree.name}: novas frutas crescem com o tempo no pomar!`,
+        sound: 'talk',
+      };
+    }
+  }
+
+  const hive = world.beehives.find((h) => h.zone === world.zone && Math.hypot(h.x - tx, h.y - ty) <= 1.05);
+  if (hive) {
+    if (hive.honeyReady) {
+      hive.honeyReady = false;
+      const floral = hive.floralBonus || world.upgrades.apiary || (world.skills.lavoura?.level ?? 1) >= 4;
+      const honeyId: ItemId = floral ? 'mel_floral' : 'mel_puro';
+      addInventory(world, honeyId, 1);
+      grantSkillXp(world, 'lavoura', 10);
+      return {
+        ok: true,
+        message: `Colheu ${ITEMS[honeyId].name} da Colmeia!`,
+        sound: 'harvest',
+        particle: { kind: 'sparkle', tileX: hive.x, tileY: hive.y, color: '#f5be3e' },
+      };
+    }
+    return {
+      ok: false,
+      message: 'As abelhas estão trabalhando! Volte amanhã para colher mel.',
+      sound: 'talk',
+    };
+  }
+
+  // 6. Pick up ground forageables
   const groundIdx = world.groundItems.findIndex(
-    (g) => g.zone === world.zone && Math.hypot(g.x - tx, g.y - ty) <= 0.9
+    (g) => g.zone === world.zone && Math.hypot(g.x - tx, g.y - ty) <= 0.95
   );
   if (groundIdx !== -1 && activeEntry.kind === 'tool' && activeEntry.id === 'mao') {
     const picked = world.groundItems.splice(groundIdx, 1)[0];
     addInventory(world, picked.itemId, 1);
+    let berryMsg = '';
+    if (picked.itemId === 'trufa_negra') {
+      const pb = awardPowerBerry(world, 'orchard_harvest');
+      if (pb.awarded) berryMsg = ' + FRUTA DO PODER encontrada (+15 EN Máx)!';
+    }
     return {
       ok: true,
-      message: `Pegou ${ITEMS[picked.itemId].name}!`,
-      sound: 'harvest',
+      message: `Pegou ${ITEMS[picked.itemId].name}!${berryMsg}`,
+      sound: berryMsg ? 'fanfare' : 'harvest',
       particle: { kind: 'sparkle', tileX: picked.x, tileY: picked.y },
     };
   }
 
-  // 7. Animal Interaction (Feed with ração, or Pet & Milk/Collect with hands)
+  // 6b. Mine Ore Nodes inside Mina do Vale (Floors 1..5!)
+  if (world.zone === 'mine') {
+    const node = world.mineNodes.find((n) => !n.mined && Math.hypot(n.x - tx, n.y - ty) <= 0.85);
+    if (node) {
+      if (activeEntry.kind === 'tool' && activeEntry.id === 'enxada') {
+        const { fainted } = applyEffort(world, 6);
+        world.player.actionAnimTimer = 0.28;
+        world.player.actionTool = 'enxada';
+        world.player.toolExp.enxada = Math.min(100, world.player.toolExp.enxada + 7);
+        if (fainted) {
+          return { ok: false, fainted: true, message: 'Você desmaiou na Mina!', sound: 'error' };
+        }
+        node.mined = true;
+        world.stats.totalOresMined += 1;
+        const r = rng();
+        let drop: ItemId = 'minerio_cobre';
+        if (node.tier === 'mithril') {
+          drop = r < 0.72 ? 'minerio_mitril' : r < 0.88 ? 'diamante' : 'reliquia_vale';
+        } else if (node.tier === 'gem') {
+          if (world.mineFloor >= 4) {
+            drop = r < 0.26 ? 'diamante' : r < 0.54 ? 'esmeralda' : r < 0.8 ? 'ametista' : 'fossil_antigo';
+          } else {
+            drop = r < 0.32 ? 'diamante' : r < 0.65 ? 'ametista' : r < 0.88 ? 'quartzo_rosa' : 'fossil_antigo';
+          }
+        } else if (node.tier === 'gold') {
+          drop = r < 0.72 ? 'minerio_ouro' : 'minerio_prata';
+        } else if (node.tier === 'silver') {
+          drop = r < 0.75 ? 'minerio_prata' : 'minerio_cobre';
+        } else {
+          drop = r < 0.78 ? 'minerio_cobre' : 'pedra';
+        }
+        const bonusChance = (world.skills.mineracao?.level ?? 1) * 0.06;
+        const qty = rng() < bonusChance ? 2 : 1;
+        addInventory(world, drop, qty);
+        grantSkillXp(world, 'mineracao', node.tier === 'mithril' ? 28 : node.tier === 'gem' ? 22 : 14);
+        world.story.chapter = computeStoryChapter(world);
+        return {
+          ok: true,
+          message: qty > 1 ? `Minerou 2x ${ITEMS[drop].name} (Bônus Mineração)!` : `Minerou ${ITEMS[drop].name}!`,
+          sound: node.tier === 'mithril' ? 'fanfare' : 'mine',
+          particle: { kind: 'ore', tileX: node.x, tileY: node.y, color: ITEMS[drop].color },
+        };
+      }
+      return {
+        ok: false,
+        message: 'Use a Enxada/Picareta [2] para minerar este veio!',
+        sound: 'error',
+      };
+    }
+  }
+
+  // 7. Animal Interaction
   const animal = findNearbyAnimal(world, tx, ty);
   if (animal) {
     if (activeEntry.kind === 'item' && activeEntry.id === 'racao') {
-      if (animal.type === 'dog') {
+      if (animal.type === 'dog' || animal.type === 'horse') {
         animal.heartBubbleTimer = 1.6;
+        animal.hearts = Math.min(10, Number((animal.hearts + 0.3).toFixed(2)));
         return {
           ok: true,
-          message: `${animal.name} abanou o rabo feliz!`,
+          message:
+            animal.type === 'horse'
+              ? `${animal.name} relinchou feliz! Pressione [H] para cavalgar!`
+              : `${animal.name} abanou o rabo feliz!`,
           sound: 'pet',
           particle: { kind: 'heart', tileX: animal.x, tileY: animal.y },
         };
       }
       if (!animal.fedToday && removeInventory(world, 'racao', 1)) {
         animal.fedToday = true;
-        animal.hearts = Math.min(10, animal.hearts + 1);
+        animal.hearts = Math.min(10, Number((animal.hearts + 0.4).toFixed(2)));
         animal.heartBubbleTimer = 1.6;
+        grantSkillXp(world, 'pecuaria', 8);
         return {
           ok: true,
-          message: `Alimentou ${animal.name}! Ela ficou super feliz.`,
+          message: `Alimentou ${animal.name}! Produzirá amanhã.`,
           sound: 'pet',
           particle: { kind: 'heart', tileX: animal.x, tileY: animal.y },
         };
@@ -682,104 +2210,182 @@ export function performAction(
       };
     }
 
-    // Pet or collect product
+    const goldThreshold = Math.max(3.5, 6 - (world.skills.pecuaria?.level ?? 1) * 0.25);
+
+    if (animal.type === 'sheep' && animal.productReady) {
+      animal.productReady = false;
+      animal.pettedToday = true;
+      animal.heartBubbleTimer = 1.6;
+      const isGold = animal.hearts >= goldThreshold;
+      const item: ItemId = isGold ? 'la_dourada' : 'la';
+      addInventory(world, item, 1);
+      grantSkillXp(world, 'pecuaria', 15);
+      return {
+        ok: true,
+        message: isGold
+          ? `Maravilha! Tosquiou ${animal.name} e conseguiu Lã Dourada (S)!`
+          : `Tosquiou ${animal.name} e conseguiu Lã Macia!`,
+        sound: 'shear',
+        particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
+      };
+    }
+
     if (animal.type === 'cow' && animal.productReady) {
       animal.productReady = false;
       animal.pettedToday = true;
       animal.heartBubbleTimer = 1.6;
-      addInventory(world, 'leite', 1);
+      const isGold = animal.hearts >= goldThreshold;
+      const item: ItemId = isGold ? 'leite_dourado' : 'leite';
+      addInventory(world, item, 1);
+      grantSkillXp(world, 'pecuaria', 15);
       return {
         ok: true,
-        message: `Ordenhou ${animal.name} e conseguiu Leite Fresco!`,
+        message: isGold
+          ? `Uau! Ordenhou ${animal.name} e conseguiu Leite Dourado (S)!`
+          : `Ordenhou ${animal.name} e conseguiu Leite Fresco!`,
         sound: 'harvest',
         particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
       };
     }
+
     if (animal.type === 'chicken' && animal.productReady) {
       animal.productReady = false;
       animal.pettedToday = true;
       animal.heartBubbleTimer = 1.6;
-      addInventory(world, 'ovo', 1);
+      const isGold = animal.hearts >= goldThreshold;
+      const item: ItemId = isGold ? 'ovo_dourado' : 'ovo';
+      addInventory(world, item, 1);
+      grantSkillXp(world, 'pecuaria', 12);
       return {
         ok: true,
-        message: `Pegou um Ovo Caipira fresquinho da ${animal.name}!`,
+        message: isGold
+          ? `Incrível! ${animal.name} botou um Ovo Dourado (S)!`
+          : `Pegou um Ovo Caipira fresquinho da ${animal.name}!`,
         sound: 'harvest',
         particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
       };
     }
+
     if (!animal.pettedToday) {
       animal.pettedToday = true;
-      animal.hearts = Math.min(10, animal.hearts + 1);
+      animal.hearts = Math.min(10, Number((animal.hearts + 0.35).toFixed(2)));
+      grantSkillXp(world, 'pecuaria', 6);
     }
     animal.heartBubbleTimer = 1.6;
+    let morningSecretMsg = '';
+    let secretUnlocked: string | undefined;
+    if ((animal.type === 'dog' || animal.type === 'chicken') && world.minutes <= 430) {
+      const sec = unlockSecret(world, 'golden_chicken_whisper');
+      if (sec?.unlocked) {
+        morningSecretMsg = ` ${sec.message}`;
+        secretUnlocked = 'golden_chicken_whisper';
+      }
+    }
+    const voiceSound =
+      secretUnlocked
+        ? 'secret_chime'
+        : animal.type === 'dog'
+          ? 'dog_bark'
+          : animal.type === 'horse'
+            ? 'horse_neigh'
+            : animal.type === 'cow'
+              ? 'cow_voice'
+              : animal.type === 'sheep'
+                ? 'sheep_voice'
+                : 'chicken_voice';
     return {
       ok: true,
-      message: `${animal.name} adorou o carinho!`,
-      sound: 'pet',
-      particle: { kind: 'heart', tileX: animal.x, tileY: animal.y },
+      secretUnlocked,
+      message:
+        (animal.type === 'dog'
+          ? `${animal.name} adorou o carinho!`
+          : animal.type === 'horse'
+          ? `${animal.name} está pronto! Pressione [H] para montar!`
+          : animal.fedToday
+          ? `${animal.name} está feliz e bem alimentada!`
+          : `${animal.name} adorou o carinho! (Lembre-se de dar Ração hoje)`) + morningSecretMsg,
+      sound: voiceSound,
+      particle: { kind: secretUnlocked ? 'sparkle' : 'heart', tileX: animal.x, tileY: animal.y },
     };
   }
 
-  // 8. Watering Can refill or Fishing at Water
+  // 8. Watering Can Refill, Kappa Offering, or Fishing at Water
   if (tile === 'water') {
+    if (
+      world.zone === 'lake' &&
+      activeEntry.kind === 'item' &&
+      (activeEntry.id === 'nabo' ||
+        activeEntry.id === 'repolho' ||
+        activeEntry.id === 'erva_azul' ||
+        activeEntry.id === 'melancia' ||
+        activeEntry.id === 'pimentao' ||
+        activeEntry.id === 'flor_lua')
+    ) {
+      if (removeInventory(world, activeEntry.id, 1)) {
+        const sec = unlockSecret(world, 'kappa_lake');
+        return {
+          ok: true,
+          secretUnlocked: sec?.unlocked ? 'kappa_lake' : undefined,
+          message: sec?.unlocked
+            ? sec.message
+            : 'O Kappa apareceu nas águas do Lago, sorriu para sua oferenda e mergulhou feliz!',
+          sound: sec?.unlocked ? 'secret_chime' : 'splash',
+          particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#58e887' },
+        };
+      }
+    }
     if (activeEntry.kind === 'tool' && activeEntry.id === 'regador') {
       world.player.waterCanLevel = world.player.maxWaterCan;
       world.player.actionAnimTimer = 0.25;
       world.player.actionTool = 'regador';
       return {
         ok: true,
-        message: 'Regador cheio de água fresca! (20/20)',
+        message: `Regador cheio! (${world.player.maxWaterCan}/${world.player.maxWaterCan})`,
         sound: 'water',
         particle: { kind: 'water', tileX: tx, tileY: ty },
       };
     }
     if (activeEntry.kind === 'tool' && activeEntry.id === 'vara') {
-      if (world.player.stamina < 6) {
-        return { ok: false, message: 'Sem energia! Coma algo ou descanse.', sound: 'error' };
+      if (world.settings.fishingMinigame && !opts?.skipMinigame) {
+        return {
+          ok: true,
+          sound: 'fish_bite',
+          startFishing: { zone: world.zone, tx, ty },
+        };
       }
-      world.player.stamina = Math.max(0, world.player.stamina - 6);
-      world.minutes = Math.min(1380, world.minutes + 15);
-      world.player.actionAnimTimer = 0.38;
-      world.player.actionTool = 'vara';
       const roll = rng();
-      const rareChance = world.zone === 'lake' ? 0.3 : 0.12;
-      const catchChance = world.weather === 'chuvoso' ? 0.9 : 0.78;
-      if (roll < rareChance) {
-        addInventory(world, 'truta_dourada', 1);
-        return {
-          ok: true,
-          message: 'Incrível!! Pescou uma Truta Dourada!',
-          sound: 'fish',
-          particle: { kind: 'sparkle', tileX: tx, tileY: ty },
-        };
-      }
-      if (roll < catchChance) {
-        addInventory(world, 'peixe_rio', 1);
-        return {
-          ok: true,
-          message: 'Pescou um Peixe do Lago!',
-          sound: 'fish',
-          particle: { kind: 'water', tileX: tx, tileY: ty },
-        };
-      }
-      return {
-        ok: true,
-        message: 'O peixe escapou... Tente jogar a linha de novo!',
-        sound: 'splash',
-        particle: { kind: 'water', tileX: tx, tileY: ty },
-      };
+      const catchChance = world.weather === 'chuvoso' ? 0.88 : 0.78;
+      const quality: 'miss' | 'good' | 'perfect' =
+        roll < 0.22 ? 'perfect' : roll < catchChance ? 'good' : 'miss';
+      return resolveFishingCatch(world, world.zone, quality, rng);
     }
   }
 
-  // 9. Farm Plot Interactions (only in farm zone)
-  if (world.zone === 'farm') {
-    const plot = world.plots[plotKey(tx, ty)];
+  // 9. Farm & Crystal Greenhouse Plot Interactions
+  const isGreenhouse = world.zone === 'orchard';
+  const activePlots = isGreenhouse ? world.greenhousePlots : world.plots;
+  if (world.zone === 'farm' || isGreenhouse) {
+    const plot = activePlots[plotKey(tx, ty)];
     if (plot) {
-      // Harvest mature crop with Hands (or even if pressing A on mature crop with empty hands)
+      if (isGreenhouse && !world.upgrades.greenhouse) {
+        return {
+          ok: false,
+          message: 'A Estufa de Cristal precisa ser restaurada! Fale com Gotz no Pomar ou abra o Armazém.',
+          sound: 'error',
+        };
+      }
+
+      // Harvest mature crop
       if (plot.cropId && plot.mature && !plot.wilted) {
         const crop = CROPS[plot.cropId];
-        addInventory(world, crop.id, 1);
-        world.totalHarvested += 1;
+        const giantChance =
+          (plot.fertilized ? 0.16 : 0.04) + (world.skills.lavoura?.level ?? 1) * 0.015;
+        const isGiant = rng() < giantChance;
+        const yieldQty = isGiant ? 3 : plot.fertilized ? 2 : 1;
+        addInventory(world, crop.id, yieldQty);
+        world.totalHarvested += yieldQty;
+        grantSkillXp(world, 'lavoura', isGiant ? 26 : 14);
+        world.story.chapter = computeStoryChapter(world);
         if (crop.regrowDays) {
           plot.mature = false;
           plot.growthDays = Math.max(0, crop.daysToGrow - crop.regrowDays);
@@ -787,76 +2393,148 @@ export function performAction(
           plot.cropId = null;
           plot.growthDays = 0;
           plot.mature = false;
+          plot.fertilized = false;
+          plot.quality = 0;
         }
         return {
           ok: true,
-          message: `Colheu ${crop.name}!`,
-          sound: 'harvest',
+          message: isGiant
+            ? `COLHEITA GIGANTE!! 3x ${crop.name}!!`
+            : yieldQty > 1
+            ? `Colheita ★★ Adubada! 2x ${crop.name}!`
+            : `Colheu ${crop.name}!`,
+          sound: isGiant ? 'fanfare' : 'harvest',
           particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: crop.color },
         };
       }
 
-      // Tool: Sickle -> Clear weeds or wilted crops
+      // Apply Organic Fertilizer (adubo)
+      if (activeEntry.kind === 'item' && activeEntry.id === 'adubo') {
+        if (!plot.tilled) {
+          return { ok: false, message: 'Are o canteiro antes de aplicar Adubo Orgânico!', sound: 'error' };
+        }
+        if (plot.fertilized) {
+          return { ok: false, message: 'Este canteiro já está adubado (★)!', sound: 'talk' };
+        }
+        if (removeInventory(world, 'adubo', 1)) {
+          plot.fertilized = true;
+          plot.quality = 2;
+          return {
+            ok: true,
+            message: 'Adubo Orgânico aplicado! Esta safra renderá colheita dobrada ou gigante!',
+            sound: 'seed',
+            particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#9de67c' },
+          };
+        }
+      }
+
       if (activeEntry.kind === 'tool' && activeEntry.id === 'foice') {
         world.player.actionAnimTimer = 0.25;
         world.player.actionTool = 'foice';
-        if (plot.weed) {
-          plot.weed = false;
-          world.player.stamina = Math.max(0, world.player.stamina - 2);
+        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.foice);
+        let clearedWeeds = 0;
+        let clearedBranches = 0;
+        let clearedWilted = 0;
+
+        for (const t of targets) {
+          const p = activePlots[plotKey(t.tx, t.ty)];
+          if (!p) continue;
+          if (p.weed) {
+            p.weed = false;
+            clearedWeeds += 1;
+            world.story.clearedDebrisCount += 1;
+          } else if (p.branch) {
+            p.branch = false;
+            clearedBranches += 1;
+            addInventory(world, 'madeira', 1);
+            world.story.clearedDebrisCount += 1;
+          } else if (p.wilted) {
+            p.cropId = null;
+            p.wilted = false;
+            p.growthDays = 0;
+            p.mature = false;
+            p.fertilized = false;
+            clearedWilted += 1;
+          }
+        }
+
+        const total = clearedWeeds + clearedBranches + clearedWilted;
+        if (total > 0) {
+          const { fainted } = applyEffort(world, 3 + clearedBranches * 2);
+          world.player.toolExp.foice = Math.min(100, world.player.toolExp.foice + total * 5);
+          grantSkillXp(world, 'lavoura', total * 4);
+          if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de cansaço!', sound: 'error' };
           return {
             ok: true,
-            message: 'Mato cortado!',
+            message:
+              clearedBranches > 0
+                ? `Cortou galho seco! (+${clearedBranches} Madeira)`
+                : clearedWeeds > 0
+                ? 'Mato limpo!'
+                : 'Planta murcha removida.',
             sound: 'hoe',
             particle: { kind: 'leaf', tileX: tx, tileY: ty },
           };
         }
-        if (plot.wilted) {
-          plot.cropId = null;
-          plot.wilted = false;
-          plot.growthDays = 0;
-          plot.mature = false;
-          return {
-            ok: true,
-            message: 'Planta murcha removida.',
-            sound: 'hoe',
-            particle: { kind: 'leaf', tileX: tx, tileY: ty },
-          };
-        }
-        return { ok: false, message: 'Use a Foice em mato ou plantas murchas.', sound: 'error' };
+        return { ok: false, message: 'Use a Foice em mato, galhos secos ou plantas murchas.', sound: 'error' };
       }
 
-      // Tool: Hoe -> Till soil
       if (activeEntry.kind === 'tool' && activeEntry.id === 'enxada') {
-        if (world.season === 'inverno') {
+        world.player.actionAnimTimer = 0.25;
+        world.player.actionTool = 'enxada';
+
+        if (plot.stone) {
+          const { fainted } = applyEffort(world, 6);
+          plot.stone = false;
+          addInventory(world, 'pedra', 1);
+          world.story.clearedDebrisCount += 1;
+          world.player.toolExp.enxada = Math.min(100, world.player.toolExp.enxada + 6);
+          if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
+          return {
+            ok: true,
+            message: 'Pedra quebrada! (+1 Pedra Mineral)',
+            sound: 'hoe',
+            particle: { kind: 'dirt', tileX: tx, tileY: ty, color: '#9aa0a6' },
+          };
+        }
+
+        if (!isGreenhouse && world.season === 'inverno') {
           return {
             ok: false,
-            message: 'O solo está congelado no Inverno! Cuide dos animais e pesque.',
+            message: 'O solo externo está congelado no Inverno! Use a Estufa de Cristal no Pomar ou explore a Mina!',
             sound: 'error',
           };
         }
-        if (plot.weed) {
-          return { ok: false, message: 'Corte o mato com a Foice primeiro!', sound: 'error' };
+        if (plot.weed || plot.branch) {
+          return { ok: false, message: 'Limpe o mato ou galho com a Foice primeiro!', sound: 'error' };
         }
-        if (plot.tilled) {
+
+        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.enxada);
+        let tilledCount = 0;
+        for (const t of targets) {
+          const p = activePlots[plotKey(t.tx, t.ty)];
+          if (!p || p.tilled || p.weed || p.stone || p.branch) continue;
+          p.tilled = true;
+          p.watered = !isGreenhouse && world.weather === 'chuvoso';
+          tilledCount += 1;
+        }
+
+        if (tilledCount === 0) {
           return { ok: false, message: 'Este terreno já está arado.', sound: 'error' };
         }
-        if (world.player.stamina < 4) {
-          return { ok: false, message: 'Energia baixa! Coma uma erva ou durma.', sound: 'error' };
-        }
-        world.player.stamina -= 4;
-        world.player.actionAnimTimer = 0.25;
-        world.player.actionTool = 'enxada';
-        plot.tilled = true;
-        plot.watered = world.weather === 'chuvoso';
+
+        const { fainted } = applyEffort(world, 4 + (tilledCount - 1) * 2);
+        world.player.toolExp.enxada = Math.min(100, world.player.toolExp.enxada + tilledCount * 5);
+        grantSkillXp(world, 'lavoura', tilledCount * 5);
+        if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
         return {
           ok: true,
-          message: 'Solo arado!',
+          message: tilledCount > 1 ? `Arou ${tilledCount} canteiros!` : 'Solo arado!',
           sound: 'hoe',
           particle: { kind: 'dirt', tileX: tx, tileY: ty },
         };
       }
 
-      // Tool: Watering Can -> Water tilled soil
       if (activeEntry.kind === 'tool' && activeEntry.id === 'regador') {
         if (!plot.tilled) {
           return { ok: false, message: 'Are a terra com a Enxada antes de regar.', sound: 'error' };
@@ -864,38 +2542,54 @@ export function performAction(
         if (world.player.waterCanLevel <= 0) {
           return {
             ok: false,
-            message: 'Regador vazio! Encha-o no lago ao sudeste da fazenda.',
+            message: 'Regador vazio! Encha no Poço ao lado da casa ou no lago.',
             sound: 'error',
           };
         }
-        if (world.player.stamina < 3) {
-          return { ok: false, message: 'Sem energia! Coma algo ou durma.', sound: 'error' };
+
+        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.regador);
+        let wateredCount = 0;
+        for (const t of targets) {
+          if (world.player.waterCanLevel <= 0) break;
+          const p = activePlots[plotKey(t.tx, t.ty)];
+          if (!p || !p.tilled) continue;
+          p.watered = true;
+          world.player.waterCanLevel -= 1;
+          wateredCount += 1;
         }
-        world.player.stamina -= 3;
-        world.player.waterCanLevel -= 1;
+
         world.player.actionAnimTimer = 0.26;
         world.player.actionTool = 'regador';
-        plot.watered = true;
+        const cost = world.upgrades.sprinklerWell ? 2 : 3 + Math.max(0, wateredCount - 1);
+        const { fainted } = applyEffort(world, cost);
+        world.player.toolExp.regador = Math.min(100, world.player.toolExp.regador + wateredCount * 5);
+        grantSkillXp(world, 'lavoura', wateredCount * 3);
+        if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
         return {
           ok: true,
-          message: 'Terra regada!',
+          message: wateredCount > 1 ? `Regou ${wateredCount} canteiros!` : 'Terra regada!',
           sound: 'water',
           particle: { kind: 'water', tileX: tx, tileY: ty },
         };
       }
 
-      // Item: Plant Seed
       if (activeEntry.kind === 'item' && ITEMS[activeEntry.id].category === 'seed') {
         const seedDef = ITEMS[activeEntry.id];
-        if (world.season === 'inverno') {
-          return { ok: false, message: 'Sementes não brotam no Inverno.', sound: 'error' };
-        }
-        if (seedDef.season && seedDef.season !== world.season) {
-          return {
-            ok: false,
-            message: `${seedDef.name} só cresce na estação ${SEASON_META[seedDef.season].name}!`,
-            sound: 'error',
-          };
+        if (!isGreenhouse) {
+          if (world.season === 'inverno' && seedDef.season !== 'inverno') {
+            return {
+              ok: false,
+              message: 'No Inverno, plante esta semente na Estufa de Cristal do Pomar!',
+              sound: 'error',
+            };
+          }
+          if (seedDef.season && seedDef.season !== world.season) {
+            return {
+              ok: false,
+              message: `${seedDef.name} só cresce na estação ${SEASON_META[seedDef.season].name} (ou na Estufa de Cristal)!`,
+              sound: 'error',
+            };
+          }
         }
         if (!plot.tilled) {
           return { ok: false, message: 'Are o terreno com a Enxada primeiro!', sound: 'error' };
@@ -910,12 +2604,15 @@ export function performAction(
         plot.growthDays = 0;
         plot.mature = false;
         plot.wilted = false;
-        if (world.weather === 'chuvoso') {
+        if (!isGreenhouse && world.weather === 'chuvoso') {
           plot.watered = true;
         }
+        grantSkillXp(world, 'lavoura', 6);
         return {
           ok: true,
-          message: `Plantou ${seedDef.name}! Não esqueça de regar.`,
+          message: isGreenhouse
+            ? `Plantou ${seedDef.name} na Estufa de Cristal!`
+            : `Plantou ${seedDef.name}! Regue todos os dias.`,
           sound: 'seed',
           particle: { kind: 'dirt', tileX: tx, tileY: ty },
         };
@@ -923,8 +2620,12 @@ export function performAction(
     }
   }
 
-  // 10. Eating edible item if holding it and nothing else to interact with
-  if (activeEntry.kind === 'item' && ITEMS[activeEntry.id].staminaRestore && world.player.stamina < world.player.maxStamina) {
+  // 10. Eating edible item
+  if (
+    activeEntry.kind === 'item' &&
+    ITEMS[activeEntry.id].staminaRestore &&
+    (world.player.stamina < world.player.maxStamina || world.player.fatigue > 0)
+  ) {
     const res = eatItem(world, activeEntry.id);
     if (res.ok) {
       return {
@@ -939,18 +2640,33 @@ export function performAction(
   return { ok: false };
 }
 
-export function advanceDay(world: WorldState, rng: () => number = Math.random): DaySummary {
+export function advanceDay(
+  world: WorldState,
+  rng: () => number = Math.random,
+  opts?: { fainted?: boolean }
+): DaySummary {
   const completedDay = world.day;
   const completedSeason = world.season;
   const completedYear = world.year;
+  const fainted = Boolean(opts?.fainted);
 
-  // 1. Tally Shipped Items
+  // 1. Tally Shipped Items (with Market Surge +35% & Artisan/Skill bonuses!)
   const shipped: ShippedEntry[] = [];
   let totalEarned = 0;
   for (const [id, qty] of Object.entries(world.shippedToday)) {
     const itemId = id as ItemId;
     if (!qty || qty <= 0) continue;
-    const unitPrice = ITEMS[itemId].sellPrice;
+    const def = ITEMS[itemId];
+    let unitPrice = def.sellPrice;
+    if (world.surgeItemToday === itemId) {
+      unitPrice = Math.round(unitPrice * 1.35);
+    }
+    if (def.category === 'artisan' && world.upgrades.artisanWorkshop) {
+      unitPrice = Math.round(unitPrice * 1.2);
+    }
+    if (def.category === 'crop' && (world.skills.lavoura?.level ?? 1) > 1) {
+      unitPrice = Math.round(unitPrice * (1 + (world.skills.lavoura.level - 1) * 0.04));
+    }
     const total = unitPrice * qty;
     shipped.push({ itemId, quantity: qty, unitPrice, total });
     totalEarned += total;
@@ -959,7 +2675,10 @@ export function advanceDay(world: WorldState, rng: () => number = Math.random): 
   world.totalEarnedAllTime += totalEarned;
   world.shippedToday = {};
 
-  // 2. Advance Calendar
+  const shortLabel = `${SEASON_META[completedSeason].name.slice(0, 3)} ${completedDay}`;
+  world.earningsHistory = [...world.earningsHistory, { label: shortLabel, earned: totalEarned }].slice(-7);
+
+  // 2. Advance 30-Day PS1 Calendar
   let nextDay = world.day + 1;
   let nextSeason = world.season;
   let nextYear = world.year;
@@ -987,11 +2706,15 @@ export function advanceDay(world: WorldState, rng: () => number = Math.random): 
   world.year = nextYear;
   world.weather = nextWeather;
   world.tomorrowWeather = nextTomorrowWeather;
-  world.minutes = 360; // 06:00 AM
+  world.minutes = fainted ? 600 : 360;
+  recordVisitedSeason(world, nextSeason);
 
-  // 4. Grow & Update Farm Plots
+  // 4. Grow & Update Farm Plots + Greenhouse Plots
   let cropsGrown = 0;
   let cropsWilted = 0;
+  const autoWater =
+    nextWeather === 'chuvoso' || world.upgrades.sprinklerWell || world.sprites.waterDaysLeft > 0;
+
   for (const plot of Object.values(world.plots)) {
     if (plot.cropId && !plot.wilted) {
       const crop = CROPS[plot.cropId];
@@ -999,7 +2722,7 @@ export function advanceDay(world: WorldState, rng: () => number = Math.random): 
         plot.wilted = true;
         plot.mature = false;
         cropsWilted += 1;
-      } else if (plot.watered || prevWasRain) {
+      } else if (plot.watered || prevWasRain || world.sprites.waterDaysLeft > 0) {
         if (!plot.mature) {
           plot.growthDays += 1;
           cropsGrown += 1;
@@ -1009,35 +2732,131 @@ export function advanceDay(world: WorldState, rng: () => number = Math.random): 
         }
       }
     }
-    // Reset watering for morning unless it is raining today!
-    plot.watered = plot.tilled && nextWeather === 'chuvoso';
+    plot.watered = plot.tilled && autoWater;
   }
 
-  // 5. Animals overnight reset & daily production
+  if (world.upgrades.greenhouse) {
+    for (const plot of Object.values(world.greenhousePlots)) {
+      if (plot.cropId && !plot.wilted) {
+        const crop = CROPS[plot.cropId];
+        if (plot.watered || world.sprites.waterDaysLeft > 0 || world.upgrades.sprinklerWell) {
+          if (!plot.mature) {
+            plot.growthDays += 1;
+            cropsGrown += 1;
+            if (plot.growthDays >= crop.daysToGrow) {
+              plot.mature = true;
+            }
+          }
+        }
+      }
+      plot.watered = plot.tilled && (world.upgrades.sprinklerWell || world.sprites.waterDaysLeft > 0);
+    }
+  }
+
+  // 4b. Harvest Sprites overnight work!
+  const spriteNotes: string[] = [];
+  if (world.sprites.waterDaysLeft > 0) {
+    spriteNotes.push('Chef regou toda a lavoura');
+    world.sprites.waterDaysLeft = Math.max(0, world.sprites.waterDaysLeft - 1);
+  }
+  if (world.sprites.harvestDaysLeft > 0) {
+    let spriteHarvestCount = 0;
+    const allPlots = [
+      ...Object.values(world.plots),
+      ...(world.upgrades.greenhouse ? Object.values(world.greenhousePlots) : []),
+    ];
+    for (const plot of allPlots) {
+      if (plot.cropId && plot.mature && !plot.wilted) {
+        const crop = CROPS[plot.cropId];
+        addInventory(world, crop.id, 1);
+        world.totalHarvested += 1;
+        spriteHarvestCount += 1;
+        if (crop.regrowDays) {
+          plot.mature = false;
+          plot.growthDays = Math.max(0, crop.daysToGrow - crop.regrowDays);
+        } else {
+          plot.cropId = null;
+          plot.growthDays = 0;
+          plot.mature = false;
+          plot.fertilized = false;
+        }
+      }
+    }
+    if (spriteHarvestCount > 0) {
+      spriteNotes.push(`Nappy colheu ${spriteHarvestCount} safra(s)`);
+    }
+    world.sprites.harvestDaysLeft = Math.max(0, world.sprites.harvestDaysLeft - 1);
+  }
+
+  // 5. Realistic Animal Care (+ Timid Sprite helper!)
+  const animalSpriteActive = world.sprites.animalsDaysLeft > 0;
   for (const animal of world.animals) {
-    if (animal.type === 'chicken' || animal.type === 'cow') {
-      animal.productReady = true;
+    if (animalSpriteActive && (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep')) {
+      animal.fedToday = true;
+      animal.pettedToday = true;
+      animal.hearts = Math.min(10, Number((animal.hearts + 0.25).toFixed(2)));
+    }
+    if (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep') {
+      if (animal.fedToday) {
+        animal.productReady = true;
+      } else {
+        animal.productReady = false;
+        animal.hearts = Math.max(0, Number((animal.hearts - 0.35).toFixed(2)));
+      }
     }
     animal.pettedToday = false;
     animal.fedToday = false;
     animal.heartBubbleTimer = 0;
   }
+  if (animalSpriteActive) {
+    spriteNotes.push('Timid alimentou e acariciou os animais');
+    world.sprites.animalsDaysLeft = Math.max(0, world.sprites.animalsDaysLeft - 1);
+  }
 
-  // 6. Respawn daily ground forageables & morning egg
+  // 5b. Orchard Trees & Beehives regrow!
+  for (const tree of world.orchardTrees) {
+    if (!tree.fruitReady && (tree.season === nextSeason || nextDay % 3 === 0)) {
+      tree.fruitReady = true;
+    }
+  }
+  for (const hive of world.beehives) {
+    if (!hive.honeyReady && (world.upgrades.apiary || nextDay % 2 === 1)) {
+      hive.honeyReady = true;
+    }
+  }
+
+  // 6. Respawn daily forageables, Mine ore nodes, Daily Bounties, Fortune & Market Surge
   world.groundItems = createDailyGroundItems(nextSeason, nextDay);
+  world.mineFloor = 1;
+  world.mineNodes = createDailyMineNodes(nextDay + nextYear * 100, 1);
+  world.dailyBounties = generateDailyBounties(nextSeason, nextDay, rng);
+  world.fortuneToday = rollDailyFortune(rng);
+  world.surgeItemToday = rollDailySurgeItem(nextSeason, rng);
 
-  // 7. Reset Villager daily flags
+  // 7. Reset Villager & Spouse daily flags
   for (const vid of VILLAGER_LIST) {
     world.villagers[vid].talkedToday = false;
     world.villagers[vid].giftedToday = false;
   }
+  world.story.spouseGiftClaimedToday = false;
 
   // 8. Refresh Player at Farmhouse porch
   world.zone = 'farm';
-  world.player.x = 4;
-  world.player.y = 4.5;
+  world.player.x = 5;
+  world.player.y = 5.5;
   world.player.dir = 'down';
-  world.player.stamina = world.player.maxStamina;
+  world.player.ridingHorse = false;
+  world.player.stamina = fainted ? Math.round(world.player.maxStamina * 0.65) : world.player.maxStamina;
+  world.player.fatigue = fainted ? 25 : 0;
+
+  // 9. Story progression & new Mailbox letters
+  world.story.totalDaysPlayed += 1;
+  if (fainted) world.story.faintedCount += 1;
+  world.story.chapter = computeStoryChapter(world);
+  const newLetters = createMilestoneLetters(world);
+  if (newLetters.length > 0) {
+    world.mailbox = [...newLetters, ...world.mailbox];
+  }
 
   const isFestivalTomorrow = nextDay === FESTIVAL_DAY;
   const summary: DaySummary = {
@@ -1054,6 +2873,11 @@ export function advanceDay(world: WorldState, rng: () => number = Math.random): 
     cropsWilted,
     isFestivalTomorrow,
     festivalName: isFestivalTomorrow ? SEASON_META[nextSeason].festivalName : undefined,
+    fainted,
+    newLettersCount: newLetters.length,
+    spritesHelpedSummary: spriteNotes.length > 0 ? spriteNotes.join(' · ') : undefined,
+    surgeItemTomorrow: world.surgeItemToday,
+    fortuneTomorrow: world.fortuneToday,
   };
   world.lastSummary = summary;
   return summary;
@@ -1069,14 +2893,134 @@ export function serializeWorld(world: WorldState): string {
 
 export function deserializeWorld(raw: string): WorldState | null {
   try {
-    const parsed = JSON.parse(raw) as WorldState;
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== SAVE_VERSION) {
+    const parsed = JSON.parse(raw) as Partial<WorldState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !parsed.player ||
+      !parsed.plots ||
+      !parsed.villagers ||
+      !parsed.season
+    ) {
       return null;
     }
-    if (!parsed.player || !parsed.plots || !parsed.villagers || !parsed.season) {
+    if (
+      parsed.version !== SAVE_VERSION &&
+      parsed.version !== 3 &&
+      parsed.version !== 2 &&
+      parsed.version !== 1
+    ) {
       return null;
     }
-    return parsed;
+
+    const base = createInitialWorldState(parsed.farmName ?? 'Fazenda Sol Nascente');
+    const isUpgradingFromSmallMap = (parsed.version ?? 1) < 3;
+
+    const mergedVillagers = { ...base.villagers };
+    for (const vid of VILLAGER_LIST) {
+      if (parsed.villagers[vid]) {
+        mergedVillagers[vid] = {
+          ...base.villagers[vid],
+          ...parsed.villagers[vid],
+          discoveredFavorites: Array.isArray(parsed.villagers[vid].discoveredFavorites)
+            ? parsed.villagers[vid].discoveredFavorites
+            : [],
+        };
+      }
+    }
+
+    const mergedPlots: Record<string, FarmPlot> = isUpgradingFromSmallMap ? { ...base.plots } : {};
+    if (!isUpgradingFromSmallMap) {
+      for (const [k, p] of Object.entries(parsed.plots)) {
+        mergedPlots[k] = {
+          ...p,
+          fertilized: Boolean((p as Partial<FarmPlot>).fertilized),
+          branch: Boolean((p as Partial<FarmPlot>).branch),
+          stone: Boolean((p as Partial<FarmPlot>).stone),
+        };
+      }
+    }
+
+    return {
+      ...base,
+      ...parsed,
+      version: SAVE_VERSION,
+      zone: isUpgradingFromSmallMap ? 'farm' : parsed.zone ?? 'farm',
+      mineFloor: parsed.mineFloor ?? 1,
+      fortuneToday: parsed.fortuneToday ?? base.fortuneToday,
+      surgeItemToday: parsed.surgeItemToday ?? base.surgeItemToday,
+      player: {
+        ...base.player,
+        ...parsed.player,
+        x: isUpgradingFromSmallMap ? 5 : parsed.player.x,
+        y: isUpgradingFromSmallMap ? 5.5 : parsed.player.y,
+        fatigue: parsed.player.fatigue ?? 0,
+        ridingHorse: Boolean((parsed.player as Partial<WorldState['player']>).ridingHorse),
+        powerBerriesFound: Array.isArray((parsed.player as Partial<WorldState['player']>).powerBerriesFound)
+          ? (parsed.player as WorldState['player']).powerBerriesFound
+          : [],
+        appearance: {
+          ...DEFAULT_APPEARANCE,
+          ...((parsed.player as Partial<WorldState['player']>).appearance ?? {}),
+        },
+        toolTiers: parsed.player.toolTiers ?? base.player.toolTiers,
+        toolExp: parsed.player.toolExp ?? base.player.toolExp,
+      },
+      plots: mergedPlots,
+      greenhousePlots: parsed.greenhousePlots ?? base.greenhousePlots,
+      orchardTrees:
+        Array.isArray(parsed.orchardTrees) && parsed.orchardTrees.length > 0
+          ? parsed.orchardTrees
+          : base.orchardTrees,
+      beehives:
+        Array.isArray(parsed.beehives) && parsed.beehives.length > 0
+          ? parsed.beehives
+          : base.beehives,
+      mineNodes:
+        Array.isArray(parsed.mineNodes) && parsed.mineNodes.length > 0
+          ? parsed.mineNodes
+          : base.mineNodes,
+      villagers: mergedVillagers,
+      mailbox:
+        Array.isArray(parsed.mailbox) && parsed.mailbox.length > 0
+          ? parsed.mailbox
+          : base.mailbox,
+      claimedQuests: Array.isArray(parsed.claimedQuests) ? parsed.claimedQuests : [],
+      pinnedQuestId: parsed.pinnedQuestId ?? base.pinnedQuestId,
+      dailyBounties:
+        Array.isArray(parsed.dailyBounties) && parsed.dailyBounties.length > 0
+          ? parsed.dailyBounties
+          : base.dailyBounties,
+      museumDonated: Array.isArray(parsed.museumDonated) ? parsed.museumDonated : [],
+      skills: { ...base.skills, ...(parsed.skills ?? {}) },
+      sprites: { ...base.sprites, ...(parsed.sprites ?? {}) },
+      earningsHistory: Array.isArray(parsed.earningsHistory) ? parsed.earningsHistory : [],
+      upgrades: { ...base.upgrades, ...(parsed.upgrades ?? {}) },
+      stats: {
+        ...base.stats,
+        ...(parsed.stats ?? {}),
+        zonesVisited:
+          Array.isArray(parsed.stats?.zonesVisited) && parsed.stats.zonesVisited.length > 0
+            ? parsed.stats.zonesVisited
+            : base.stats.zonesVisited,
+        discoveredItems:
+          Array.isArray(parsed.stats?.discoveredItems) && parsed.stats.discoveredItems.length > 0
+            ? parsed.stats.discoveredItems
+            : base.stats.discoveredItems,
+      },
+      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      story: {
+        ...base.story,
+        ...(parsed.story ?? {}),
+      },
+      discoveredSecrets: Array.isArray(parsed.discoveredSecrets) ? parsed.discoveredSecrets : [],
+      visitedSeasons:
+        Array.isArray(parsed.visitedSeasons) && parsed.visitedSeasons.length > 0
+          ? parsed.visitedSeasons
+          : [parsed.season ?? 'primavera'],
+      wellInspectCount: parsed.wellInspectCount ?? 0,
+      tvInspectCount: parsed.tvInspectCount ?? 0,
+    };
   } catch {
     return null;
   }

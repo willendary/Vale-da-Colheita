@@ -2,46 +2,185 @@ export type Season = 'primavera' | 'verao' | 'outono' | 'inverno';
 
 export type Weather = 'ensolarado' | 'chuvoso' | 'ventando' | 'nevando';
 
-export type ZoneId = 'farm' | 'village' | 'lake';
+export type ZoneId = 'farm' | 'village' | 'lake' | 'mine' | 'beach' | 'orchard';
 
 export type Direction = 'down' | 'up' | 'left' | 'right';
 
-export type GamePhase = 'title' | 'playing' | 'paused' | 'summary';
+export type GamePhase = 'title' | 'playing' | 'paused' | 'summary' | 'cutscene';
 
 export type ToolId = 'mao' | 'enxada' | 'regador' | 'foice' | 'vara';
 
-export type ItemCategory = 'seed' | 'crop' | 'animal' | 'fish' | 'forage' | 'supply';
+export type ToolTier = 0 | 1 | 2 | 3 | 4; // 0: Comum, 1: Cobre, 2: Prata, 3: Ouro, 4: Mitril
+
+export type ItemCategory =
+  | 'seed'
+  | 'crop'
+  | 'fruit'
+  | 'animal'
+  | 'artisan'
+  | 'fish'
+  | 'forage'
+  | 'supply'
+  | 'material'
+  | 'ore'
+  | 'gem'
+  | 'relic'
+  | 'dish';
 
 export type ItemId =
+  // Seeds (13)
   | 'semente_nabo'
   | 'semente_batata'
   | 'semente_morango'
+  | 'semente_repolho'
   | 'semente_milho'
   | 'semente_tomate'
   | 'semente_abacaxi'
+  | 'semente_melancia'
   | 'semente_cenoura'
   | 'semente_inhame'
   | 'semente_pimentao'
+  | 'semente_abobora'
+  | 'semente_flor_neve'
+  // Crops (13)
   | 'nabo'
   | 'batata'
   | 'morango'
+  | 'repolho'
   | 'milho'
   | 'tomate'
   | 'abacaxi'
+  | 'melancia'
   | 'cenoura'
   | 'inhame'
   | 'pimentao'
+  | 'abobora'
+  | 'flor_neve'
+  // Orchard Fruits & Honey
+  | 'maca'
+  | 'pessego'
+  | 'laranja'
+  | 'cereja'
+  | 'mel_puro'
+  | 'mel_floral'
+  // Animal Products
   | 'ovo'
+  | 'ovo_dourado'
   | 'leite'
+  | 'leite_dourado'
+  | 'la'
+  | 'la_dourada'
+  // Artisan Processed Goods
+  | 'queijo_artesanal'
+  | 'maionese_caseira'
+  | 'fio_la'
+  | 'geleia_morango'
+  | 'cidra_dourada'
+  | 'barra_cobre'
+  | 'barra_prata'
+  | 'barra_ouro'
+  // Fish & Treasures
   | 'peixe_rio'
   | 'truta_dourada'
+  | 'carpa_koi'
+  | 'salmao_real'
+  | 'atum_azul'
+  | 'lagosta_real'
+  | 'polvo_dourado'
+  | 'peixe_lua'
+  // Forage & Relics
   | 'flor_lua'
   | 'erva_azul'
-  | 'racao';
+  | 'concha_mar'
+  | 'estrela_mar'
+  | 'cogumelo'
+  | 'trufa_negra'
+  | 'fossil_antigo'
+  | 'reliquia_vale'
+  // Supplies & Materials
+  | 'racao'
+  | 'adubo'
+  | 'madeira'
+  | 'pedra'
+  // Ores & Gems
+  | 'minerio_cobre'
+  | 'minerio_prata'
+  | 'minerio_ouro'
+  | 'minerio_mitril'
+  | 'quartzo_rosa'
+  | 'ametista'
+  | 'esmeralda'
+  | 'diamante'
+  // Cooked Dishes (20)
+  | 'sopa_nabo'
+  | 'omelete_caipira'
+  | 'batata_assada'
+  | 'vitamina_morango'
+  | 'peixe_grelhado'
+  | 'torta_abacaxi'
+  | 'ensopado_outono'
+  | 'leite_ervas'
+  | 'sashimi_fresco'
+  | 'banquete_vale'
+  | 'torta_maca'
+  | 'pessego_caramelado'
+  | 'suco_laranja'
+  | 'cha_mel'
+  | 'risoto_trufa'
+  | 'sopa_abobora'
+  | 'fondue_queijo'
+  | 'salmao_grelhado'
+  | 'salada_melancia'
+  | 'elixir_dourado'
+  // Special
+  | 'pena_azul';
 
 export type HotbarEntry =
   | { kind: 'tool'; id: ToolId }
   | { kind: 'item'; id: ItemId };
+
+export type MusicTrackId =
+  | 'auto'
+  | 'title'
+  | 'primavera'
+  | 'verao'
+  | 'outono'
+  | 'inverno'
+  | 'village'
+  | 'lake'
+  | 'beach'
+  | 'mine'
+  | 'orchard'
+  | 'house'
+  | 'shop'
+  | 'night'
+  | 'festival'
+  | 'wedding'
+  | 'cutscene'
+  | 'secret_theme';
+
+export interface PlayerAppearance {
+  hatColor: string;
+  outfitColor: string;
+  hairColor: string;
+  skinColor: string;
+}
+
+export interface GameSettings {
+  musicVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  ambientVolume: number; // 0..1
+  jukeboxTrack: MusicTrackId;
+  clockPace: 'classic' | 'relaxed' | 'brisk';
+  showMinimap: boolean;
+  showQuestTracker: boolean;
+  showTileInspector: boolean;
+  dpadMode: 'auto' | 'always' | 'hidden';
+  particleQuality: 'high' | 'low';
+  fishingMinigame: boolean;
+  nightBrightness: 'cozy' | 'bright';
+  activeSaveSlot: 1 | 2 | 3;
+}
 
 export interface CropDef {
   id: ItemId;
@@ -65,6 +204,7 @@ export interface ItemDef {
   sellPrice: number;
   buyPrice?: number;
   staminaRestore?: number;
+  fatigueRestore?: number;
   season?: Season;
   cropId?: ItemId;
   description: string;
@@ -72,20 +212,73 @@ export interface ItemDef {
   accentColor: string;
 }
 
+export interface RecipeDef {
+  id: string;
+  resultItemId: ItemId;
+  name: string;
+  description: string;
+  ingredients: Array<{ itemId: ItemId; qty: number }>;
+  requiresKitchenUpgrade?: boolean;
+}
+
+export type ArtisanMachineId = 'cheese_maker' | 'mayo_maker' | 'yarn_loom' | 'jam_press' | 'smelter';
+
+export interface ArtisanRecipeDef {
+  id: string;
+  machine: ArtisanMachineId;
+  machineName: string;
+  inputItemId: ItemId;
+  inputQty: number;
+  outputItemId: ItemId;
+  outputQty: number;
+  description: string;
+}
+
 export interface FarmPlot {
   x: number;
   y: number;
   tilled: boolean;
   watered: boolean;
+  fertilized?: boolean;
   weed: boolean;
   stone: boolean;
+  branch: boolean;
   cropId: ItemId | null;
   growthDays: number;
   mature: boolean;
   wilted: boolean;
+  quality?: 0 | 1 | 2; // 0: Normal, 1: Prata ★, 2: Ouro ★★
+  giant?: boolean;
 }
 
-export type AnimalType = 'chicken' | 'cow' | 'dog';
+export interface OrchardTree {
+  id: string;
+  x: number;
+  y: number;
+  fruitItemId: 'maca' | 'pessego' | 'laranja' | 'cereja';
+  season: Season;
+  name: string;
+  fruitReady: boolean;
+}
+
+export interface Beehive {
+  id: string;
+  zone: ZoneId;
+  x: number;
+  y: number;
+  honeyReady: boolean;
+  floralBonus: boolean;
+}
+
+export interface MineNode {
+  id: string;
+  x: number;
+  y: number;
+  tier: 'copper' | 'silver' | 'gold' | 'gem' | 'mithril';
+  mined: boolean;
+}
+
+export type AnimalType = 'chicken' | 'cow' | 'sheep' | 'horse' | 'dog';
 
 export interface Animal {
   id: string;
@@ -113,19 +306,35 @@ export interface GroundItem {
   itemId: ItemId;
 }
 
-export type VillagerId = 'popuri' | 'elli' | 'karen' | 'jeff' | 'zack';
+export type VillagerId =
+  | 'popuri'
+  | 'elli'
+  | 'karen'
+  | 'jeff'
+  | 'zack'
+  | 'saibara'
+  | 'kai'
+  | 'ann'
+  | 'gotz'
+  | 'mary';
+
+export type SpeakerId = VillagerId | 'thomas' | 'goddess' | 'grandfather' | 'sprite' | 'player';
+
+export type PortraitMood = 'neutral' | 'happy' | 'blush' | 'surprised' | 'sad';
 
 export interface VillagerState {
-  id: VillagerId;
-  friendship: number; // 0..600
+  friendship: number; // 0..600 (100 pts per heart)
   talkedToday: boolean;
   giftedToday: boolean;
+  discoveredFavorites?: ItemId[];
 }
 
 export interface VillagerDef {
   id: VillagerId;
   name: string;
   role: string;
+  birthdaySeason: Season;
+  birthdayDay: number;
   hairColor: string;
   outfitColor: string;
   accentColor: string;
@@ -166,10 +375,140 @@ export interface DaySummary {
   cropsWilted: number;
   isFestivalTomorrow: boolean;
   festivalName?: string;
+  fainted?: boolean;
+  newLettersCount?: number;
+  spritesHelpedSummary?: string;
+  surgeItemTomorrow?: ItemId;
+  fortuneTomorrow?: 'alta' | 'normal' | 'misterio';
+}
+
+export interface MailLetter {
+  id: string;
+  sender: string;
+  senderId: SpeakerId;
+  title: string;
+  body: string;
+  dayReceived: string;
+  read: boolean;
+}
+
+export type CutsceneBackdrop =
+  | 'sunset_farm'
+  | 'morning_porch'
+  | 'goddess_lake'
+  | 'village_square'
+  | 'clinic_room'
+  | 'season_turn'
+  | 'starry_valley'
+  | 'crystal_mine'
+  | 'sunny_beach'
+  | 'orchard_hills'
+  | 'wedding_chapel';
+
+export interface CutsceneChoice {
+  label: string;
+  reply: string;
+  replySpeaker: SpeakerId;
+  replyMood?: PortraitMood;
+  friendshipBonus?: { villagerId: VillagerId; amount: number };
+}
+
+export interface CutsceneStep {
+  speaker: SpeakerId;
+  speakerName: string;
+  mood?: PortraitMood;
+  backdrop: CutsceneBackdrop;
+  text: string;
+  choices?: CutsceneChoice[];
+}
+
+export interface CutsceneDef {
+  id: string;
+  title: string;
+  chapterLabel: string;
+  steps: CutsceneStep[];
+}
+
+export type QuestCategory = 'historia' | 'vila' | 'fazenda' | 'exploracao';
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  category: QuestCategory;
+  giver: SpeakerId;
+  giverName: string;
+  description: string;
+  goalLabel: string;
+  target: number;
+  rewardGold: number;
+  rewardItems?: Array<{ itemId: ItemId; qty: number }>;
+  rewardFriendship?: { villagerId: VillagerId; amount: number };
+  getProgress: (world: WorldState) => number;
+}
+
+export interface DailyBounty {
+  id: string;
+  villagerId: VillagerId;
+  itemId: ItemId;
+  qty: number;
+  rewardGold: number;
+  rewardFriendship: number;
+  completed: boolean;
+}
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  tier?: 'bronze' | 'prata' | 'ouro';
+  isUnlocked: (world: WorldState) => boolean;
+}
+
+export interface FarmUpgrades {
+  kitchen: boolean;
+  expandedBag: boolean;
+  sprinklerWell: boolean;
+  greenhouse: boolean;
+  artisanWorkshop: boolean;
+  horseStable: boolean;
+  apiary: boolean;
+  houseLevel2: boolean;
+}
+
+export type SkillId = 'lavoura' | 'pecuaria' | 'mineracao' | 'pesca' | 'culinaria';
+
+export interface SkillProgress {
+  level: number; // 1..10
+  xp: number;
+}
+
+export type SpriteRole = 'water' | 'harvest' | 'animals';
+
+export interface HarvestSpritesState {
+  waterDaysLeft: number;
+  harvestDaysLeft: number;
+  animalsDaysLeft: number;
+  hearts: number; // 0..10
+  met: boolean;
+}
+
+export interface FarmStats {
+  totalFishCaught: number;
+  totalOresMined: number;
+  totalMealsCooked: number;
+  totalGiftsGiven: number;
+  totalGoddessOfferings: number;
+  totalArtisanCrafted: number;
+  totalBountiesCompleted: number;
+  totalFestivalsWon: number;
+  maxMineFloor: number;
+  zonesVisited: ZoneId[];
+  discoveredItems: ItemId[];
 }
 
 export interface PlayerState {
-  x: number; // tile units (float)
+  x: number;
   y: number;
   dir: Direction;
   walkCycle: number;
@@ -178,48 +517,131 @@ export interface PlayerState {
   actionTool: ToolId | null;
   stamina: number;
   maxStamina: number;
+  fatigue: number;
   waterCanLevel: number;
   maxWaterCan: number;
   heldItem: ItemId | null;
+  toolTiers: Record<'enxada' | 'regador' | 'foice', ToolTier>;
+  toolExp: Record<'enxada' | 'regador' | 'foice', number>;
+  ridingHorse: boolean;
+  powerBerriesFound: string[];
+  appearance: PlayerAppearance;
+}
+
+export interface StoryProgress {
+  chapter: number; // 1..4
+  seenCutscenes: string[];
+  goddessMet: boolean;
+  clearedDebrisCount: number;
+  totalDaysPlayed: number;
+  faintedCount: number;
+  blueFeatherGivenTo: VillagerId | null;
+  spouseId: VillagerId | null;
+  spouseGiftClaimedToday?: boolean;
+  festivalAttendedSeasonKey?: string | null;
 }
 
 export interface WorldState {
   version: number;
   farmName: string;
-  day: number; // 1..15 per season
+  day: number; // 1..30
   season: Season;
   year: number;
   minutes: number; // 360 (06:00) to 1440 (24:00)
   weather: Weather;
   tomorrowWeather: Weather;
+  fortuneToday: 'alta' | 'normal' | 'misterio';
+  surgeItemToday: ItemId;
   gold: number;
   totalEarnedAllTime: number;
   totalHarvested: number;
   zone: ZoneId;
+  mineFloor: number; // 1..5
   player: PlayerState;
   inventory: Partial<Record<ItemId, number>>;
-  plots: Record<string, FarmPlot>; // key `${x},${y}`
+  plots: Record<string, FarmPlot>;
+  greenhousePlots: Record<string, FarmPlot>;
+  orchardTrees: OrchardTree[];
+  beehives: Beehive[];
+  mineNodes: MineNode[];
   animals: Animal[];
   groundItems: GroundItem[];
   villagers: Record<VillagerId, VillagerState>;
   shippedToday: Partial<Record<ItemId, number>>;
+  earningsHistory: Array<{ label: string; earned: number }>;
+  mailbox: MailLetter[];
+  claimedQuests: string[];
+  pinnedQuestId: string | null;
+  dailyBounties: DailyBounty[];
+  museumDonated: ItemId[];
+  skills: Record<SkillId, SkillProgress>;
+  sprites: HarvestSpritesState;
+  upgrades: FarmUpgrades;
+  stats: FarmStats;
+  settings: GameSettings;
+  story: StoryProgress;
+  discoveredSecrets: string[];
+  visitedSeasons: Season[];
+  wellInspectCount?: number;
+  tvInspectCount?: number;
   lastSummary: DaySummary | null;
   savedAt: string | null;
 }
 
+export type SoundEffectId =
+  | 'hoe'
+  | 'water'
+  | 'seed'
+  | 'harvest'
+  | 'ship'
+  | 'coin'
+  | 'pet'
+  | 'talk'
+  | 'sleep'
+  | 'eat'
+  | 'splash'
+  | 'error'
+  | 'mail'
+  | 'upgrade'
+  | 'mine'
+  | 'quest'
+  | 'cook'
+  | 'shear'
+  | 'whistle'
+  | 'craft'
+  | 'fanfare'
+  | 'firework'
+  | 'fish_bite'
+  | 'chicken_voice'
+  | 'cow_voice'
+  | 'sheep_voice'
+  | 'dog_bark'
+  | 'horse_neigh'
+  | 'secret_chime';
+
 export interface ActionFeedback {
   ok: boolean;
   message?: string;
-  sound?: 'hoe' | 'water' | 'seed' | 'harvest' | 'ship' | 'pet' | 'fish' | 'coin' | 'talk' | 'eat' | 'error' | 'splash' | 'sleep';
+  sound?: SoundEffectId;
+  fainted?: boolean;
+  triggerCutsceneId?: string;
+  secretUnlocked?: string;
+  startFishing?: { zone: ZoneId; tx: number; ty: number };
   particle?: {
-    kind: 'dirt' | 'water' | 'sparkle' | 'heart' | 'leaf' | 'coin' | 'steam';
+    kind: 'dirt' | 'water' | 'leaf' | 'heart' | 'coin' | 'sparkle' | 'steam' | 'ore';
     tileX: number;
     tileY: number;
     color?: string;
   };
   openModal?:
-    | { type: 'dialogue'; villagerId: VillagerId; text: string; reaction?: 'love' | 'like' | 'neutral' }
-    | { type: 'shop' }
+    | { type: 'dialogue'; villagerId: VillagerId; text: string; reaction?: 'love' | 'like' | 'neutral'; mood?: PortraitMood }
+    | { type: 'shop'; initialTab?: 'buy' | 'ranch' | 'forge' | 'upgrades' | 'sell' }
+    | { type: 'house_menu'; initialTab?: 'tv' | 'kitchen' | 'diary' | 'jukebox' }
+    | { type: 'mailbox' }
+    | { type: 'quests' }
+    | { type: 'workshop' }
+    | { type: 'sprites' }
+    | { type: 'museum' }
+    | { type: 'festival' }
     | { type: 'sleep_confirm' };
-  zoneTransition?: { targetZone: ZoneId; spawnX: number; spawnY: number; dir: Direction };
 }

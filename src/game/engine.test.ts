@@ -1,129 +1,331 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SAVE_VERSION,
   advanceDay,
+  applyEffort,
+  buyAnimal,
+  buyFarmUpgrade,
   buyItem,
   canWalkTo,
+  changeMineFloor,
+  claimQuestReward,
+  completeDailyBounty,
+  cookRecipe,
+  craftArtisanItem,
   createInitialWorldState,
+  describeFacingTarget,
   deserializeWorld,
+  donateToMuseum,
   eatItem,
   giftToVillager,
+  hireSprite,
+  participateInFestival,
   performAction,
   plotKey,
+  resolveFishingCatch,
   serializeWorld,
   talkToVillager,
+  toggleMountHorse,
+  travelToZone,
+  upgradeTool,
+  whistleAnimals,
 } from './engine';
-import { DAYS_PER_SEASON } from './data';
+import {
+  CROPS,
+  DAYS_PER_SEASON,
+  FESTIVAL_DAY,
+  ITEMS,
+  MAP_COLS,
+  MAP_ROWS,
+  VILLAGER_LIST,
+  ZONE_LIST,
+  ZONE_MAPS,
+  isShopOpenNow,
+} from './data';
+import { ACHIEVEMENTS, QUESTS, RECIPES } from './quests';
+import { ARTISAN_RECIPES, MUSEUM_DONATABLE_ITEMS } from './expansion';
 
-test('initial world spawns farmer on an open path with starter farm state', () => {
+test('32x22 expanded 6-zone world starts with 160 farm plots, 24 greenhouse plots, 10 villagers, and v4 defaults', () => {
+  assert.equal(MAP_COLS, 32);
+  assert.equal(MAP_ROWS, 22);
+  assert.equal(ZONE_LIST.length, 6);
+  assert.equal(VILLAGER_LIST.length, 10);
+  assert.equal(Object.keys(CROPS).length, 13);
+  assert.equal(RECIPES.length, 20);
+  assert.equal(QUESTS.length, 30);
+  assert.equal(ACHIEVEMENTS.length, 30);
+  assert.equal(ARTISAN_RECIPES.length, 8);
+  assert.equal(MUSEUM_DONATABLE_ITEMS.length, 12);
+
+  for (const z of ZONE_LIST) {
+    assert.equal(ZONE_MAPS[z].tiles.length, MAP_ROWS);
+    assert.equal(ZONE_MAPS[z].tiles[0].length, MAP_COLS);
+  }
+
   const world = createInitialWorldState();
+  assert.equal(world.version, SAVE_VERSION);
   assert.equal(world.season, 'primavera');
   assert.equal(world.day, 1);
-  assert.equal(world.gold, 500);
-  assert.equal(canWalkTo('farm', world.player.x, world.player.y), true);
-  assert.equal(world.plots[plotKey(3, 6)].mature, true);
+  assert.equal(world.gold, 250);
+  assert.equal(world.player.fatigue, 0);
+  assert.equal(Object.keys(world.plots).length, 160);
+  assert.equal(Object.keys(world.greenhousePlots).length, 24);
+  assert.equal(world.orchardTrees.length, 6);
+  assert.equal(world.beehives.length, 3);
+  assert.equal(world.dailyBounties.length, 2);
+  assert.equal(canWalkTo('farm', world.player.x, world.player.y, world), true);
+  assert.equal(world.plots[plotKey(4, 8)].cropId, 'nabo');
+  assert.equal(world.plots[plotKey(4, 8)].mature, false);
+  assert.ok(world.mailbox.length >= 5);
+  assert.equal(world.animals.length, 2);
+  assert.ok(world.mineNodes.length >= 12);
 });
 
-test('full farming cycle: till, plant, water, sleep overnight, grow and harvest', () => {
+test('farming cycle: clear debris, till, apply fertilizer, plant, water 4 days, harvest fertilized/giant crop', () => {
   const world = createInitialWorldState();
-  const tx = 6;
-  const ty = 6;
 
-  // Till soil with Enxada
-  const tillRes = performAction(world, { kind: 'tool', id: 'enxada' }, { tx, ty });
-  assert.equal(tillRes.ok, true);
-  assert.equal(world.plots[plotKey(tx, ty)].tilled, true);
+  const stoneTile = { tx: 9, ty: 8 };
+  assert.equal(world.plots[plotKey(stoneTile.tx, stoneTile.ty)].stone, true);
+  assert.equal(performAction(world, { kind: 'tool', id: 'enxada' }, stoneTile).ok, true);
+  assert.equal(world.plots[plotKey(stoneTile.tx, stoneTile.ty)].stone, false);
+  assert.equal(world.inventory.pedra, 1);
 
-  // Plant Nabo seed
-  const seedsBefore = world.inventory.semente_nabo ?? 0;
-  const plantRes = performAction(world, { kind: 'item', id: 'semente_nabo' }, { tx, ty });
-  assert.equal(plantRes.ok, true);
-  assert.equal(world.plots[plotKey(tx, ty)].cropId, 'nabo');
-  assert.equal(world.inventory.semente_nabo, seedsBefore - 1);
+  const branchTile = { tx: 3, ty: 8 };
+  assert.equal(performAction(world, { kind: 'tool', id: 'foice' }, branchTile).ok, true);
+  assert.equal(world.inventory.madeira, 1);
 
-  // Water soil
-  const waterRes = performAction(world, { kind: 'tool', id: 'regador' }, { tx, ty });
-  assert.equal(waterRes.ok, true);
-  assert.equal(world.plots[plotKey(tx, ty)].watered, true);
+  const tx = 7;
+  const ty = 8;
+  assert.equal(performAction(world, { kind: 'tool', id: 'enxada' }, { tx, ty }).ok, true);
+  assert.equal(performAction(world, { kind: 'item', id: 'adubo' }, { tx, ty }).ok, true);
+  assert.equal(world.plots[plotKey(tx, ty)].fertilized, true);
+  assert.equal(performAction(world, { kind: 'item', id: 'semente_nabo' }, { tx, ty }).ok, true);
 
-  // Sleep 3 days (watering each day) -> Turnip matures (3 daysToGrow)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < CROPS.nabo.daysToGrow; i++) {
     world.plots[plotKey(tx, ty)].watered = true;
     advanceDay(world, () => 0.1);
   }
   assert.equal(world.plots[plotKey(tx, ty)].mature, true);
 
-  // Harvest mature Turnip
-  const harvestRes = performAction(world, { kind: 'tool', id: 'mao' }, { tx, ty });
+  const harvestRes = performAction(world, { kind: 'tool', id: 'mao' }, { tx, ty }, () => 0.01);
   assert.equal(harvestRes.ok, true);
-  assert.equal(world.inventory.nabo, 1);
-  assert.equal(world.plots[plotKey(tx, ty)].cropId, null);
+  assert.equal(world.inventory.nabo, 3);
+  assert.ok(world.skills.lavoura.xp > 0 || world.skills.lavoura.level > 1);
 });
 
-test('season validation prevents planting out-of-season seeds and wilts crops on season rollover', () => {
+test('30-day calendar wilts outdoor crops on rollover while Crystal Greenhouse protects out-of-season crops', () => {
+  assert.equal(DAYS_PER_SEASON, 30);
   const world = createInitialWorldState();
-  world.inventory.semente_milho = 2; // Summer seed
+  world.inventory.semente_milho = 2;
 
-  const wrongSeason = performAction(world, { kind: 'item', id: 'semente_milho' }, { tx: 5, ty: 6 });
+  const wrongSeason = performAction(world, { kind: 'item', id: 'semente_milho' }, { tx: 5, ty: 8 });
   assert.equal(wrongSeason.ok, false);
   assert.match(wrongSeason.message ?? '', /Verão/);
 
-  // Advance to end of Spring (Day 15 -> Day 1 Verão)
+  world.upgrades.greenhouse = true;
+  travelToZone(world, 'orchard');
+  const ghPlotKey = plotKey(5, 4);
+  assert.ok(world.greenhousePlots[ghPlotKey]);
+  const plantGh = performAction(world, { kind: 'item', id: 'semente_milho' }, { tx: 5, ty: 4 });
+  assert.equal(plantGh.ok, true);
+  world.greenhousePlots[ghPlotKey].watered = true;
+
   world.day = DAYS_PER_SEASON;
   const summary = advanceDay(world, () => 0.2);
   assert.equal(summary.nextSeason, 'verao');
-  assert.equal(summary.nextDay, 1);
-  assert.equal(world.plots[plotKey(3, 6)].wilted, true);
-  assert.ok(summary.cropsWilted >= 1);
+  assert.equal(world.plots[plotKey(4, 8)].wilted, true);
+  assert.equal(world.greenhousePlots[ghPlotKey].wilted, false);
+  assert.equal(world.greenhousePlots[ghPlotKey].growthDays, 1);
 });
 
-test('shipping bin tallies overnight revenue and awards gold', () => {
+test('Orchard fruit trees, beehives, Artisan Workshop, Harvest Sprites, and Museum donations', () => {
   const world = createInitialWorldState();
+  const orch = travelToZone(world, 'orchard');
+  assert.equal(orch.triggeredCutsceneId, 'orchard_discovery');
+
+  const tree = world.orchardTrees[0];
+  assert.equal(tree.fruitReady, true);
+  const treeRes = performAction(world, { kind: 'tool', id: 'mao' }, { tx: tree.x, ty: tree.y });
+  assert.equal(treeRes.ok, true);
+  assert.equal(world.inventory[tree.fruitItemId], 2);
+
+  const hive = world.beehives[0];
+  assert.equal(hive.honeyReady, true);
+  const hiveRes = performAction(world, { kind: 'tool', id: 'mao' }, { tx: hive.x, ty: hive.y });
+  assert.equal(hiveRes.ok, true);
+  assert.ok((world.inventory.mel_puro ?? 0) + (world.inventory.mel_floral ?? 0) >= 1);
+
+  world.inventory.morango = 2;
+  const craftRes = craftArtisanItem(world, 'art_geleia_morango');
+  assert.equal(craftRes.ok, true);
+  assert.equal(world.inventory.geleia_morango, 1);
+  assert.equal(world.stats.totalArtisanCrafted, 1);
+
+  world.gold = 2000;
+  assert.equal(hireSprite(world, 'water').ok, true);
+  assert.equal(hireSprite(world, 'animals').ok, true);
+  assert.equal(world.sprites.waterDaysLeft, 3);
+  assert.equal(world.sprites.animalsDaysLeft, 3);
+
+  const daySum = advanceDay(world, () => 0.1);
+  assert.ok(daySum.spritesHelpedSummary?.includes('Chef'));
+  assert.ok(daySum.spritesHelpedSummary?.includes('Timid'));
+  assert.equal(world.sprites.waterDaysLeft, 2);
+  assert.equal(world.animals.find((a) => a.type === 'chicken')?.productReady, true);
+
+  world.inventory.diamante = 1;
+  const beforeGold = world.gold;
+  const don = donateToMuseum(world, 'diamante');
+  assert.equal(don.ok, true);
+  assert.ok(world.museumDonated.includes('diamante'));
+  assert.ok(world.gold > beforeGold);
+  assert.equal(donateToMuseum(world, 'diamante').ok, false);
+});
+
+test('5-Floor Deep Mine, Mithril Tier 4 forging, and Power Berry reward on Floor 5', () => {
+  const world = createInitialWorldState();
+  const mineRes = travelToZone(world, 'mine');
+  assert.equal(mineRes.triggeredCutsceneId, 'mine_discovery');
+
+  const copperNode = world.mineNodes.find((n) => n.tier === 'copper' && !n.mined)!;
+  assert.equal(canWalkTo('mine', copperNode.x, copperNode.y, world), false);
+  assert.equal(
+    performAction(world, { kind: 'tool', id: 'enxada' }, { tx: copperNode.x, ty: copperNode.y }, () => 0.2).ok,
+    true
+  );
+  assert.equal(canWalkTo('mine', copperNode.x, copperNode.y, world), true);
+
+  const f5 = changeMineFloor(world, 4);
+  assert.equal(f5.ok, true);
+  assert.equal(world.mineFloor, 5);
+  assert.equal(f5.powerBerryFound, true);
+  assert.equal(world.player.maxStamina, 115);
+  assert.ok(world.mineNodes.some((n) => n.tier === 'mithril'));
+
+  world.gold = 25000;
+  world.inventory.minerio_cobre = 10;
+  world.inventory.minerio_prata = 10;
+  world.inventory.minerio_ouro = 10;
+  world.inventory.minerio_mitril = 10;
+  world.inventory.madeira = 50;
+  for (let t = 1; t <= 4; t++) {
+    world.player.toolExp.regador = 100;
+    const upg = upgradeTool(world, 'regador');
+    assert.equal(upg.ok, true);
+    assert.equal(world.player.toolTiers.regador, t);
+  }
+  assert.equal(world.player.maxWaterCan, 80);
+});
+
+test('Horse riding, whistle, Fishing Minigame resolution, Festivals, Daily Bounties, Marriage & Market Surge', () => {
+  const world = createInitialWorldState();
+  world.gold = 20000;
+
+  assert.equal(buyAnimal(world, 'horse').ok, true);
+  assert.equal(toggleMountHorse(world).mounted, true);
+  assert.equal(whistleAnimals(world).ok, true);
+
+  travelToZone(world, 'beach');
+  const startFish = performAction(world, { kind: 'tool', id: 'vara' }, { tx: 15, ty: 19 });
+  assert.equal(startFish.ok, true);
+  assert.ok(startFish.startFishing);
+  const catchRes = resolveFishingCatch(world, 'beach', 'perfect', () => 0.05);
+  assert.equal(catchRes.ok, true);
+  assert.equal(world.stats.totalFishCaught, 1);
+
+  const bounty = world.dailyBounties[0];
+  world.inventory[bounty.itemId] = bounty.qty;
+  assert.equal(completeDailyBounty(world, bounty.id).ok, true);
+  assert.equal(world.stats.totalBountiesCompleted, 1);
+
+  world.day = FESTIVAL_DAY;
+  const fest = participateInFestival(world);
+  assert.equal(fest.ok, true);
+  assert.equal(fest.powerBerryFound, true);
+  assert.equal(world.stats.totalFestivalsWon, 1);
+
+  world.villagers.popuri.friendship = 520;
+  world.inventory.pena_azul = 1;
+  const prop = giftToVillager(world, 'popuri', 'pena_azul');
+  assert.equal(prop.ok, true);
+  assert.equal(prop.triggeredCutsceneId, 'blue_feather_proposal');
+  assert.equal(world.story.spouseId, 'popuri');
+
+  const spouseTalk = talkToVillager(world, 'popuri');
+  assert.ok(spouseTalk.bonusGiftItem);
+
+  travelToZone(world, 'farm');
+  world.surgeItemToday = 'nabo';
   world.inventory.nabo = 2;
-  const startGold = world.gold;
-
-  const ship1 = performAction(world, { kind: 'item', id: 'nabo' }, { tx: 6, ty: 3 });
-  assert.equal(ship1.ok, true);
-  const ship2 = performAction(world, { kind: 'item', id: 'nabo' }, { tx: 6, ty: 3 });
-  assert.equal(ship2.ok, true);
-  assert.equal(world.inventory.nabo, undefined);
-
+  assert.equal(performAction(world, { kind: 'item', id: 'nabo' }, { tx: 7, ty: 4 }).ok, true);
   const summary = advanceDay(world, () => 0.1);
-  assert.equal(summary.totalEarned, 130);
-  assert.equal(world.gold, startGold + 130);
+  assert.equal(summary.totalEarned, Math.round(ITEMS.nabo.sellPrice * 1.35));
+  assert.equal(world.earningsHistory.length, 1);
 });
 
-test('social interaction: talking and giving loved gifts increases villager friendship', () => {
+test('stamina/fatigue fainting, shop hours, cooking, upgrades, quests, facing inspector, and v3 -> v4 save migration', () => {
   const world = createInitialWorldState();
-  const before = world.villagers.popuri.friendship;
 
-  const talk1 = talkToVillager(world, 'popuri');
-  assert.ok(talk1.gainedFriendship > 0);
-  const talk2 = talkToVillager(world, 'popuri');
-  assert.equal(talk2.gainedFriendship, 0); // daily talk cap
+  world.player.waterCanLevel = 3;
+  assert.equal(performAction(world, { kind: 'tool', id: 'regador' }, { tx: 10, ty: 4 }).ok, true);
+  assert.equal(world.player.waterCanLevel, world.player.maxWaterCan);
+  world.player.x = 5;
+  world.player.y = 5;
+  world.player.dir = 'up';
+  assert.match(describeFacingTarget(world) ?? '', /Casa da Fazenda/);
 
-  world.inventory.ovo = 1;
-  const gift = giftToVillager(world, 'popuri', 'ovo');
-  assert.equal(gift.ok, true);
-  assert.equal(gift.reaction, 'love');
-  assert.equal(world.villagers.popuri.friendship, before + talk1.gainedFriendship + 55);
-});
+  world.player.stamina = 4;
+  world.player.fatigue = 92;
+  world.weather = 'chuvoso';
+  world.minutes = 1260;
+  assert.equal(applyEffort(world, 6).fainted, true);
+  const faintSum = advanceDay(world, () => 0.1, { fainted: true });
+  assert.equal(faintSum.fainted, true);
+  assert.equal(world.minutes, 600);
+  assert.equal(isShopOpenNow(7, 600).open, false);
+  assert.equal(isShopOpenNow(1, 600).open, true);
 
-test('shop purchasing, eating stamina recovery, and offline serialization round-trip', () => {
-  const world = createInitialWorldState();
-  const buy = buyItem(world, 'semente_nabo', 2);
-  assert.equal(buy.ok, true);
-  assert.equal(world.gold, 450);
+  world.gold = 25000;
+  world.inventory.madeira = 100;
+  world.inventory.pedra = 100;
+  assert.equal(buyFarmUpgrade(world, 'kitchen').ok, true);
+  assert.equal(buyFarmUpgrade(world, 'expandedBag').ok, true);
+  assert.equal(buyFarmUpgrade(world, 'sprinklerWell').ok, true);
+  assert.equal(buyItem(world, 'semente_nabo', 1).ok, true);
+
+  world.inventory.nabo = 2;
+  assert.equal(cookRecipe(world, 'rec_sopa_nabo').ok, true);
+  assert.equal(world.stats.totalMealsCooked, 1);
 
   world.player.stamina = 40;
-  const eat = eatItem(world, 'erva_azul');
-  assert.equal(eat.ok, true);
-  assert.equal(world.player.stamina, 78);
+  world.player.fatigue = 20;
+  assert.equal(eatItem(world, 'sopa_nabo').ok, true);
+
+  world.totalHarvested = 10;
+  assert.equal(claimQuestReward(world, 'q_first_harvest').ok, true);
 
   const json = serializeWorld(world);
   const restored = deserializeWorld(json);
   assert.ok(restored);
-  assert.equal(restored.gold, 450);
-  assert.equal(restored.player.stamina, 78);
-  assert.equal(restored.farmName, world.farmName);
+  assert.equal(restored.version, SAVE_VERSION);
+
+  const legacyV3 = JSON.parse(json);
+  legacyV3.version = 3;
+  delete legacyV3.villagers.gotz;
+  delete legacyV3.villagers.mary;
+  delete legacyV3.greenhousePlots;
+  delete legacyV3.orchardTrees;
+  delete legacyV3.beehives;
+  delete legacyV3.skills;
+  delete legacyV3.sprites;
+  delete legacyV3.dailyBounties;
+  const migrated = deserializeWorld(JSON.stringify(legacyV3));
+  assert.ok(migrated);
+  assert.equal(migrated.version, SAVE_VERSION);
+  assert.ok(migrated.villagers.gotz);
+  assert.ok(migrated.villagers.mary);
+  assert.equal(Object.keys(migrated.greenhousePlots).length, 24);
+  assert.equal(migrated.orchardTrees.length, 6);
+  assert.equal(migrated.dailyBounties.length, 2);
 });

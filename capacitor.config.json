@@ -1,0 +1,14 @@
+{
+  "appId": "com.valedacolheita.fazenda",
+  "appName": "Vale da Colheita",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#1e311a",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

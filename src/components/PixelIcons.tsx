@@ -1,6 +1,6 @@
 import React from 'react';
 import { ITEMS, VILLAGERS } from '../game/data';
-import type { ItemId, Season, ToolId, VillagerId, Weather } from '../game/types';
+import type { ItemId, PortraitMood, Season, SpeakerId, ToolId, VillagerId, Weather } from '../game/types';
 
 export const ToolPixelIcon: React.FC<{ tool: ToolId; className?: string }> = ({
   tool,
@@ -82,26 +82,232 @@ export const ItemPixelIcon: React.FC<{ itemId: ItemId; className?: string }> = (
       </svg>
     );
   }
-  if (itemId === 'ovo') {
+  if (itemId === 'ovo' || itemId === 'ovo_dourado') {
+    const isGold = itemId === 'ovo_dourado';
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-        <ellipse cx="16" cy="17" rx="9" ry="11" fill="#fff9eb" stroke="#9e7f54" strokeWidth="1.8" />
-        <ellipse cx="13" cy="13" rx="2.5" ry="4" fill="#ffffff" transform="rotate(-15 13 13)" />
+        <ellipse
+          cx="16"
+          cy="17"
+          rx="9"
+          ry="11"
+          fill={isGold ? '#ffda47' : '#fff9eb'}
+          stroke={isGold ? '#9e6808' : '#9e7f54'}
+          strokeWidth="1.8"
+        />
+        <ellipse cx="13" cy="13" rx="2.5" ry="4" fill="#ffffff" opacity="0.85" transform="rotate(-15 13 13)" />
+        {isGold && <circle cx="23" cy="8" r="2.2" fill="#fff7b2" />}
       </svg>
     );
   }
-  if (itemId === 'leite') {
+  if (itemId === 'leite' || itemId === 'leite_dourado') {
+    const isGold = itemId === 'leite_dourado';
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
         <path
           d="M12 6 H20 V10 L23 14 V25 C23 26.5 21.8 27.5 20 27.5 H12 C10.2 27.5 9 26.5 9 25 V14 L12 10 Z"
-          fill="#ffffff"
-          stroke="#467da6"
+          fill={isGold ? '#fff7d6' : '#ffffff'}
+          stroke={isGold ? '#b37b12' : '#467da6'}
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        <rect x="11.5" y="4.5" width="9" height="3" rx="1.2" fill="#5da9db" />
-        <rect x="10" y="16" width="12" height="6" rx="1" fill="#7ec2eb" />
+        <rect x="11.5" y="4.5" width="9" height="3" rx="1.2" fill={isGold ? '#f0b829' : '#5da9db'} />
+        <rect x="10" y="16" width="12" height="6" rx="1" fill={isGold ? '#f7ca45' : '#7ec2eb'} />
+      </svg>
+    );
+  }
+  if (itemId === 'madeira') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M5 21 L23 11 L26 16 L8 26 Z" fill="#9c612d" stroke="#4f2d11" strokeWidth="1.7" strokeLinejoin="round" />
+        <ellipse cx="24.5" cy="13.5" rx="2.5" ry="3.2" fill="#e6c493" stroke="#4f2d11" strokeWidth="1.4" transform="rotate(-28 24.5 13.5)" />
+        <path d="M9 19 L19 13.5" stroke="#c78a4e" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (itemId === 'pedra') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path
+          d="M6 23 Q7 11 16 9 Q26 10 27 22 Q17 27 6 23 Z"
+          fill="#9aa2a8"
+          stroke="#464d52"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path d="M10 15 Q15 11 20 13" fill="none" stroke="#dce2e6" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (itemId === 'pena_azul') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path
+          d="M7 26 Q11 12 25 5 Q24 18 12 24 Z"
+          fill="#3da5f5"
+          stroke="#194d80"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <path d="M6 27 L22 9" stroke="#d4f0ff" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="24" cy="7" r="2" fill="#fff8b0" />
+      </svg>
+    );
+  }
+  if (itemId === 'racao') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <rect x="7" y="9" width="18" height="17" rx="4" fill="#d9a557" stroke="#6b4319" strokeWidth="1.8" />
+        <path d="M9 14 H23 M9 19 H23" stroke="#9c6827" strokeWidth="1.6" />
+        <circle cx="16" cy="16.5" r="3.5" fill="#f7de88" stroke="#6b4319" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (itemId === 'la' || itemId === 'la_dourada') {
+    const isGold = itemId === 'la_dourada';
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <g fill={isGold ? '#ffe57f' : '#fbf7ee'} stroke={isGold ? '#b87d14' : '#8c7e6a'} strokeWidth="1.6">
+          <circle cx="11" cy="17" r="6" />
+          <circle cx="21" cy="17" r="6" />
+          <circle cx="16" cy="12.5" r="6.2" />
+          <circle cx="16" cy="20" r="6" />
+        </g>
+        <circle cx="14" cy="12" r="2.2" fill="#ffffff" opacity="0.7" />
+      </svg>
+    );
+  }
+  if (itemId === 'concha_mar') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path
+          d="M16 26 C8 25 5 18 7 11 C10 7 22 7 25 11 C27 18 24 25 16 26 Z"
+          fill="#f7c5d3"
+          stroke="#8c4a60"
+          strokeWidth="1.7"
+        />
+        <path d="M16 25 V9 M16 25 L10 11 M16 25 L22 11" stroke="#b56982" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (itemId === 'estrela_mar') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path
+          d="M16 5 L19.2 12.2 L27 13 L21.2 18.2 L22.8 26 L16 22.1 L9.2 26 L10.8 18.2 L5 13 L12.8 12.2 Z"
+          fill="#f2784b"
+          stroke="#8a3316"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <circle cx="16" cy="16" r="2.2" fill="#ffd9a8" />
+      </svg>
+    );
+  }
+  if (itemId === 'diamante') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <polygon points="10,7 22,7 27,14 16,27 5,14" fill="#9cecff" stroke="#1c6e8c" strokeWidth="1.7" strokeLinejoin="round" />
+        <polygon points="12,7 20,7 21,14 11,14" fill="#e6fbff" />
+        <path d="M5 14 H27 M11 14 L16 27 L21 14" stroke="#3ba8c9" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (item.category === 'ore') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path
+          d="M7 23 L6 14 L13 8 L23 9 L26 17 L21 25 Z"
+          fill="#6d6964"
+          stroke="#3b3835"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <polygon points="11,13 17,11 19,17 13,19" fill={item.color} stroke="#3b2c1e" strokeWidth="1.1" />
+        <polygon points="18,18 23,16 24,21 19,23" fill={item.accentColor} />
+        <circle cx="14" cy="14" r="1.4" fill="#ffffff" opacity="0.8" />
+      </svg>
+    );
+  }
+  if (item.category === 'dish') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M11 8 Q12 5 11 3 M16 7 Q17 4 16 2 M21 8 Q22 5 21 3" stroke="#d4c4a8" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        <ellipse cx="16" cy="21" rx="11.5" ry="6.2" fill="#fbf5e6" stroke="#785432" strokeWidth="1.7" />
+        <ellipse cx="16" cy="19.2" rx="8.5" ry="4.5" fill={item.color} />
+        <circle cx="13.5" cy="18.5" r="2.1" fill={item.accentColor} />
+        <circle cx="18.8" cy="19.5" r="1.8" fill={item.accentColor} />
+      </svg>
+    );
+  }
+  if (itemId === 'adubo') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M8 10 C8 7 24 7 24 10 L26 25 C26 27 23 28 16 28 C9 28 6 27 6 25 Z" fill="#8b633c" stroke="#472d14" strokeWidth="1.7" />
+        <path d="M10 11 H22" stroke="#d4a96a" strokeWidth="2" strokeLinecap="round" />
+        <path d="M16 22 V15 M16 17 C13 14 11 16 13 18 M16 16 C19 13 21 15 19 17" stroke="#85e066" strokeWidth="2" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+  if (itemId === 'mel_puro' || itemId === 'mel_floral') {
+    const isFloral = itemId === 'mel_floral';
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <rect x="9" y="10" width="14" height="17" rx="5" fill={isFloral ? '#ffbf2b' : '#f2a418'} stroke="#78440a" strokeWidth="1.7" />
+        <rect x="10" y="6" width="12" height="5" rx="2" fill="#e6c88c" stroke="#6e4517" strokeWidth="1.5" />
+        <path d="M10 12 Q16 16 22 12" fill="#ffe173" />
+        {isFloral && <circle cx="22" cy="19" r="3" fill="#ff7fa8" stroke="#8c2649" strokeWidth="1" />}
+      </svg>
+    );
+  }
+  if (itemId === 'cogumelo' || itemId === 'trufa_negra') {
+    const isTruffle = itemId === 'trufa_negra';
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        {isTruffle ? (
+          <>
+            <path d="M8 21 Q6 12 16 9 Q26 11 25 21 Q18 27 8 21 Z" fill="#463532" stroke="#241816" strokeWidth="1.8" />
+            <circle cx="13" cy="15" r="1.5" fill="#735b56" />
+            <circle cx="20" cy="17" r="1.8" fill="#735b56" />
+            <circle cx="16" cy="21" r="1.4" fill="#735b56" />
+          </>
+        ) : (
+          <>
+            <rect x="12.5" y="17" width="7" height="10" rx="2.5" fill="#f5ead4" stroke="#6e4b2b" strokeWidth="1.6" />
+            <path d="M6 18 C6 10 26 10 26 18 Z" fill="#b86b35" stroke="#592e12" strokeWidth="1.7" />
+            <circle cx="12" cy="14" r="1.6" fill="#fff2d6" />
+            <circle cx="19" cy="13.5" r="1.4" fill="#fff2d6" />
+          </>
+        )}
+      </svg>
+    );
+  }
+  if (item.category === 'gem' || item.category === 'relic') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <polygon points="10,7 22,7 27,15 16,27 5,15" fill={item.color} stroke="#3c2640" strokeWidth="1.7" strokeLinejoin="round" />
+        <polygon points="12,8 20,8 21,15 11,15" fill={item.accentColor} opacity="0.85" />
+        <circle cx="13" cy="11" r="1.5" fill="#ffffff" />
+      </svg>
+    );
+  }
+  if (item.category === 'artisan') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <rect x="7" y="11" width="18" height="15" rx="4" fill={item.color} stroke="#633c18" strokeWidth="1.7" />
+        <rect x="10" y="6" width="12" height="5" rx="2" fill={item.accentColor} stroke="#633c18" strokeWidth="1.4" />
+        <circle cx="16" cy="18.5" r="4" fill={item.accentColor} opacity="0.85" />
+        <circle cx="15" cy="17.5" r="1.3" fill="#ffffff" opacity="0.7" />
+      </svg>
+    );
+  }
+  if (item.category === 'fruit') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M16 10 V6" stroke="#6b3e1d" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M16 9 C20 5 24 6 22 10 C20 12 17 11 16 9 Z" fill="#49a844" />
+        <circle cx="16" cy="19" r="9" fill={item.color} stroke="#592818" strokeWidth="1.7" />
+        <ellipse cx="12.5" cy="16" rx="2.2" ry="3.4" fill="#ffffff" opacity="0.55" transform="rotate(-18 12.5 16)" />
       </svg>
     );
   }
@@ -204,11 +410,123 @@ export const WeatherPixelIcon: React.FC<{ weather: Weather; className?: string }
   );
 };
 
-export const VillagerPortrait: React.FC<{ villagerId: VillagerId; className?: string }> = ({
-  villagerId,
-  className = 'w-14 h-14',
-}) => {
-  const v = VILLAGERS[villagerId];
+export const SpeakerPortrait: React.FC<{
+  speakerId: SpeakerId;
+  mood?: PortraitMood;
+  className?: string;
+}> = ({ speakerId, mood = 'neutral', className = 'w-14 h-14' }) => {
+  if (speakerId === 'player') {
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        className={`${className} rounded-xl border-2 border-[#6b4120] bg-[#f4e4c1] shrink-0 shadow-sm`}
+        aria-hidden="true"
+      >
+        <rect width="48" height="48" fill="#f2e2bc" />
+        <path d="M8 48 C10 35 16 32 24 32 C32 32 38 35 40 48 Z" fill="#2d64b3" stroke="#1d3f75" strokeWidth="1.5" />
+        <path d="M18 33 L24 40 L30 33 Z" fill="#e64e40" />
+        <ellipse cx="24" cy="23" rx="10" ry="10.5" fill="#f7cfb0" stroke="#734828" strokeWidth="1.4" />
+        {/* Farmer Cap */}
+        <path d="M12 16 C13 8 35 8 36 16 Z" fill="#2a72d6" stroke="#184280" strokeWidth="1.3" />
+        <rect x="10" y="14.5" width="28" height="3.2" rx="1.6" fill="#f2d64b" />
+        <circle cx="19.5" cy="22.5" r="1.6" fill="#2c170a" />
+        <circle cx="28.5" cy="22.5" r="1.6" fill="#2c170a" />
+        <path d="M21 27 Q24 29.5 27 27" fill="none" stroke="#b55b4b" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (speakerId === 'sprite') {
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        className={`${className} rounded-xl border-2 border-[#2d7a44] bg-[#dcf7e4] shrink-0 shadow-sm`}
+        aria-hidden="true"
+      >
+        <rect width="48" height="48" fill="#d8f5e0" />
+        <path d="M11 48 C13 37 18 34 24 34 C30 34 35 37 37 48 Z" fill="#43a84a" stroke="#225e26" strokeWidth="1.5" />
+        <ellipse cx="24" cy="25" rx="9" ry="9" fill="#fde0c4" stroke="#754c29" strokeWidth="1.3" />
+        {/* Pointed Harvest Sprite Hat */}
+        <path d="M12 20 Q24 2 36 20 Q24 16 12 20 Z" fill="#e84a5f" stroke="#851f2d" strokeWidth="1.4" />
+        <circle cx="24" cy="6" r="2.6" fill="#fff4b8" />
+        <circle cx="20.5" cy="24.5" r="1.6" fill="#24140a" />
+        <circle cx="27.5" cy="24.5" r="1.6" fill="#24140a" />
+        <path d="M21.5 28.5 Q24 30.8 26.5 28.5" fill="none" stroke="#c95b4b" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (speakerId === 'thomas') {
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        className={`${className} rounded-xl border-2 border-[#6b4120] bg-[#f4e4c1] shrink-0 shadow-sm`}
+        aria-hidden="true"
+      >
+        <rect width="48" height="48" fill="#f3e1ba" />
+        <path d="M7 48 C9 35 16 32 24 32 C32 32 39 35 41 48 Z" fill="#3a4559" stroke="#222a38" strokeWidth="1.6" />
+        <path d="M19 33 L24 41 L29 33 Z" fill="#f8f5ec" />
+        <path d="M22 35 L26 35 L24 39 Z" fill="#c93a3a" />
+        <ellipse cx="24" cy="23.5" rx="10.5" ry="10.5" fill="#f7cfb0" stroke="#734828" strokeWidth="1.4" />
+        <rect x="11" y="13" width="26" height="3.2" rx="1.5" fill="#2b2f38" />
+        <rect x="15" y="4" width="18" height="10" rx="2" fill="#343a46" stroke="#1e222a" strokeWidth="1.3" />
+        <rect x="15" y="10.5" width="18" height="2.4" fill="#c93a3a" />
+        <circle cx="19.5" cy="22" r="1.6" fill="#2c170a" />
+        <circle cx="28.5" cy="22" r="1.6" fill="#2c170a" />
+        <path d="M16 26.5 Q20 24.5 24 26.5 Q28 24.5 32 26.5 Q28 29.5 24 28 Q20 29.5 16 26.5 Z" fill="#f2efe9" stroke="#9e978e" strokeWidth="1" />
+        {mood === 'happy' && <path d="M21 29.5 Q24 31.5 27 29.5" fill="none" stroke="#9e4d3e" strokeWidth="1.5" strokeLinecap="round" />}
+      </svg>
+    );
+  }
+
+  if (speakerId === 'goddess') {
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        className={`${className} rounded-xl border-2 border-[#2d7a64] bg-[#dff7ef] shrink-0 shadow-sm`}
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="deusa-glow" cx="50%" cy="40%" r="65%">
+            <stop offset="0%" stopColor="#f2fff9" />
+            <stop offset="100%" stopColor="#9ce0cb" />
+          </radialGradient>
+        </defs>
+        <rect width="48" height="48" fill="url(#deusa-glow)" />
+        <ellipse cx="24" cy="24" rx="16" ry="15" fill="#28946e" />
+        <path d="M9 48 C11 36 17 33 24 33 C31 33 37 36 39 48 Z" fill="#ffffff" stroke="#3aa880" strokeWidth="1.5" />
+        <ellipse cx="24" cy="22" rx="10" ry="10.5" fill="#fde3cf" stroke="#7a5138" strokeWidth="1.3" />
+        <path d="M13 20 C15 10 22 9 24 9 C26 9 33 10 35 20 C31 15 27 14 24 14 C21 14 17 15 13 20 Z" fill="#32b585" />
+        <path d="M17 12 L20 8 L24 11 L28 8 L31 12 Z" fill="#ffd24d" stroke="#a67212" strokeWidth="1" />
+        <circle cx="19.5" cy="22" r="1.7" fill="#185942" />
+        <circle cx="28.5" cy="22" r="1.7" fill="#185942" />
+        <circle cx="19" cy="21.2" r="0.7" fill="#ffffff" />
+        <circle cx="28" cy="21.2" r="0.7" fill="#ffffff" />
+        <path d="M21 26.5 Q24 29 27 26.5" fill="none" stroke="#c9655b" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (speakerId === 'grandfather') {
+    return (
+      <svg
+        viewBox="0 0 48 48"
+        className={`${className} rounded-xl border-2 border-[#75512e] bg-[#ebd8b5] shrink-0 shadow-sm`}
+        aria-hidden="true"
+      >
+        <rect width="48" height="48" fill="#e6cfa5" />
+        <path d="M8 48 C10 35 16 32 24 32 C32 32 38 35 40 48 Z" fill="#7d5836" stroke="#4a311b" strokeWidth="1.5" />
+        <ellipse cx="24" cy="22" rx="10" ry="10.5" fill="#edd1b2" stroke="#6e4b2c" strokeWidth="1.4" />
+        <ellipse cx="24" cy="14" rx="15" ry="4" fill="#d9b25f" stroke="#7d5822" strokeWidth="1.3" />
+        <path d="M15 13 C16 6 32 6 33 13 Z" fill="#e6c473" stroke="#7d5822" strokeWidth="1.3" />
+        <path d="M17.5 21.5 Q19.5 19.5 21.5 21.5" fill="none" stroke="#422814" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M26.5 21.5 Q28.5 19.5 30.5 21.5" fill="none" stroke="#422814" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M15 25 C16 32 20 34 24 34 C28 34 32 32 33 25 C29 27 19 27 15 25 Z" fill="#f2ece1" stroke="#9e8f7b" strokeWidth="1" />
+      </svg>
+    );
+  }
+
+  const v = VILLAGERS[speakerId];
   return (
     <svg
       viewBox="0 0 48 48"
@@ -216,34 +534,77 @@ export const VillagerPortrait: React.FC<{ villagerId: VillagerId; className?: st
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={`vp-bg-${villagerId}`} cx="50%" cy="35%" r="65%">
+        <radialGradient id={`vp-bg-${speakerId}`} cx="50%" cy="35%" r="65%">
           <stop offset="0%" stopColor="#fff9eb" />
           <stop offset="100%" stopColor="#e5cfa2" />
         </radialGradient>
       </defs>
-      <rect width="48" height="48" fill={`url(#vp-bg-${villagerId})`} />
-      {/* Shoulders & outfit */}
+      <rect width="48" height="48" fill={`url(#vp-bg-${speakerId})`} />
       <path d="M8 48 C9 35 16 32 24 32 C32 32 39 35 40 48 Z" fill={v.outfitColor} stroke="#4f2f17" strokeWidth="1.6" />
       <path d="M18 33 L24 41 L30 33 Z" fill={v.accentColor} />
-      {/* Neck */}
       <rect x="20" y="27" width="8" height="7" rx="3" fill={v.skinColor} />
-      {/* Back Hair */}
       <ellipse cx="24" cy="21" rx="14" ry="13.5" fill={v.hairColor} />
-      {/* Face */}
       <ellipse cx="24" cy="21.5" rx="10.5" ry="11" fill={v.skinColor} stroke="#734828" strokeWidth="1.4" />
-      {/* Front Hair Bangs */}
       <path d="M13 19 C14 10 21 8 24 8 C27 8 34 10 35 19 C32 14 27 14 24 14 C21 14 16 14 13 19 Z" fill={v.hairColor} />
-      {/* Expressive Eyes & Smile */}
-      <ellipse cx="19.5" cy="21.5" rx="1.6" ry="2.2" fill="#2c170a" />
-      <ellipse cx="28.5" cy="21.5" rx="1.6" ry="2.2" fill="#2c170a" />
-      <circle cx="19" cy="20.6" r="0.7" fill="#ffffff" />
-      <circle cx="28" cy="20.6" r="0.7" fill="#ffffff" />
-      <ellipse cx="16.5" cy="24.5" rx="2.2" ry="1.2" fill="#f0928d" opacity="0.55" />
-      <ellipse cx="31.5" cy="24.5" rx="2.2" ry="1.2" fill="#f0928d" opacity="0.55" />
-      <path d="M21 26.2 Q24 28.8 27 26.2" fill="none" stroke="#b55b4b" strokeWidth="1.6" strokeLinecap="round" />
+      {speakerId === 'kai' && (
+        <path d="M12.5 16 Q24 11 35.5 16 L34.5 11.5 Q24 6.5 13.5 11.5 Z" fill="#6b3fa0" stroke="#3c1e63" strokeWidth="1.2" />
+      )}
+      {speakerId === 'saibara' && (
+        <rect x="13" y="13" width="22" height="3.2" rx="1.4" fill="#e8e2d5" stroke="#6b645c" strokeWidth="1" />
+      )}
+      {speakerId === 'gotz' && (
+        <rect x="13" y="12.5" width="22" height="3.5" rx="1.4" fill="#c94632" stroke="#6e2115" strokeWidth="1" />
+      )}
+      {mood === 'happy' ? (
+        <>
+          <path d="M17.5 22 Q19.5 19.5 21.5 22" fill="none" stroke="#2c170a" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M26.5 22 Q28.5 19.5 30.5 22" fill="none" stroke="#2c170a" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <ellipse cx="19.5" cy="21.5" rx={mood === 'surprised' ? 1.9 : 1.6} ry={mood === 'surprised' ? 2.5 : 2.2} fill="#2c170a" />
+          <ellipse cx="28.5" cy="21.5" rx={mood === 'surprised' ? 1.9 : 1.6} ry={mood === 'surprised' ? 2.5 : 2.2} fill="#2c170a" />
+          <circle cx="19" cy="20.6" r="0.7" fill="#ffffff" />
+          <circle cx="28" cy="20.6" r="0.7" fill="#ffffff" />
+        </>
+      )}
+      {speakerId === 'mary' && (
+        <>
+          <circle cx="19.5" cy="21.5" r="3.6" fill="none" stroke="#5c4278" strokeWidth="1.4" />
+          <circle cx="28.5" cy="21.5" r="3.6" fill="none" stroke="#5c4278" strokeWidth="1.4" />
+          <line x1="23.1" y1="21.5" x2="24.9" y2="21.5" stroke="#5c4278" strokeWidth="1.3" />
+        </>
+      )}
+      {mood === 'sad' && (
+        <>
+          <path d="M17 18.5 L21.5 17.5" stroke="#5c361a" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M31 18.5 L26.5 17.5" stroke="#5c361a" strokeWidth="1.3" strokeLinecap="round" />
+        </>
+      )}
+      <ellipse cx="16.5" cy="24.5" rx="2.4" ry="1.3" fill="#f07e7a" opacity={mood === 'blush' ? 0.85 : 0.45} />
+      <ellipse cx="31.5" cy="24.5" rx="2.4" ry="1.3" fill="#f07e7a" opacity={mood === 'blush' ? 0.85 : 0.45} />
+      {speakerId === 'saibara' ? (
+        <path d="M16 25.5 C17 31 20.5 32.5 24 32.5 C27.5 32.5 31 31 32 25.5 C28 27 20 27 16 25.5 Z" fill="#dcd6cc" stroke="#8c857b" strokeWidth="1" />
+      ) : speakerId === 'gotz' ? (
+        <path d="M15.5 25 C16.5 31.5 20.5 33 24 33 C27.5 33 31.5 31.5 32.5 25 C28 27 20 27 15.5 25 Z" fill="#5e3a1e" stroke="#361f0e" strokeWidth="1" />
+      ) : mood === 'surprised' ? (
+        <circle cx="24" cy="27.2" r="2.1" fill="#c9655b" />
+      ) : mood === 'sad' ? (
+        <path d="M21.5 28 Q24 26.2 26.5 28" fill="none" stroke="#a65244" strokeWidth="1.6" strokeLinecap="round" />
+      ) : (
+        <path d="M21 26.2 Q24 28.8 27 26.2" fill="none" stroke="#b55b4b" strokeWidth="1.6" strokeLinecap="round" />
+      )}
     </svg>
   );
 };
+
+export const VillagerPortrait: React.FC<{
+  villagerId: VillagerId;
+  mood?: PortraitMood;
+  className?: string;
+}> = ({ villagerId, mood = 'neutral', className = 'w-14 h-14' }) => (
+  <SpeakerPortrait speakerId={villagerId} mood={mood} className={className} />
+);
 
 export const TitleEmblem: React.FC = () => (
   <svg

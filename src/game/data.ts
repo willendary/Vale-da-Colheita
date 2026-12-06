@@ -1,19 +1,123 @@
 import type {
   CropDef,
+  GameSettings,
   ItemDef,
   ItemId,
   Season,
   ToolId,
+  ToolTier,
   VillagerDef,
   VillagerId,
   ZoneId,
 } from './types';
 
-export const DAYS_PER_SEASON = 15;
-export const FESTIVAL_DAY = 10;
+// Authentic PS1 Harvest Moon: Back to Nature 30-day seasonal calendar
+export const DAYS_PER_SEASON = 30;
+export const FESTIVAL_DAY = 14;
+export const THANKSGIVING_DAY = 25;
 export const TILE_SIZE = 16;
 
 export const SEASONS_ORDER: Season[] = ['primavera', 'verao', 'outono', 'inverno'];
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  musicVolume: 0.72,
+  sfxVolume: 0.85,
+  ambientVolume: 0.75,
+  jukeboxTrack: 'auto',
+  clockPace: 'classic',
+  showMinimap: true,
+  showQuestTracker: true,
+  showTileInspector: true,
+  dpadMode: 'auto',
+  particleQuality: 'high',
+  fishingMinigame: true,
+  nightBrightness: 'cozy',
+  activeSaveSlot: 1,
+};
+
+export const TOOL_TIER_NAMES: Record<ToolTier, string> = {
+  0: 'Comum',
+  1: 'Cobre',
+  2: 'Prata',
+  3: 'Ouro',
+  4: 'Mitril',
+};
+
+export const TOOL_UPGRADE_COSTS: Record<
+  Exclude<ToolTier, 0>,
+  { gold: number; oreId: ItemId; oreQty: number; wood: number; reach: number }
+> = {
+  1: { gold: 1000, oreId: 'minerio_cobre', oreQty: 4, wood: 4, reach: 2 },
+  2: { gold: 2500, oreId: 'minerio_prata', oreQty: 5, wood: 8, reach: 3 },
+  3: { gold: 5000, oreId: 'minerio_ouro', oreQty: 5, wood: 14, reach: 4 },
+  4: { gold: 9500, oreId: 'minerio_mitril', oreQty: 4, wood: 20, reach: 5 },
+};
+
+export const ANIMAL_SHOP_PRICES = {
+  chicken: 1500,
+  sheep: 3000,
+  cow: 4500,
+  horse: 3800,
+} as const;
+
+export const FARM_UPGRADE_COSTS = {
+  kitchen: {
+    gold: 1800,
+    wood: 10,
+    stone: 8,
+    name: 'Cozinha Completa',
+    description: 'Desbloqueia todas as 20 receitas gourmet na sua Casa da Fazenda!',
+  },
+  expandedBag: {
+    gold: 1400,
+    wood: 6,
+    stone: 6,
+    name: 'Mochila de Couro (+EN)',
+    description: 'Aumenta sua Energia máxima em +25 EN e facilita expedições longas!',
+  },
+  sprinklerWell: {
+    gold: 2200,
+    wood: 12,
+    stone: 12,
+    name: 'Aspersores Automáticos',
+    description: 'Rega automaticamente todas as lavouras plantadas toda manhã e +20 doses no Regador!',
+  },
+  artisanWorkshop: {
+    gold: 2600,
+    wood: 16,
+    stone: 14,
+    name: 'Oficina Artesanal',
+    description: 'Instala Queijeira, Maioneseira, Tear de Lã, Prensa de Geleia e Fornalha na Fazenda!',
+  },
+  greenhouse: {
+    gold: 5500,
+    wood: 24,
+    stone: 20,
+    name: 'Estufa de Cristal (Pomar)',
+    description: 'Libera 24 canteiros protegidos no Pomar para plantar qualquer estação até no Inverno!',
+  },
+  horseStable: {
+    gold: 3200,
+    wood: 18,
+    stone: 10,
+    name: 'Estábulo do Cavalo',
+    description: 'Permite adotar o Cavalo Relâmpago no Rancho e cavalgar 60% mais rápido pelo vale!',
+  },
+  apiary: {
+    gold: 2000,
+    wood: 14,
+    stone: 6,
+    name: 'Apiário de Colmeias',
+    description: 'Ativa colmeias produtivas que geram Mel Puro e Mel Floral a cada amanhecer!',
+  },
+  houseLevel2: {
+    gold: 6800,
+    wood: 30,
+    stone: 25,
+    name: 'Casa Ampliada (2º Nível)',
+    description: 'Restaura 100% da Fadiga ao dormir e prepara a casa para o casamento com a Pena Azul!',
+  },
+} as const;
 
 export const SEASON_META: Record<
   Season,
@@ -22,6 +126,7 @@ export const SEASON_META: Record<
     short: string;
     festivalName: string;
     festivalDesc: string;
+    tvTip: string;
     grassBase: string;
     grassAlt: string;
     grassAccent: string;
@@ -36,12 +141,14 @@ export const SEASON_META: Record<
     short: 'Prim',
     festivalName: 'Festival das Flores',
     festivalDesc: 'A praça se enche de pétalas de cerejeira e boa sorte para a colheita.',
+    tvTip:
+      'Dica Rural: Na Primavera, Nabos crescem em 4 dias e Morangos rebrotam. Explore a Mina do Vale ao norte do Lago para buscar Minério de Cobre!',
     grassBase: '#6ab04c',
     grassAlt: '#5ea142',
     grassAccent: '#86c95f',
     treeLeaf: '#f29cb8',
     treeShadow: '#c7688b',
-    skyTint: 'rgba(255, 240, 220, 0.06)',
+    skyTint: 'rgba(255, 240, 220, 0.05)',
     accentHex: '#e77f9f',
   },
   verao: {
@@ -49,12 +156,14 @@ export const SEASON_META: Record<
     short: 'Ver',
     festivalName: 'Festival dos Fogos',
     festivalDesc: 'Noite quente de celebração com lanternas e amizade na vila.',
+    tvTip:
+      'Dica Rural: No Verão visite a Praia Mineral ao sul da Vila! O Kai prepara pratos tropicais e o mar esconde Atum Azul e Lagosta Real.',
     grassBase: '#4da342',
     grassAlt: '#429438',
     grassAccent: '#71bf54',
     treeLeaf: '#2f8a3d',
     treeShadow: '#1e632b',
-    skyTint: 'rgba(255, 228, 150, 0.09)',
+    skyTint: 'rgba(255, 228, 150, 0.08)',
     accentHex: '#e59a28',
   },
   outono: {
@@ -62,12 +171,14 @@ export const SEASON_META: Record<
     short: 'Out',
     festivalName: 'Festival da Colheita',
     festivalDesc: 'Todos celebram os frutos da terra com sopas aromáticas na praça.',
+    tvTip:
+      'Dica Rural: Batata-Doce é o tesouro do Outono! Guarde ração e cozinhe ensopados antes que a neve do Inverno congele o campo.',
     grassBase: '#b9933c',
     grassAlt: '#a88332',
     grassAccent: '#d3ae52',
     treeLeaf: '#d9632c',
     treeShadow: '#9a3d1c',
-    skyTint: 'rgba(255, 175, 95, 0.11)',
+    skyTint: 'rgba(255, 175, 95, 0.10)',
     accentHex: '#d9632c',
   },
   inverno: {
@@ -75,17 +186,19 @@ export const SEASON_META: Record<
     short: 'Inv',
     festivalName: 'Festival da Neve',
     festivalDesc: 'Bonecos de neve iluminados aquecem o coração de toda a vila.',
+    tvTip:
+      'Dica Rural: No Inverno a Mina do Vale continua aquecida! Extraia Prata, Ouro e Diamantes, cuide das Ovelhas e pesque no mar.',
     grassBase: '#dce9f2',
     grassAlt: '#cadbe8',
     grassAccent: '#f2f8fc',
     treeLeaf: '#9ebdd4',
     treeShadow: '#6d8ca6',
-    skyTint: 'rgba(180, 215, 255, 0.12)',
+    skyTint: 'rgba(180, 215, 255, 0.11)',
     accentHex: '#5b9bd5',
   },
 };
 
-export const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const WEEKDAYS_PT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 export const TOOL_DEFS: Record<
   ToolId,
@@ -96,35 +209,35 @@ export const TOOL_DEFS: Record<
     name: 'Mãos',
     shortName: 'Mãos',
     key: '1',
-    hint: 'Colher, conversar, acariciar animais e enviar itens',
+    hint: 'Colher, conversar, cuidar dos animais, abrir correio, missões e enviar itens',
   },
   enxada: {
     id: 'enxada',
-    name: 'Enxada',
+    name: 'Enxada / Picareta',
     shortName: 'Enxada',
     key: '2',
-    hint: 'Ara o solo da fazenda para plantar sementes',
+    hint: 'Ara o solo, quebra pedras no campo e extrai minérios preciosos na Mina do Vale',
   },
   regador: {
     id: 'regador',
     name: 'Regador',
     shortName: 'Regador',
     key: '3',
-    hint: 'Rega plantações e recarrega no lago da fazenda',
+    hint: 'Rega plantações e recarrega no Poço da Fazenda ou nos lagos',
   },
   foice: {
     id: 'foice',
-    name: 'Foice',
+    name: 'Foice / Tesoura',
     shortName: 'Foice',
     key: '4',
-    hint: 'Limpa mato e ervas daninhas do terreno',
+    hint: 'Corta mato, galhos secos (+Madeira), plantas murchas e tosquia Ovelhas',
   },
   vara: {
     id: 'vara',
     name: 'Vara de Pesca',
     shortName: 'Pesca',
     key: '5',
-    hint: 'Pesque peixes relaxando na beira do lago',
+    hint: 'Pesque no lago da fazenda, no Lago da Montanha ou no pier da Praia Mineral',
   },
 };
 
@@ -134,10 +247,10 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_nabo',
     name: 'Nabo',
     season: 'primavera',
-    daysToGrow: 3,
-    sellPrice: 65,
-    seedPrice: 25,
-    staminaRestore: 14,
+    daysToGrow: 4,
+    sellPrice: 60,
+    seedPrice: 35,
+    staminaRestore: 12,
     color: '#fdf9f2',
     accentColor: '#c97fb6',
   },
@@ -146,10 +259,10 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_batata',
     name: 'Batata',
     season: 'primavera',
-    daysToGrow: 5,
-    sellPrice: 110,
-    seedPrice: 40,
-    staminaRestore: 18,
+    daysToGrow: 7,
+    sellPrice: 105,
+    seedPrice: 55,
+    staminaRestore: 16,
     color: '#d4a36a',
     accentColor: '#9b6b38',
   },
@@ -158,11 +271,11 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_morango',
     name: 'Morango',
     season: 'primavera',
-    daysToGrow: 6,
-    regrowDays: 3,
-    sellPrice: 130,
-    seedPrice: 80,
-    staminaRestore: 22,
+    daysToGrow: 9,
+    regrowDays: 4,
+    sellPrice: 95,
+    seedPrice: 130,
+    staminaRestore: 20,
     color: '#e53946',
     accentColor: '#48a14d',
   },
@@ -171,11 +284,11 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_milho',
     name: 'Milho',
     season: 'verao',
-    daysToGrow: 6,
-    regrowDays: 3,
-    sellPrice: 125,
-    seedPrice: 70,
-    staminaRestore: 20,
+    daysToGrow: 12,
+    regrowDays: 4,
+    sellPrice: 105,
+    seedPrice: 120,
+    staminaRestore: 18,
     color: '#f4c842',
     accentColor: '#4c9e3f',
   },
@@ -184,11 +297,11 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_tomate',
     name: 'Tomate',
     season: 'verao',
-    daysToGrow: 5,
+    daysToGrow: 9,
     regrowDays: 3,
-    sellPrice: 105,
-    seedPrice: 60,
-    staminaRestore: 18,
+    sellPrice: 85,
+    seedPrice: 95,
+    staminaRestore: 16,
     color: '#e44235',
     accentColor: '#3d8b37',
   },
@@ -197,10 +310,11 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_abacaxi',
     name: 'Abacaxi',
     season: 'verao',
-    daysToGrow: 8,
-    sellPrice: 280,
-    seedPrice: 120,
-    staminaRestore: 30,
+    daysToGrow: 18,
+    regrowDays: 5,
+    sellPrice: 380,
+    seedPrice: 300,
+    staminaRestore: 28,
     color: '#f0b12b',
     accentColor: '#2d8c46',
   },
@@ -209,10 +323,10 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_cenoura',
     name: 'Cenoura',
     season: 'outono',
-    daysToGrow: 4,
-    sellPrice: 115,
-    seedPrice: 45,
-    staminaRestore: 18,
+    daysToGrow: 7,
+    sellPrice: 120,
+    seedPrice: 65,
+    staminaRestore: 16,
     color: '#eb7a26',
     accentColor: '#459c3b',
   },
@@ -221,11 +335,11 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_inhame',
     name: 'Batata-Doce',
     season: 'outono',
-    daysToGrow: 4,
-    regrowDays: 2,
-    sellPrice: 120,
-    seedPrice: 75,
-    staminaRestore: 22,
+    daysToGrow: 6,
+    regrowDays: 3,
+    sellPrice: 100,
+    seedPrice: 140,
+    staminaRestore: 20,
     color: '#9b4a76',
     accentColor: '#6b2c52',
   },
@@ -234,13 +348,61 @@ export const CROPS: Record<string, CropDef> = {
     seedId: 'semente_pimentao',
     name: 'Pimentão',
     season: 'outono',
-    daysToGrow: 5,
+    daysToGrow: 8,
     regrowDays: 3,
-    sellPrice: 135,
-    seedPrice: 80,
-    staminaRestore: 20,
+    sellPrice: 95,
+    seedPrice: 110,
+    staminaRestore: 18,
     color: '#3aa346',
     accentColor: '#d9483b',
+  },
+  repolho: {
+    id: 'repolho',
+    seedId: 'semente_repolho',
+    name: 'Repolho Real',
+    season: 'primavera',
+    daysToGrow: 12,
+    sellPrice: 260,
+    seedPrice: 140,
+    staminaRestore: 24,
+    color: '#52b758',
+    accentColor: '#b7f0a8',
+  },
+  melancia: {
+    id: 'melancia',
+    seedId: 'semente_melancia',
+    name: 'Melancia Doce',
+    season: 'verao',
+    daysToGrow: 11,
+    sellPrice: 290,
+    seedPrice: 160,
+    staminaRestore: 28,
+    color: '#2e8b47',
+    accentColor: '#f24b5c',
+  },
+  abobora: {
+    id: 'abobora',
+    seedId: 'semente_abobora',
+    name: 'Abóbora Gigante',
+    season: 'outono',
+    daysToGrow: 12,
+    sellPrice: 320,
+    seedPrice: 180,
+    staminaRestore: 26,
+    color: '#e87822',
+    accentColor: '#4c7a2d',
+  },
+  flor_neve: {
+    id: 'flor_neve',
+    seedId: 'semente_flor_neve',
+    name: 'Flor de Neve',
+    season: 'inverno',
+    daysToGrow: 8,
+    sellPrice: 240,
+    seedPrice: 110,
+    staminaRestore: 22,
+    color: '#88d4f7',
+    accentColor: '#ffffff',
   },
 };
 
@@ -252,9 +414,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'primavera',
     cropId: 'nabo',
-    buyPrice: 25,
-    sellPrice: 12,
-    description: 'Cresce rápido na Primavera (3 dias). Ideal para começar!',
+    buyPrice: 35,
+    sellPrice: 15,
+    description: 'Cresce em 4 dias na Primavera. Raiz clássica para começar.',
     color: '#e8d7b8',
     accentColor: '#c97fb6',
   },
@@ -265,9 +427,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'primavera',
     cropId: 'batata',
-    buyPrice: 40,
-    sellPrice: 20,
-    description: 'Colheita farta da Primavera (5 dias).',
+    buyPrice: 55,
+    sellPrice: 25,
+    description: 'Cresce em 7 dias na Primavera. Bom retorno e sabor marcante.',
     color: '#e8d7b8',
     accentColor: '#c68a4b',
   },
@@ -278,9 +440,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'primavera',
     cropId: 'morango',
-    buyPrice: 80,
-    sellPrice: 40,
-    description: 'Frutifica várias vezes na Primavera (6 dias + rebrota em 3).',
+    buyPrice: 130,
+    sellPrice: 60,
+    description: 'Leva 9 dias e rebrota a cada 4 dias durante toda a Primavera.',
     color: '#e8d7b8',
     accentColor: '#e53946',
   },
@@ -291,9 +453,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'verao',
     cropId: 'milho',
-    buyPrice: 70,
-    sellPrice: 35,
-    description: 'Clássico do Verão! Produz várias colheitas.',
+    buyPrice: 120,
+    sellPrice: 55,
+    description: 'Leva 12 dias no Verão e produz novas espigas a cada 4 dias.',
     color: '#e8d7b8',
     accentColor: '#f4c842',
   },
@@ -304,9 +466,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'verao',
     cropId: 'tomate',
-    buyPrice: 60,
-    sellPrice: 30,
-    description: 'Cresce em 5 dias no Verão e volta a dar frutos.',
+    buyPrice: 95,
+    sellPrice: 45,
+    description: 'Cresce em 9 dias no Verão e rebrota a cada 3 dias.',
     color: '#e8d7b8',
     accentColor: '#e44235',
   },
@@ -317,9 +479,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'verao',
     cropId: 'abacaxi',
-    buyPrice: 120,
-    sellPrice: 60,
-    description: 'Fruta valiosa do Verão (8 dias). Excelente lucro!',
+    buyPrice: 300,
+    sellPrice: 140,
+    description: 'Cultivo nobre do Verão (18 dias + rebrota em 5). Altíssimo valor!',
     color: '#e8d7b8',
     accentColor: '#f0b12b',
   },
@@ -330,9 +492,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'outono',
     cropId: 'cenoura',
-    buyPrice: 45,
-    sellPrice: 22,
-    description: 'Cresce em 4 dias no Outono. Doce e crocante.',
+    buyPrice: 65,
+    sellPrice: 30,
+    description: 'Cresce em 7 dias no Outono. Doce e nutritiva.',
     color: '#e8d7b8',
     accentColor: '#eb7a26',
   },
@@ -343,9 +505,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'outono',
     cropId: 'inhame',
-    buyPrice: 75,
-    sellPrice: 37,
-    description: 'Rebrota a cada 2 dias no Outono! Muito lucrativa.',
+    buyPrice: 140,
+    sellPrice: 65,
+    description: 'Cresce em 6 dias e rebrota a cada 3 dias no Outono.',
     color: '#e8d7b8',
     accentColor: '#9b4a76',
   },
@@ -356,9 +518,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     category: 'seed',
     season: 'outono',
     cropId: 'pimentao',
-    buyPrice: 80,
-    sellPrice: 40,
-    description: 'Colheita contínua no Outono (5 dias + rebrota em 3).',
+    buyPrice: 110,
+    sellPrice: 50,
+    description: 'Colheita contínua no Outono (8 dias + rebrota em 3).',
     color: '#e8d7b8',
     accentColor: '#3aa346',
   },
@@ -367,8 +529,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Nabo Fresco',
     shortName: 'Nabo',
     category: 'crop',
-    sellPrice: 65,
-    staminaRestore: 14,
+    sellPrice: 60,
+    staminaRestore: 12,
+    fatigueRestore: 4,
     description: 'Crocante e recém-colhido da terra.',
     color: '#fdf9f2',
     accentColor: '#c97fb6',
@@ -378,8 +541,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Batata Dourada',
     shortName: 'Batata',
     category: 'crop',
-    sellPrice: 110,
-    staminaRestore: 18,
+    sellPrice: 105,
+    staminaRestore: 16,
+    fatigueRestore: 6,
     description: 'Saborosa e muito apreciada na vila.',
     color: '#d4a36a',
     accentColor: '#9b6b38',
@@ -389,8 +553,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Morango Doce',
     shortName: 'Morango',
     category: 'crop',
-    sellPrice: 130,
-    staminaRestore: 22,
+    sellPrice: 95,
+    staminaRestore: 20,
+    fatigueRestore: 8,
     description: 'Aroma irresistível da Primavera.',
     color: '#e53946',
     accentColor: '#48a14d',
@@ -400,8 +565,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Espiga de Milho',
     shortName: 'Milho',
     category: 'crop',
-    sellPrice: 125,
-    staminaRestore: 20,
+    sellPrice: 105,
+    staminaRestore: 18,
+    fatigueRestore: 7,
     description: 'Grãos dourados maturados ao sol de Verão.',
     color: '#f4c842',
     accentColor: '#4c9e3f',
@@ -411,8 +577,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Tomate Vermelho',
     shortName: 'Tomate',
     category: 'crop',
-    sellPrice: 105,
-    staminaRestore: 18,
+    sellPrice: 85,
+    staminaRestore: 16,
+    fatigueRestore: 6,
     description: 'Suculento e brilhante.',
     color: '#e44235',
     accentColor: '#3d8b37',
@@ -422,8 +589,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Abacaxi Tropical',
     shortName: 'Abacaxi',
     category: 'crop',
-    sellPrice: 280,
-    staminaRestore: 30,
+    sellPrice: 380,
+    staminaRestore: 28,
+    fatigueRestore: 12,
     description: 'O tesouro doce do Verão.',
     color: '#f0b12b',
     accentColor: '#2d8c46',
@@ -433,8 +601,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Cenoura do Campo',
     shortName: 'Cenoura',
     category: 'crop',
-    sellPrice: 115,
-    staminaRestore: 18,
+    sellPrice: 120,
+    staminaRestore: 16,
+    fatigueRestore: 7,
     description: 'Raiz doce colhida no Outono.',
     color: '#eb7a26',
     accentColor: '#459c3b',
@@ -444,8 +613,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Batata-Doce',
     shortName: 'B-Doce',
     category: 'crop',
-    sellPrice: 120,
-    staminaRestore: 22,
+    sellPrice: 100,
+    staminaRestore: 20,
+    fatigueRestore: 8,
     description: 'Perfeita para assar em noites frescas de Outono.',
     color: '#9b4a76',
     accentColor: '#6b2c52',
@@ -455,8 +625,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Pimentão Verde',
     shortName: 'Pimentão',
     category: 'crop',
-    sellPrice: 135,
-    staminaRestore: 20,
+    sellPrice: 95,
+    staminaRestore: 18,
+    fatigueRestore: 7,
     description: 'Fresco e aromático.',
     color: '#3aa346',
     accentColor: '#d9483b',
@@ -466,30 +637,77 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Ovo Caipira',
     shortName: 'Ovo',
     category: 'animal',
-    sellPrice: 75,
-    staminaRestore: 20,
-    description: 'Posto esta manhã pelas galinhas felizes da fazenda.',
+    sellPrice: 55,
+    staminaRestore: 16,
+    fatigueRestore: 6,
+    description: 'Posto por uma galinha bem alimentada e cuidada.',
     color: '#fff9eb',
     accentColor: '#e2b857',
+  },
+  ovo_dourado: {
+    id: 'ovo_dourado',
+    name: 'Ovo Dourado (S)',
+    shortName: 'Ovo Ouro',
+    category: 'animal',
+    sellPrice: 150,
+    staminaRestore: 28,
+    fatigueRestore: 15,
+    description: 'Raríssimo! Produzido por galinhas com 6+ corações de afeto.',
+    color: '#ffe27a',
+    accentColor: '#c9881c',
   },
   leite: {
     id: 'leite',
     name: 'Leite Fresco',
     shortName: 'Leite',
     category: 'animal',
-    sellPrice: 135,
-    staminaRestore: 28,
-    description: 'Cremoso e nutritivo, direto da vaca Mimosa.',
+    sellPrice: 110,
+    staminaRestore: 24,
+    fatigueRestore: 10,
+    description: 'Cremoso e nutritivo, direto do estábulo.',
     color: '#ffffff',
     accentColor: '#6bb7e5',
+  },
+  leite_dourado: {
+    id: 'leite_dourado',
+    name: 'Leite Dourado (S)',
+    shortName: 'Leite Ouro',
+    category: 'animal',
+    sellPrice: 280,
+    staminaRestore: 40,
+    fatigueRestore: 22,
+    description: 'Qualidade lendária de vacas muito amadas (6+ corações).',
+    color: '#fff3c4',
+    accentColor: '#d99c26',
+  },
+  la: {
+    id: 'la',
+    name: 'Lã Macia',
+    shortName: 'Lã',
+    category: 'animal',
+    sellPrice: 220,
+    description: 'Tosquiada de uma ovelha feliz. Vale um ótimo preço na Caixa de Envio!',
+    color: '#f8f5ee',
+    accentColor: '#d4c9b8',
+  },
+  la_dourada: {
+    id: 'la_dourada',
+    name: 'Lã Dourada (S)',
+    shortName: 'Lã Ouro',
+    category: 'animal',
+    sellPrice: 460,
+    description: 'Fios reluzentes de ovelhas com 6+ corações de carinho!',
+    color: '#ffea94',
+    accentColor: '#d1981d',
   },
   peixe_rio: {
     id: 'peixe_rio',
     name: 'Peixe do Lago',
     shortName: 'Peixe',
     category: 'fish',
-    sellPrice: 95,
-    staminaRestore: 18,
+    sellPrice: 65,
+    staminaRestore: 15,
+    fatigueRestore: 5,
     description: 'Pescado nas águas calmas do vale.',
     color: '#4e9bd4',
     accentColor: '#b7dff8',
@@ -499,19 +717,45 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Truta Dourada',
     shortName: 'Truta',
     category: 'fish',
-    sellPrice: 240,
-    staminaRestore: 32,
-    description: 'Peixe raro que brilha como o pôr do sol.',
+    sellPrice: 210,
+    staminaRestore: 28,
+    fatigueRestore: 14,
+    description: 'Peixe raro que brilha como o pôr do sol no Lago da Montanha.',
     color: '#f2b830',
     accentColor: '#fff0a8',
+  },
+  atum_azul: {
+    id: 'atum_azul',
+    name: 'Atum Azul',
+    shortName: 'Atum',
+    category: 'fish',
+    sellPrice: 165,
+    staminaRestore: 24,
+    fatigueRestore: 10,
+    description: 'Peixe vigoroso pescado no pier da Praia Mineral.',
+    color: '#2563a6',
+    accentColor: '#8cd3ff',
+  },
+  lagosta_real: {
+    id: 'lagosta_real',
+    name: 'Lagosta Real',
+    shortName: 'Lagosta',
+    category: 'fish',
+    sellPrice: 340,
+    staminaRestore: 36,
+    fatigueRestore: 18,
+    description: 'Tesouro raro das ondas profundas da Praia Mineral!',
+    color: '#d93d32',
+    accentColor: '#ff9b70',
   },
   flor_lua: {
     id: 'flor_lua',
     name: 'Flor da Lua',
     shortName: 'Flor',
     category: 'forage',
-    sellPrice: 45,
-    staminaRestore: 8,
+    sellPrice: 30,
+    staminaRestore: 6,
+    fatigueRestore: 4,
     description: 'Flor silvestre perfumada. Ótimo presente para moradores!',
     color: '#ffd659',
     accentColor: '#fff5c2',
@@ -521,23 +765,769 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: 'Erva Revigorante',
     shortName: 'Erva',
     category: 'forage',
-    buyPrice: 55,
-    sellPrice: 35,
-    staminaRestore: 38,
-    description: 'Restaura bastante energia durante o trabalho no campo.',
+    buyPrice: 70,
+    sellPrice: 30,
+    staminaRestore: 32,
+    fatigueRestore: 25,
+    description: 'Alivia a fadiga e recupera bastante energia no campo.',
     color: '#3ea8d8',
     accentColor: '#98e2ff',
+  },
+  concha_mar: {
+    id: 'concha_mar',
+    name: 'Concha do Mar',
+    shortName: 'Concha',
+    category: 'forage',
+    sellPrice: 55,
+    description: 'Encontrada nas areias da Praia Mineral. Guarda o som das ondas.',
+    color: '#f7c5d3',
+    accentColor: '#fff0f5',
+  },
+  estrela_mar: {
+    id: 'estrela_mar',
+    name: 'Estrela-do-Mar',
+    shortName: 'Estrela',
+    category: 'forage',
+    sellPrice: 95,
+    description: 'Estrela coral brilhante trazida pela maré da Praia Mineral.',
+    color: '#f2784b',
+    accentColor: '#ffd4a3',
   },
   racao: {
     id: 'racao',
     name: 'Ração de Fazenda',
     shortName: 'Ração',
     category: 'supply',
-    buyPrice: 20,
+    buyPrice: 25,
     sellPrice: 10,
-    description: 'Alimente galinhas e vacas para aumentar afeto e produção.',
+    description: 'Essencial! Animais só produzem no dia seguinte se forem alimentados.',
     color: '#d4a652',
     accentColor: '#8d5b24',
+  },
+  madeira: {
+    id: 'madeira',
+    name: 'Madeira de Campo',
+    shortName: 'Madeira',
+    category: 'material',
+    sellPrice: 12,
+    description: 'Coletada ao cortar galhos secos. Usada na Forja e em melhorias da casa.',
+    color: '#a86b3a',
+    accentColor: '#693c19',
+  },
+  pedra: {
+    id: 'pedra',
+    name: 'Pedra Mineral',
+    shortName: 'Pedra',
+    category: 'material',
+    sellPrice: 15,
+    description: 'Coletada ao limpar pedras no campo ou na Mina.',
+    color: '#9aa0a6',
+    accentColor: '#5c636a',
+  },
+  minerio_cobre: {
+    id: 'minerio_cobre',
+    name: 'Minério de Cobre',
+    shortName: 'Cobre',
+    category: 'ore',
+    sellPrice: 45,
+    description: 'Extraído na Mina do Vale. Usado por Saibara para forjar ferramentas de Cobre.',
+    color: '#d4743b',
+    accentColor: '#f5b27f',
+  },
+  minerio_prata: {
+    id: 'minerio_prata',
+    name: 'Minério de Prata',
+    shortName: 'Prata',
+    category: 'ore',
+    sellPrice: 95,
+    description: 'Minério brilhante da Mina do Vale. Essencial para ferramentas de Prata!',
+    color: '#b8c4cf',
+    accentColor: '#eef5fa',
+  },
+  minerio_ouro: {
+    id: 'minerio_ouro',
+    name: 'Minério de Ouro',
+    shortName: 'Ouro',
+    category: 'ore',
+    sellPrice: 185,
+    description: 'Veio dourado raro da Mina do Vale. Forja ferramentas de Ouro!',
+    color: '#f2be22',
+    accentColor: '#fff2a6',
+  },
+  diamante: {
+    id: 'diamante',
+    name: 'Diamante do Vale',
+    shortName: 'Diamante',
+    category: 'ore',
+    sellPrice: 600,
+    description: 'Gema raríssima encontrada nas profundezas da Mina do Vale!',
+    color: '#63d8f2',
+    accentColor: '#e0fbff',
+  },
+  sopa_nabo: {
+    id: 'sopa_nabo',
+    name: 'Sopa de Nabo',
+    shortName: 'Sopa Nabo',
+    category: 'dish',
+    sellPrice: 110,
+    staminaRestore: 38,
+    fatigueRestore: 22,
+    description: 'Prato caseiro reconfortante feito na Cozinha da Fazenda.',
+    color: '#f7ead0',
+    accentColor: '#8bc34a',
+  },
+  omelete_caipira: {
+    id: 'omelete_caipira',
+    name: 'Omelete Caipira',
+    shortName: 'Omelete',
+    category: 'dish',
+    sellPrice: 120,
+    staminaRestore: 42,
+    fatigueRestore: 25,
+    description: 'Fofinho e nutritivo. A Ann adora quando sente esse cheirinho!',
+    color: '#ffd147',
+    accentColor: '#e67e22',
+  },
+  batata_assada: {
+    id: 'batata_assada',
+    name: 'Batata Assada',
+    shortName: 'Batata Ass.',
+    category: 'dish',
+    sellPrice: 160,
+    staminaRestore: 48,
+    fatigueRestore: 28,
+    description: 'Quentinha e dourada, perfeita para longos dias na lavoura.',
+    color: '#c98842',
+    accentColor: '#ffe082',
+  },
+  vitamina_morango: {
+    id: 'vitamina_morango',
+    name: 'Vitamina de Morango',
+    shortName: 'Vitamina',
+    category: 'dish',
+    sellPrice: 270,
+    staminaRestore: 65,
+    fatigueRestore: 40,
+    description: 'Bebida cremosa de Morango com Leite Fresco.',
+    color: '#ff7b9c',
+    accentColor: '#fff5f7',
+  },
+  peixe_grelhado: {
+    id: 'peixe_grelhado',
+    name: 'Peixe Grelhado',
+    shortName: 'P. Grelhado',
+    category: 'dish',
+    sellPrice: 135,
+    staminaRestore: 44,
+    fatigueRestore: 24,
+    description: 'Douradinho na brasa, ótimo para repor forças na Mina.',
+    color: '#c9793b',
+    accentColor: '#f5d08a',
+  },
+  torta_abacaxi: {
+    id: 'torta_abacaxi',
+    name: 'Torta de Abacaxi',
+    shortName: 'Torta Abac.',
+    category: 'dish',
+    sellPrice: 540,
+    staminaRestore: 80,
+    fatigueRestore: 50,
+    description: 'Doce tropical refinado que vale uma fortuna na Vila!',
+    color: '#f5be36',
+    accentColor: '#9c5a1b',
+  },
+  ensopado_outono: {
+    id: 'ensopado_outono',
+    name: 'Ensopado de Outono',
+    shortName: 'Ensopado',
+    category: 'dish',
+    sellPrice: 290,
+    staminaRestore: 70,
+    fatigueRestore: 45,
+    description: 'Prato quente de Cenoura e Batata-Doce.',
+    color: '#d96b27',
+    accentColor: '#ffcf70',
+  },
+  leite_ervas: {
+    id: 'leite_ervas',
+    name: 'Leite com Ervas',
+    shortName: 'Leite Erva',
+    category: 'dish',
+    sellPrice: 195,
+    staminaRestore: 60,
+    fatigueRestore: 55,
+    description: 'Receita restauradora que espanta quase toda a fadiga!',
+    color: '#b8ebd0',
+    accentColor: '#ffffff',
+  },
+  sashimi_fresco: {
+    id: 'sashimi_fresco',
+    name: 'Sashimi do Oceano',
+    shortName: 'Sashimi',
+    category: 'dish',
+    sellPrice: 260,
+    staminaRestore: 55,
+    fatigueRestore: 32,
+    description: 'Fatias frescas de Atum Azul. O prato favorito do Kai!',
+    color: '#e85d68',
+    accentColor: '#ffd4d8',
+  },
+  banquete_vale: {
+    id: 'banquete_vale',
+    name: 'Banquete do Vale',
+    shortName: 'Banquete',
+    category: 'dish',
+    sellPrice: 680,
+    staminaRestore: 125,
+    fatigueRestore: 100,
+    description: 'Obra-prima gastronômica que restaura 100% da Energia e zera a Fadiga!',
+    color: '#f2a922',
+    accentColor: '#e53935',
+  },
+  pena_azul: {
+    id: 'pena_azul',
+    name: 'Pena Azul',
+    shortName: 'Pena Azul',
+    category: 'supply',
+    buyPrice: 1000,
+    sellPrice: 500,
+    description:
+      'Símbolo lendário de compromisso no Vale Mineral. Ofereça a alguém com 5 corações!',
+    color: '#3a90e5',
+    accentColor: '#b5e3ff',
+  },
+  // === NEW v4 SEEDS & CROPS ===
+  semente_repolho: {
+    id: 'semente_repolho',
+    name: 'Semente de Repolho Real',
+    shortName: 'Sem. Repolho',
+    category: 'seed',
+    season: 'primavera',
+    cropId: 'repolho',
+    buyPrice: 140,
+    sellPrice: 65,
+    description: 'Cresce em 12 dias na Primavera. Alto lucro por colheita!',
+    color: '#e8d7b8',
+    accentColor: '#52b758',
+  },
+  semente_melancia: {
+    id: 'semente_melancia',
+    name: 'Semente de Melancia',
+    shortName: 'Sem. Melancia',
+    category: 'seed',
+    season: 'verao',
+    cropId: 'melancia',
+    buyPrice: 160,
+    sellPrice: 75,
+    description: 'Cresce em 11 dias no Verão. Suculenta e refrescante!',
+    color: '#e8d7b8',
+    accentColor: '#f24b5c',
+  },
+  semente_abobora: {
+    id: 'semente_abobora',
+    name: 'Semente de Abóbora',
+    shortName: 'Sem. Abóbora',
+    category: 'seed',
+    season: 'outono',
+    cropId: 'abobora',
+    buyPrice: 180,
+    sellPrice: 85,
+    description: 'Cresce em 12 dias no Outono. Rainha do Festival da Colheita!',
+    color: '#e8d7b8',
+    accentColor: '#e87822',
+  },
+  semente_flor_neve: {
+    id: 'semente_flor_neve',
+    name: 'Semente de Flor de Neve',
+    shortName: 'Sem. Neve',
+    category: 'seed',
+    season: 'inverno',
+    cropId: 'flor_neve',
+    buyPrice: 110,
+    sellPrice: 50,
+    description: 'Rara semente resistente ao gelo! Cresce em 8 dias no Inverno.',
+    color: '#d8eefc',
+    accentColor: '#66c2f5',
+  },
+  repolho: {
+    id: 'repolho',
+    name: 'Repolho Real',
+    shortName: 'Repolho',
+    category: 'crop',
+    season: 'primavera',
+    sellPrice: 260,
+    staminaRestore: 24,
+    fatigueRestore: 10,
+    description: 'Grande repolho crocante cultivado com carinho na Primavera.',
+    color: '#52b758',
+    accentColor: '#b7f0a8',
+  },
+  melancia: {
+    id: 'melancia',
+    name: 'Melancia Doce',
+    shortName: 'Melancia',
+    category: 'crop',
+    season: 'verao',
+    sellPrice: 290,
+    staminaRestore: 28,
+    fatigueRestore: 14,
+    description: 'Fruta gigante e geladinha, adorada pelo Kai na Praia Mineral.',
+    color: '#2e8b47',
+    accentColor: '#f24b5c',
+  },
+  abobora: {
+    id: 'abobora',
+    name: 'Abóbora Gigante',
+    shortName: 'Abóbora',
+    category: 'crop',
+    season: 'outono',
+    sellPrice: 320,
+    staminaRestore: 26,
+    fatigueRestore: 12,
+    description: 'Abóbora dourada de outono perfeita para sopas e prêmios.',
+    color: '#e87822',
+    accentColor: '#4c7a2d',
+  },
+  flor_neve: {
+    id: 'flor_neve',
+    name: 'Flor de Neve',
+    shortName: 'Flor Neve',
+    category: 'crop',
+    season: 'inverno',
+    sellPrice: 240,
+    staminaRestore: 22,
+    fatigueRestore: 16,
+    description: 'Flor cristalina que floresce sob a neve do vale.',
+    color: '#88d4f7',
+    accentColor: '#ffffff',
+  },
+  // === ORCHARD FRUITS & HONEY ===
+  maca: {
+    id: 'maca',
+    name: 'Maçã Vermelha',
+    shortName: 'Maçã',
+    category: 'forage',
+    sellPrice: 115,
+    staminaRestore: 22,
+    fatigueRestore: 10,
+    description: 'Colhida das macieiras do Pomar. Favorita do carpinteiro Gotz!',
+    color: '#d93838',
+    accentColor: '#56a642',
+  },
+  pessego: {
+    id: 'pessego',
+    name: 'Pêssego Dourado',
+    shortName: 'Pêssego',
+    category: 'forage',
+    sellPrice: 145,
+    staminaRestore: 26,
+    fatigueRestore: 12,
+    description: 'Fruta aromática e aveludada dos pessegueiros do Verão.',
+    color: '#f79c65',
+    accentColor: '#f7d17e',
+  },
+  laranja: {
+    id: 'laranja',
+    name: 'Laranja Doce',
+    shortName: 'Laranja',
+    category: 'forage',
+    sellPrice: 130,
+    staminaRestore: 24,
+    fatigueRestore: 12,
+    description: 'Cítrica e vibrante, rende um ótimo Suco de Laranja!',
+    color: '#f28c24',
+    accentColor: '#509e3c',
+  },
+  cereja: {
+    id: 'cereja',
+    name: 'Cereja Silvestre',
+    shortName: 'Cereja',
+    category: 'forage',
+    sellPrice: 125,
+    staminaRestore: 20,
+    fatigueRestore: 10,
+    description: 'Pequenas cerejas rubi das cerejeiras do Pomar na Primavera.',
+    color: '#c92442',
+    accentColor: '#4c9438',
+  },
+  mel_puro: {
+    id: 'mel_puro',
+    name: 'Mel Puro',
+    shortName: 'Mel',
+    category: 'artisan',
+    sellPrice: 150,
+    staminaRestore: 28,
+    fatigueRestore: 18,
+    description: 'Mel dourado das colmeias do Pomar. Os Duendes adoram!',
+    color: '#ebaa21',
+    accentColor: '#fff0a8',
+  },
+  mel_floral: {
+    id: 'mel_floral',
+    name: 'Mel Floral Real',
+    shortName: 'Mel Floral',
+    category: 'artisan',
+    sellPrice: 280,
+    staminaRestore: 42,
+    fatigueRestore: 28,
+    description: 'Mel raro polinizado em flores silvestres, de valor altíssimo.',
+    color: '#f5b82e',
+    accentColor: '#ff9cc2',
+  },
+  // === ARTISAN PROCESSED GOODS ===
+  queijo_artesanal: {
+    id: 'queijo_artesanal',
+    name: 'Queijo Artesanal',
+    shortName: 'Queijo',
+    category: 'artisan',
+    sellPrice: 360,
+    staminaRestore: 44,
+    fatigueRestore: 22,
+    description: 'Produzido na Queijeira da Oficina com leite fresco do estábulo.',
+    color: '#f7cf48',
+    accentColor: '#d9981e',
+  },
+  maionese_caseira: {
+    id: 'maionese_caseira',
+    name: 'Maionese Caseira',
+    shortName: 'Maionese',
+    category: 'artisan',
+    sellPrice: 195,
+    staminaRestore: 28,
+    fatigueRestore: 14,
+    description: 'Cremosa e fresca, feita na Maioneseira com ovos do galinheiro.',
+    color: '#fff4cc',
+    accentColor: '#e8b948',
+  },
+  fio_la: {
+    id: 'fio_la',
+    name: 'Fio de Lã Nobre',
+    shortName: 'Fio de Lã',
+    category: 'artisan',
+    sellPrice: 440,
+    description: 'Lã fiada no Tear da Oficina. Muito valorizada por artesãos!',
+    color: '#f2e8f7',
+    accentColor: '#c97ed9',
+  },
+  geleia_morango: {
+    id: 'geleia_morango',
+    name: 'Geleia Artesanal',
+    shortName: 'Geleia',
+    category: 'artisan',
+    sellPrice: 290,
+    staminaRestore: 40,
+    fatigueRestore: 24,
+    description: 'Conserva doce feita na Prensa de Geleia com frutas frescas.',
+    color: '#d93654',
+    accentColor: '#ffadbc',
+  },
+  cidra_dourada: {
+    id: 'cidra_dourada',
+    name: 'Cidra Dourada',
+    shortName: 'Cidra',
+    category: 'artisan',
+    sellPrice: 310,
+    staminaRestore: 42,
+    fatigueRestore: 26,
+    description: 'Bebida aromática de maçãs prensadas no Pomar.',
+    color: '#e08924',
+    accentColor: '#ffe09e',
+  },
+  barra_cobre: {
+    id: 'barra_cobre',
+    name: 'Barra de Cobre',
+    shortName: 'Bar. Cobre',
+    category: 'artisan',
+    sellPrice: 260,
+    description: 'Minério de Cobre refinado na Fornalha da Oficina.',
+    color: '#d4743b',
+    accentColor: '#f7bc88',
+  },
+  barra_prata: {
+    id: 'barra_prata',
+    name: 'Barra de Prata',
+    shortName: 'Bar. Prata',
+    category: 'artisan',
+    sellPrice: 460,
+    description: 'Prata pura fundida com brilho espelhado.',
+    color: '#c4d2de',
+    accentColor: '#f0f7fc',
+  },
+  barra_ouro: {
+    id: 'barra_ouro',
+    name: 'Barra de Ouro',
+    shortName: 'Bar. Ouro',
+    category: 'artisan',
+    sellPrice: 780,
+    description: 'Lingote de ouro maciço do Vale Mineral!',
+    color: '#f2be22',
+    accentColor: '#fff3a8',
+  },
+  // === NEW FISH & OCEAN TREASURES ===
+  carpa_koi: {
+    id: 'carpa_koi',
+    name: 'Carpa Koi',
+    shortName: 'Carpa Koi',
+    category: 'fish',
+    sellPrice: 210,
+    staminaRestore: 26,
+    fatigueRestore: 10,
+    description: 'Peixe ornamental vibrante do Lago da Deusa.',
+    color: '#f26b38',
+    accentColor: '#ffffff',
+  },
+  salmao_real: {
+    id: 'salmao_real',
+    name: 'Salmão Real',
+    shortName: 'Salmão',
+    category: 'fish',
+    sellPrice: 260,
+    staminaRestore: 32,
+    fatigueRestore: 14,
+    description: 'Salmão nobre das águas correntes do outono e montanha.',
+    color: '#e86f5c',
+    accentColor: '#ffd4c7',
+  },
+  polvo_dourado: {
+    id: 'polvo_dourado',
+    name: 'Polvo Dourado',
+    shortName: 'Polvo',
+    category: 'fish',
+    sellPrice: 390,
+    staminaRestore: 36,
+    fatigueRestore: 16,
+    description: 'Habitante raro e curioso dos recifes da Praia Mineral.',
+    color: '#e89835',
+    accentColor: '#ffe39c',
+  },
+  peixe_lua: {
+    id: 'peixe_lua',
+    name: 'Peixe-Lua Lendário',
+    shortName: 'Peixe-Lua',
+    category: 'fish',
+    sellPrice: 720,
+    staminaRestore: 50,
+    fatigueRestore: 28,
+    description: 'Peixe lendário brilhante! Pode ser doado ao Museu ou vendido por uma fortuna.',
+    color: '#6ec8f5',
+    accentColor: '#fff59d',
+  },
+  // === MUSHROOMS, TRUFFLES, RELICS, FERTILIZER & DEEP GEMS ===
+  cogumelo: {
+    id: 'cogumelo',
+    name: 'Cogumelo Silvestre',
+    shortName: 'Cogumelo',
+    category: 'forage',
+    sellPrice: 95,
+    staminaRestore: 20,
+    fatigueRestore: 12,
+    description: 'Nasce na sombra fresca das árvores do Pomar e Bosque.',
+    color: '#c96f4b',
+    accentColor: '#f7e5c6',
+  },
+  trufa_negra: {
+    id: 'trufa_negra',
+    name: 'Trufa Negra',
+    shortName: 'Trufa',
+    category: 'forage',
+    sellPrice: 480,
+    staminaRestore: 35,
+    fatigueRestore: 22,
+    description: 'Iguaria raríssima escondida no bosque do Pomar! Mary e Ann adoram.',
+    color: '#3b2d29',
+    accentColor: '#8c7264',
+  },
+  fossil_antigo: {
+    id: 'fossil_antigo',
+    name: 'Fóssil Antigo',
+    shortName: 'Fóssil',
+    category: 'relic',
+    sellPrice: 340,
+    description: 'Concha petrificada de eras antigas. Doe para o Museu da Biblioteca da Mary!',
+    color: '#c7b595',
+    accentColor: '#6e5e46',
+  },
+  reliquia_vale: {
+    id: 'reliquia_vale',
+    name: 'Relíquia do Vale',
+    shortName: 'Relíquia',
+    category: 'relic',
+    sellPrice: 520,
+    description: 'Medalhão ancestral dos primeiros fundadores do Vale Mineral. Peça rara do Museu!',
+    color: '#d4a338',
+    accentColor: '#56c7a5',
+  },
+  adubo: {
+    id: 'adubo',
+    name: 'Adubo Orgânico',
+    shortName: 'Adubo',
+    category: 'supply',
+    buyPrice: 40,
+    sellPrice: 15,
+    description: 'Aplique em canteiros arados para elevar a qualidade (★ Prata / ★★ Ouro) e chance de colheita gigante!',
+    color: '#5a8f3b',
+    accentColor: '#d9b566',
+  },
+  minerio_mitril: {
+    id: 'minerio_mitril',
+    name: 'Minério de Mitril',
+    shortName: 'Mitril',
+    category: 'ore',
+    sellPrice: 420,
+    description: 'Metal lendário encontrado no Andar 5 da Mina. Permite forjar ferramentas de Mitril (5 canteiros)!',
+    color: '#48b2e8',
+    accentColor: '#d4f6ff',
+  },
+  quartzo_rosa: {
+    id: 'quartzo_rosa',
+    name: 'Quartzo Rosa',
+    shortName: 'Quartzo',
+    category: 'ore',
+    sellPrice: 280,
+    description: 'Cristal rosado dos andares médios da Mina. Presente romântico e item do Museu!',
+    color: '#f28bb2',
+    accentColor: '#ffe0ec',
+  },
+  ametista: {
+    id: 'ametista',
+    name: 'Ametista Cristalina',
+    shortName: 'Ametista',
+    category: 'ore',
+    sellPrice: 360,
+    description: 'Gema violeta radiante do Andar 4 da Mina. Pode ser doada ao Museu!',
+    color: '#9b5de5',
+    accentColor: '#e2c4ff',
+  },
+  esmeralda: {
+    id: 'esmeralda',
+    name: 'Esmeralda Pura',
+    shortName: 'Esmeralda',
+    category: 'ore',
+    sellPrice: 460,
+    description: 'Pedra preciosa verde-viva das profundezas da caverna.',
+    color: '#2eb872',
+    accentColor: '#a6f5cb',
+  },
+  // === 10 NEW GOURMET DISHES (TOTAL 20) ===
+  torta_maca: {
+    id: 'torta_maca',
+    name: 'Torta de Maçã',
+    shortName: 'Torta Maçã',
+    category: 'dish',
+    sellPrice: 260,
+    staminaRestore: 56,
+    fatigueRestore: 30,
+    description: 'Torta dourada e quentinha feita com Maçãs do Pomar e Ovo.',
+    color: '#d97634',
+    accentColor: '#e53946',
+  },
+  pessego_caramelado: {
+    id: 'pessego_caramelado',
+    name: 'Pêssego Caramelado',
+    shortName: 'Pêss. Caram.',
+    category: 'dish',
+    sellPrice: 290,
+    staminaRestore: 60,
+    fatigueRestore: 34,
+    description: 'Sobremesa delicada de Pêssego Dourado com Mel Puro.',
+    color: '#f29c4b',
+    accentColor: '#fff0a8',
+  },
+  suco_laranja: {
+    id: 'suco_laranja',
+    name: 'Suco de Laranja',
+    shortName: 'Suco Lar.',
+    category: 'dish',
+    sellPrice: 185,
+    staminaRestore: 42,
+    fatigueRestore: 28,
+    description: 'Suco natural geladinho que revigora na hora!',
+    color: '#f5921d',
+    accentColor: '#ffdf85',
+  },
+  cha_mel: {
+    id: 'cha_mel',
+    name: 'Chá de Ervas com Mel',
+    shortName: 'Chá c/ Mel',
+    category: 'dish',
+    sellPrice: 240,
+    staminaRestore: 48,
+    fatigueRestore: 52,
+    description: 'Infusão calmante amada pela Mary. Remove quase toda a fadiga!',
+    color: '#5ea86b',
+    accentColor: '#f5c23b',
+  },
+  risoto_trufa: {
+    id: 'risoto_trufa',
+    name: 'Risoto de Trufa',
+    shortName: 'Risoto Trufa',
+    category: 'dish',
+    sellPrice: 740,
+    staminaRestore: 95,
+    fatigueRestore: 65,
+    description: 'Alta gastronomia com Trufa Negra e Queijo Artesanal!',
+    color: '#e8d5a8',
+    accentColor: '#4f3a32',
+  },
+  sopa_abobora: {
+    id: 'sopa_abobora',
+    name: 'Sopa de Abóbora',
+    shortName: 'Sopa Abób.',
+    category: 'dish',
+    sellPrice: 410,
+    staminaRestore: 72,
+    fatigueRestore: 42,
+    description: 'Creme aveludado de Abóbora Gigante com Leite.',
+    color: '#e87822',
+    accentColor: '#fff0c2',
+  },
+  fondue_queijo: {
+    id: 'fondue_queijo',
+    name: 'Fondue de Queijo',
+    shortName: 'Fondue',
+    category: 'dish',
+    sellPrice: 480,
+    staminaRestore: 80,
+    fatigueRestore: 48,
+    description: 'Clássico acolhedor de Inverno feito com Queijo Artesanal.',
+    color: '#f7d24c',
+    accentColor: '#c96f2d',
+  },
+  salmao_grelhado: {
+    id: 'salmao_grelhado',
+    name: 'Salmão Grelhado',
+    shortName: 'Salmão Gr.',
+    category: 'dish',
+    sellPrice: 350,
+    staminaRestore: 66,
+    fatigueRestore: 36,
+    description: 'Filé suculento de Salmão Real com ervas frescas.',
+    color: '#e86852',
+    accentColor: '#56a642',
+  },
+  salada_melancia: {
+    id: 'salada_melancia',
+    name: 'Salada de Melancia',
+    shortName: 'Sal. Melanc.',
+    category: 'dish',
+    sellPrice: 360,
+    staminaRestore: 68,
+    fatigueRestore: 44,
+    description: 'Refrescante combinação tropical de Melancia Doce e Cereja.',
+    color: '#f24b5c',
+    accentColor: '#48a852',
+  },
+  elixir_dourado: {
+    id: 'elixir_dourado',
+    name: 'Elixir Dourado',
+    shortName: 'Elixir',
+    category: 'dish',
+    sellPrice: 890,
+    staminaRestore: 150,
+    fatigueRestore: 100,
+    description: 'Néctar supremo de Mel Floral, Flor de Neve e Erva Azul! Energia e vigor máximos.',
+    color: '#ffd23f',
+    accentColor: '#90f2ff',
   },
 };
 
@@ -546,42 +1536,45 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     id: 'popuri',
     name: 'Popuri',
     role: 'Criadora de Aves',
+    birthdaySeason: 'verao',
+    birthdayDay: 3,
     hairColor: '#f28eb2',
     outfitColor: '#f7d560',
     accentColor: '#e85d75',
     skinColor: '#fce0c4',
     homeZone: 'village',
-    x: 6,
-    y: 7,
-    lovedItems: ['ovo', 'morango', 'flor_lua'],
-    likedItems: ['nabo', 'leite', 'abacaxi'],
+    x: 12,
+    y: 11,
+    lovedItems: ['ovo', 'ovo_dourado', 'morango', 'vitamina_morango', 'flor_lua'],
+    likedItems: ['nabo', 'leite', 'abacaxi', 'omelete_caipira'],
     bio: 'Cheia de energia e apaixonada pelas galinhas e flores da primavera.',
-    scheduleHint: 'Costuma passear perto da fonte na Praça da Vila.',
+    scheduleHint: 'Passeia perto da grande Fonte na Praça da Vila Mineral.',
     dialogues: {
       primavera: [
-        'Bom dia! As flores estão desabrochando por toda a vila. Como vão as galinhas da sua fazenda?',
-        'Se você acariciar suas galinhas todos os dias, elas botam ovos ainda mais gostosos!',
+        'Bom dia! A praça ficou enorme com os novos jardins de cerejeira. Como vai a galinha Pipoca?',
+        'Lembre-se de dar Ração todo dia para as galinhas e ovelhas! Animais felizes dão produtos Dourados!',
       ],
       verao: [
-        'Ufa, que sol maravilhoso! Nada melhor que um morango gelado ou um abacaxi fresco.',
-        'Adoro ver sua fazenda ficando tão bonita e verde!',
+        'Ufa, que sol maravilhoso! Meu aniversário é dia 3 de Verão — adoro morangos e vitaminas!',
+        'Já foi até a Praia Mineral lá no sul? A brisa do mar é deliciosa!',
       ],
       outono: [
-        'As folhas caindo deixam a praça tão nostálgica... Você já plantou batata-doce?',
+        'As folhas caindo deixam a praça tão nostálgica... Você já testou cozinhar na sua casa?',
         'O cheiro do campo no outono me dá fome na hora!',
       ],
       inverno: [
-        'Brrr! Ainda bem que existe a Fonte Termal perto do lago para esquentar as mãos.',
+        'Brrr! Ainda bem que existe a Fonte Termal perto do lago para tirar a fadiga.',
         'Mesmo na neve, cuidar dos animais deixa o dia quentinho.',
       ],
     },
     festivalDialogue: {
-      primavera: 'Feliz Festival das Flores! Olha quantas pétalas dançando no vento!',
+      primavera: 'Feliz Festival das Flores! Olha quantas pétalas dançando na praça!',
       verao: 'Hoje tem Festival dos Fogos! Vamos celebrar juntos sob as estrelas!',
-      outono: 'Viva o Festival da Colheita! Sua dedicação à fazenda inspira toda a vila!',
+      outono: 'Viva o Festival da Colheita! Sua fazenda gigante está ficando maravilhosa!',
       inverno: 'Feliz Festival da Neve! Fiz um boneco de neve parecido com uma galinha!',
     },
-    rainDialogue: 'Adoro o barulhinho da chuva! Pelo menos você não precisa regar as plantas hoje, né?',
+    rainDialogue:
+      'Adoro o barulhinho da chuva! Mas cuidado: trabalhar muito na chuva aumenta sua fadiga mais depressa!',
     loveGiftReply: 'Uau!! Isso é o que eu mais amo! Muito obrigada, você fez meu dia brilhar!',
     likeGiftReply: 'Que legal, eu gosto bastante disso! Obrigada por lembrar de mim.',
     neutralGiftReply: 'Oh, obrigada pelo presente! Vou guardar com carinho.',
@@ -590,33 +1583,35 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     id: 'elli',
     name: 'Elli',
     role: 'Enfermeira da Vila',
+    birthdaySeason: 'primavera',
+    birthdayDay: 16,
     hairColor: '#7a4b32',
     outfitColor: '#6fa8dc',
     accentColor: '#ffffff',
     skinColor: '#fde2c8',
     homeZone: 'village',
-    x: 13,
-    y: 8,
-    lovedItems: ['leite', 'flor_lua', 'erva_azul'],
-    likedItems: ['nabo', 'morango', 'tomate', 'cenoura'],
-    bio: 'Gentil e atenciosa, cuida da saúde de todos os moradores com um sorriso.',
-    scheduleHint: 'Fica na frente da Praça e perto do jardim central.',
+    x: 6,
+    y: 7,
+    lovedItems: ['leite', 'leite_dourado', 'leite_ervas', 'flor_lua', 'erva_azul'],
+    likedItems: ['nabo', 'morango', 'tomate', 'cenoura', 'sopa_nabo'],
+    bio: 'Gentil e atenciosa, cuida da saúde de todos os moradores na Clínica da Vila.',
+    scheduleHint: 'Fica em frente à Clínica na parte oeste da Vila Mineral.',
     dialogues: {
       primavera: [
-        'Olá! Lembre-se de não trabalhar até ficar sem energia. Coma uma erva ou descanse na cama!',
-        'O ar da primavera faz tão bem para a saúde. Fico feliz em ver você bem!',
+        'Olá! Agora que a fazenda tem tantos canteiros, observe sua Energia e Fadiga para não exagerar!',
+        'Se preparar um Leite com Ervas na cozinha de casa, sua fadiga desaparece rapidinho.',
       ],
       verao: [
-        'No verão o calor cansa mais rápido. Um copo de leite fresco ajuda a repor as forças!',
-        'A Fonte Termal lá no lago faz maravilhas para os músculos cansados.',
+        'No verão o calor cansa mais rápido. Um copo de leite ou uma erva azul faz milagres!',
+        'A Fonte Termal lá no Bosque & Lago é ótima depois de minerar na caverna.',
       ],
       outono: [
-        'O outono traz ventos frescos. Uma sopa de cenoura e batata-doce aquece a alma.',
-        'Você tem cuidado tão bem da terra quanto de si mesmo?',
+        'O outono traz ventos frescos. Um Ensopado de Outono aquece o corpo e a alma.',
+        'Já conferiu o Quadro de Missões na praça? A vila toda gosta de ajudar uns aos outros!',
       ],
       inverno: [
         'Agasalhe-se bem neste inverno! Se sentir cansaço, dê um mergulho na Fonte Termal.',
-        'O inverno é o momento perfeito para pescar, cuidar dos animais e conversar com amigos.',
+        'O inverno é perfeito para cozinhar, minerar com calma e conversar com amigos.',
       ],
     },
     festivalDialogue: {
@@ -625,7 +1620,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       outono: 'O Festival da Colheita está delicioso! Obrigada por trazer tanta vida ao vale.',
       inverno: 'Feliz Festival da Neve! Que o calor da nossa amizade dure o ano inteiro.',
     },
-    rainDialogue: 'Tome cuidado para não pegar friagem na chuva! Uma erva azul sempre ajuda.',
+    rainDialogue:
+      'Tome cuidado para não pegar friagem na chuva! Uma Erva Revigorante reduz bastante a fadiga.',
     loveGiftReply: 'Nossa, você acertou em cheio! Eu simplesmente adoro isso. Muito obrigada!',
     likeGiftReply: 'Que gentileza sua! Muito obrigada, faz bem demais.',
     neutralGiftReply: 'Obrigada por compartilhar comigo!',
@@ -634,29 +1630,31 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     id: 'karen',
     name: 'Karen',
     role: 'Espírito Livre',
+    birthdaySeason: 'outono',
+    birthdayDay: 15,
     hairColor: '#e5c158',
     outfitColor: '#7d5ba6',
     accentColor: '#f2e8cf',
     skinColor: '#fce0c4',
     homeZone: 'lake',
-    x: 9,
-    y: 6,
-    lovedItems: ['batata', 'milho', 'truta_dourada'],
-    likedItems: ['peixe_rio', 'pimentao', 'inhame', 'ovo'],
+    x: 13,
+    y: 12,
+    lovedItems: ['batata', 'batata_assada', 'milho', 'truta_dourada', 'sashimi_fresco'],
+    likedItems: ['peixe_rio', 'pimentao', 'inhame', 'ovo', 'atum_azul'],
     bio: 'Sincera, divertida e apaixonada pela brisa do lago e boas conversas.',
-    scheduleHint: 'Adora contemplar as águas no Bosque & Lago.',
+    scheduleHint: 'Contempla o grande Lago da Montanha no Bosque & Lago.',
     dialogues: {
       primavera: [
-        'Ei! A vista aqui no lago é imbatível, né? Se tiver uma vara de pesca, tenta a sorte!',
-        'Admiro quem tem coragem de recomeçar uma fazenda do zero.',
+        'Ei! A vista aqui no lago é imbatível, né? E ali ao norte tem a entrada da Mina do Vale!',
+        'Admiro quem tem paciência para restaurar um campo tão grande pouco a pouco.',
       ],
       verao: [
         'O verão pede milho assado e pescaria no fim da tarde!',
-        'Ouvi dizer que tem Truta Dourada nadando nessas águas cristalinas.',
+        'Se oferecer uma flor no Altar da Deusa aqui na margem, dizem que ela restaura suas forças!',
       ],
       outono: [
-        'O reflexo das árvores alaranjadas no lago é minha cena favorita do ano.',
-        'Traz uma batata-doce ou pimentão depois, a gente comemora a colheita!',
+        'O reflexo das árvores alaranjadas no lago é minha cena favorita. Meu aniversário é dia 15!',
+        'Traz uma batata assada ou peixe grelhado depois para celebrarmos!',
       ],
       inverno: [
         'Mesmo congelando, a Fonte Termal aqui do lado deixa tudo perfeito.',
@@ -666,10 +1664,11 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     festivalDialogue: {
       primavera: 'Bora comemorar o Festival das Flores! Hoje ninguém trabalha até tarde!',
       verao: 'O reflexo dos fogos no lago hoje vai ser inesquecível!',
-      outono: 'Esse Festival da Colheita está nota dez. Sua fazenda tá voando!',
+      outono: 'Esse Festival da Colheita está nota dez. Sua fazenda está cada dia mais bonita!',
       inverno: 'Festival da Neve com vista pro lago gelado... melhor coisa!',
     },
-    rainDialogue: 'A chuva batendo na água do lago deixa os peixes mais agitados. Ótima hora para pescar!',
+    rainDialogue:
+      'A chuva batendo na água do lago deixa os peixes mais agitados. Ótima hora para pescar!',
     loveGiftReply: 'Ei, isso é incrível! Como sabia que eu amo isso? Valeu mesmo!',
     likeGiftReply: 'Boa escolha! Curti demais, obrigada.',
     neutralGiftReply: 'Valeu pelo gesto, fazendeiro!',
@@ -678,33 +1677,35 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     id: 'jeff',
     name: 'Jeff',
     role: 'Dono do Armazém',
+    birthdaySeason: 'inverno',
+    birthdayDay: 29,
     hairColor: '#9c7853',
     outfitColor: '#4c7a57',
     accentColor: '#f5deb3',
     skinColor: '#f9d8b6',
     homeZone: 'village',
-    x: 10,
-    y: 4,
-    lovedItems: ['tomate', 'cenoura', 'abacaxi'],
-    likedItems: ['nabo', 'batata', 'milho', 'inhame'],
-    bio: 'Administra o Armazém da Vila com sementes frescas de cada estação e ração.',
-    scheduleHint: 'Sempre no balcão do Armazém, ao norte da Praça da Vila.',
+    x: 12,
+    y: 5.4,
+    lovedItems: ['tomate', 'cenoura', 'abacaxi', 'ensopado_outono'],
+    likedItems: ['nabo', 'batata', 'milho', 'inhame', 'sopa_nabo'],
+    bio: 'Administra o Armazém da Vila com sementes, ração, animais e reformas para sua casa.',
+    scheduleHint: 'No Armazém da Vila Mineral de Segunda a Sábado, das 09:00 às 17:00.',
     dialogues: {
       primavera: [
-        'Bem-vindo ao Armazém! Tenho sementes de Nabo, Batata e Morango fresquinhas para a Primavera.',
-        'Dica de amigo: sementes que rebrotam rendem muito ouro ao longo da estação!',
+        'Bem-vindo ao Armazém! Agora também ofereço reformas da Cozinha Completa e Mochila de Couro!',
+        'Passe na aba Rancho quando quiser adotar Galinhas, Ovelhas produtoras de Lã ou Vacas!',
       ],
       verao: [
         'Chegaram as sementes de Verão! Milho, Tomate e o valioso Abacaxi estão no estoque.',
-        'Não esqueça de comprar ração para manter seus animais super felizes.',
+        'Dê uma olhada no Quadro de Missões ali ao lado — vários vizinhos deixaram pedidos com ótimas recompensas!',
       ],
       outono: [
-        'Outono é a melhor estação para lucrar! Batata-doce cresce rápido e rebrota sem parar.',
-        'Sempre que quiser comprar sementes ou vender algo rápido, fale comigo no balcão!',
+        'Outono é a melhor estação para planejar o Inverno! Estoque ração para os animais.',
+        'Sempre que quiser comprar sementes ou vender direto, fale comigo no balcão!',
       ],
       inverno: [
-        'No inverno o solo congela, mas continuo vendendo Ração e Ervas Revigorantes para você.',
-        'Aproveite o inverno para guardar ouro e planejar uma Primavera espetacular!',
+        'No inverno o solo congela, mas continuo vendendo Ração, Ervas e melhorias da fazenda!',
+        'Aproveite o inverno para minerar e planejar uma Primavera espetacular!',
       ],
     },
     festivalDialogue: {
@@ -713,7 +1714,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       outono: 'Feliz Festival da Colheita! Seus produtos são os mais frescos do vale!',
       inverno: 'Feliz Festival da Neve! Obrigado por apoiar o Armazém o ano todo!',
     },
-    rainDialogue: 'Dia de chuva é ótimo para passar no Armazém e abastecer o estoque de sementes.',
+    rainDialogue:
+      'Dia de chuva é ótimo para passar no Armazém e planejar as próximas safras.',
     loveGiftReply: 'Que qualidade extraordinária! Muito obrigado, vou saborear hoje mesmo!',
     likeGiftReply: 'Excelente produto da sua fazenda! Muito obrigado.',
     neutralGiftReply: 'Muito obrigado! Sempre bom conversar com você.',
@@ -722,32 +1724,34 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     id: 'zack',
     name: 'Zack',
     role: 'Coletor da Caixa de Envio',
+    birthdaySeason: 'verao',
+    birthdayDay: 29,
     hairColor: '#543b2a',
     outfitColor: '#b55239',
     accentColor: '#e8c468',
     skinColor: '#eec29a',
     homeZone: 'lake',
-    x: 14,
-    y: 9,
-    lovedItems: ['peixe_rio', 'truta_dourada', 'inhame'],
-    likedItems: ['batata', 'milho', 'abacaxi', 'ovo'],
+    x: 21,
+    y: 13,
+    lovedItems: ['peixe_rio', 'truta_dourada', 'atum_azul', 'lagosta_real', 'inhame'],
+    likedItems: ['batata', 'milho', 'abacaxi', 'ovo', 'peixe_grelhado'],
     bio: 'Recolhe tudo que você coloca na Caixa de Envio e paga em ouro todas as noites.',
-    scheduleHint: 'Descansa perto do pier do Bosque & Lago depois das entregas.',
+    scheduleHint: 'Descansa no Bosque & Lago perto da trilha para a Vila e a Mina.',
     dialogues: {
       primavera: [
-        'Haha! Coloque suas colheitas, ovos e peixes na Caixa de Envio ao lado da sua casa. Eu passo toda noite!',
-        'Quanto mais você envia, mais rápido sua fazenda fica famosa no vale!',
+        'Haha! Coloque colheitas, lã, minérios e peixes na Caixa de Envio. Eu passo toda noite!',
+        'Já usou o Mapa do Vale lá no topo da tela? Ele mostra todas as 5 regiões!',
       ],
       verao: [
         'Verão pesado de trabalho, mas ver o ouro entrar no Resumo do Dia compensa tudo!',
-        'Pescar aqui no lago é meu passatempo favorito.',
+        'Ouvi dizer que a Lagosta Real da Praia Mineral vale mais de 300 G!',
       ],
       outono: [
         'A caixa de envio anda cheia neste outono! Excelente trabalho na lavoura.',
-        'Lembre-se: quando a estação vira no dia 15, as plantas da estação antiga murcham!',
+        'Lembre-se: quando o dia 30 termina, a estação vira e as plantas antigas murcham!',
       ],
       inverno: [
-        'Mesmo no inverno, ovos, leite e peixes rendem uma boa grana na Caixa de Envio!',
+        'Mesmo no inverno, ovos, leite, lã e diamantes da mina rendem uma fortuna!',
         'Firmeza, parceiro! A primavera sempre volta mais forte.',
       ],
     },
@@ -762,9 +1766,250 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     likeGiftReply: 'Opa, boa! Muito obrigado, parceiro!',
     neutralGiftReply: 'Valeu! Agradeço a lembrança.',
   },
+  saibara: {
+    id: 'saibara',
+    name: 'Saibara',
+    role: 'Mestre Ferreiro',
+    birthdaySeason: 'primavera',
+    birthdayDay: 11,
+    hairColor: '#cfd6dc',
+    outfitColor: '#6b4423',
+    accentColor: '#d97736',
+    skinColor: '#e8be96',
+    homeZone: 'village',
+    x: 28,
+    y: 5.5,
+    lovedItems: ['minerio_ouro', 'diamante', 'minerio_prata', 'nabo'],
+    likedItems: ['minerio_cobre', 'pedra', 'sopa_nabo', 'leite'],
+    bio: 'Artesão veterano da Vila Mineral. Forja ferramentas de Cobre, Prata e Ouro com minérios da Mina!',
+    scheduleHint: 'Em frente à Forja do Saibara no canto leste da Vila Mineral.',
+    dialogues: {
+      primavera: [
+        'Hmph! Uma boa ferramenta é a alma do fazendeiro. Entre na Mina do Vale ao norte do lago para conseguir Minério de Cobre!',
+        'Use sua Enxada, Regador e Foice até 100% de prática e traga minérios aqui no meu balcão da Forja!',
+      ],
+      verao: [
+        'O calor da forja não me assusta. Dizem que os veios mais profundos da mina guardam Diamantes!',
+        'Seu avô vinha aqui todo verão afiar a enxada dele. Ele tinha paciência de aço.',
+      ],
+      outono: [
+        'Com ferramentas de Prata e Ouro você ara e rega até 4 canteiros de uma só vez no seu campo gigante!',
+        'Respeite o ferro e a terra, jovem. Nada bom nasce da pressa.',
+      ],
+      inverno: [
+        'Inverno é a estação dos ferreiros e mineradores! Vá até a Mina do Vale todos os dias!',
+        'Se encontrar Minério de Ouro, guarde com cuidado para a melhoria final.',
+      ],
+    },
+    festivalDialogue: {
+      primavera: 'Hmph, até um velho ferreiro sorri no Festival das Flores!',
+      verao: 'Os fogos de artifício lembram as faíscas da minha bigorna!',
+      outono: 'Colheita honesta merece respeito. Parabéns pelo trabalho!',
+      inverno: 'Belo Festival da Neve. Mantenha o fogo do coração aceso!',
+    },
+    rainDialogue: 'A chuva esfria o telhado da forja. Bom dia para minerar na caverna seca!',
+    loveGiftReply: 'Ho-ho! Excelente qualidade! Você tem bom olho, jovem fazendeiro!',
+    likeGiftReply: 'Hmph, muito bom. Agradeço a consideração.',
+    neutralGiftReply: 'Obrigado. Vou guardar na oficina.',
+  },
+  kai: {
+    id: 'kai',
+    name: 'Kai',
+    role: 'Chef da Praia Mineral',
+    birthdaySeason: 'verao',
+    birthdayDay: 22,
+    hairColor: '#3b2416',
+    outfitColor: '#8e3b96',
+    accentColor: '#ffd166',
+    skinColor: '#d99e6c',
+    homeZone: 'beach',
+    x: 24,
+    y: 7.5,
+    lovedItems: ['abacaxi', 'torta_abacaxi', 'milho', 'atum_azul', 'sashimi_fresco'],
+    likedItems: ['tomate', 'lagosta_real', 'peixe_grelhado', 'estrela_mar'],
+    bio: 'Alegre, descontraído e apaixonado pelo mar. Administra a barraca à beira da Praia Mineral.',
+    scheduleHint: 'Sempre junto à sua barraca de praia na Praia Mineral (sul da Vila).',
+    dialogues: {
+      primavera: [
+        'E aí, parceiro! Que bom ver gente nova na Praia Mineral! Experimenta pescar lá na ponta do pier de madeira!',
+        'As marés trazem Conchas e Estrelas-do-Mar fresquinhas na areia toda manhã!',
+      ],
+      verao: [
+        'VERÃO É A MELHOR ÉPOCA DO ANO!! Se plantar Abacaxi e trouxer aqui, vira meu melhor amigo na hora!',
+        'Escuta essa música tropical das ondas... aqui ninguém fica estressado!',
+      ],
+      outono: [
+        'O vento do outono no mar deixa as águas calminhas para pescar Atum Azul e Lagosta Real!',
+        'Se cozinhar um Sashimi na sua cozinha, vai ver como o sabor é incrível!',
+      ],
+      inverno: [
+        'Haha, todo mundo acha que a praia fica fria no inverno, mas eu adoro o som do mar gelado!',
+        'Um Peixe Grelhado quentinho resolve qualquer frio!',
+      ],
+    },
+    festivalDialogue: {
+      primavera: 'Festival das Flores! Até trouxe umas conchas pra decorar a praça!',
+      verao: 'Festival dos Fogos é a minha noite favorita! Vamos aproveitar!',
+      outono: 'Comida boa no Festival da Colheita é comigo mesmo!',
+      inverno: 'Brrr, mas a festa de inverno da vila aquece qualquer um!',
+    },
+    rainDialogue: 'Chuva no mar deixa o peixe grande encostar bem perto do pier! Aproveita!',
+    loveGiftReply: 'NOSSA!! Mandou bem demais!! Isso é simplesmente o meu favorito no mundo!',
+    likeGiftReply: 'Opa, curti muito! Valeu mesmo, parceiro!',
+    neutralGiftReply: 'Valeu pela moral! Aparece sempre aqui na praia!',
+  },
+  ann: {
+    id: 'ann',
+    name: 'Ann',
+    role: 'Cozinheira da Pousada',
+    birthdaySeason: 'verao',
+    birthdayDay: 17,
+    hairColor: '#d9632c',
+    outfitColor: '#4c9956',
+    accentColor: '#fff3c4',
+    skinColor: '#fde0c4',
+    homeZone: 'village',
+    x: 19,
+    y: 6.2,
+    lovedItems: ['omelete_caipira', 'torta_abacaxi', 'banquete_vale', 'morango', 'ovo_dourado'],
+    likedItems: ['ovo', 'leite', 'batata_assada', 'ensopado_outono', 'vitamina_morango'],
+    bio: 'Animada, determinada e apaixonada por culinária caseira na Pousada da Vila Mineral.',
+    scheduleHint: 'Em frente à Pousada da Vila Mineral, entre o Armazém e a Forja.',
+    dialogues: {
+      primavera: [
+        'Oi!! Você já entrou na sua casa para usar a Cozinha? Mesmo antes de reformar, já dá para fazer Sopa de Nabo e Omelete!',
+        'Adoro testar receitas novas! Quando tiver a Cozinha Completa, vai fazer até Banquete do Vale!',
+      ],
+      verao: [
+        'O verão traz frutas tão doces! Meu aniversário é dia 17 de Verão, e eu nunca recuso um prato caseiro!',
+        'Se estiver com a fadiga alta, comer um prato cozinhado recupera muito mais do que vegetais crus!',
+      ],
+      outono: [
+        'Outono é a estação oficial dos ensopados quentinhos na Pousada!',
+        'Sua fazenda enorme está deixando o vale inteiro orgulhoso!',
+      ],
+      inverno: [
+        'No inverno eu passo o dia perto do fogão preparando sopas aromáticas!',
+        'Experimente cozinhar Leite com Ervas antes de explorar a Mina do Vale!',
+      ],
+    },
+    festivalDialogue: {
+      primavera: 'Feliz Festival das Flores! Preparei vários docinhos para a praça!',
+      verao: 'Que noite vibrante no Festival dos Fogos! Vamos festejar!',
+      outono: 'O Festival da Colheita é o meu favorito — comida boa por toda parte!',
+      inverno: 'Feliz Festival da Neve! Chocolate quente e sopas para todo mundo!',
+    },
+    rainDialogue: 'Dia chuvoso combina demais com cozinha quentinha e música animada!',
+    loveGiftReply: 'AI MEU DEUS!! Que delícia!! Você sabe exatamente como conquistar meu estômago e meu coração!',
+    likeGiftReply: 'Mmm, adorei!! Muito obrigada pelo carinho!',
+    neutralGiftReply: 'Obrigada! Muito gentil da sua parte!',
+  },
+  gotz: {
+    id: 'gotz',
+    name: 'Gotz',
+    role: 'Carpinteiro das Colinas',
+    birthdaySeason: 'outono',
+    birthdayDay: 2,
+    hairColor: '#5e3d28',
+    outfitColor: '#3a6b47',
+    accentColor: '#d99a38',
+    skinColor: '#e8bc96',
+    homeZone: 'orchard',
+    x: 24,
+    y: 7,
+    lovedItems: ['maca', 'mel_puro', 'madeira', 'torta_maca', 'cidra_dourada'],
+    likedItems: ['ovo', 'leite', 'batata', 'queijo_artesanal', 'abobora'],
+    bio: 'Mestre carpinteiro de coração gigante. Cuida do Pomar e constrói a Estufa, Estábulo e Oficina da sua fazenda!',
+    scheduleHint: 'Trabalha em frente à sua Cabana de Madeira no Pomar das Colinas.',
+    dialogues: {
+      primavera: [
+        'Ha! Bom te ver no Pomar! Seu avô e eu erguemos estas cercas juntos décadas atrás.',
+        'Junte Madeira e Pedras! Posso construir a Estufa de Cristal, a Oficina Artesanal e o Estábulo do Cavalo!',
+      ],
+      verao: [
+        'Os pessegueiros e laranjeiras carregam rápido no sol quente! Experimente prensar frutas na Oficina!',
+        'Com um Cavalo no Estábulo, você cruza todas as 6 regiões do vale num piscar de olhos!',
+      ],
+      outono: [
+        'O cheiro das maçãs frescas no outono é imbatível! Meu aniversário é dia 2 de Outono.',
+        'Procure cogumelos e trufas negras perto das árvores sombreadas aqui no Pomar!',
+      ],
+      inverno: [
+        'A madeira de inverno é resistente demais! Se construiu a Estufa de Cristal, pode plantar mesmo na neve!',
+        'Tome um gole de Cidra Dourada para espantar o frio das montanhas!',
+      ],
+    },
+    festivalDialogue: {
+      primavera: 'Belo Festival das Flores! As cerejeiras do Pomar também estão lindas!',
+      verao: 'Os fogos iluminando o mar são uma obra de arte da natureza!',
+      outono: 'Festival da Colheita! Vamos celebrar a fartura do nosso vale!',
+      inverno: 'Feliz Festival da Neve! Que o telhado da sua fazenda esteja sempre quentinho!',
+    },
+    rainDialogue: 'A chuva nutre as árvores frutíferas e faz nascer cogumelos no bosque!',
+    loveGiftReply: 'Uau!! Isso sim é presente de respeito! Muito obrigado, amigo!',
+    likeGiftReply: 'Ótima escolha! Vai me dar energia para serrar madeira o dia todo!',
+    neutralGiftReply: 'Obrigado por lembrar deste velho carpinteiro!',
+  },
+  mary: {
+    id: 'mary',
+    name: 'Mary',
+    role: 'Bibliotecária & Curadora',
+    birthdaySeason: 'inverno',
+    birthdayDay: 20,
+    hairColor: '#2c2538',
+    outfitColor: '#9e546e',
+    accentColor: '#f5e2c4',
+    skinColor: '#fde4cc',
+    homeZone: 'village',
+    x: 6,
+    y: 16,
+    lovedItems: ['cha_mel', 'cogumelo', 'trufa_negra', 'flor_lua', 'fossil_antigo', 'reliquia_vale'],
+    likedItems: ['erva_azul', 'mel_floral', 'quartzo_rosa', 'ametista', 'flor_neve'],
+    bio: 'Apaixonada por livros, botânica e história do Vale Mineral. Cuida da Biblioteca e do Museu de Relíquias!',
+    scheduleHint: 'Organiza livros e peças raras na Biblioteca no sudoeste da Vila Mineral.',
+    dialogues: {
+      primavera: [
+        'Olá! A Biblioteca agora abriga o Museu do Vale! Traga fósseis, gemas e peixes lendários para nossa exposição.',
+        'Li no diário antigo que existem 5 Frutas do Poder escondidas por todo o vale!',
+      ],
+      verao: [
+        'Você já desceu até o Andar 5 da Mina do Vale? Dizem que lá brilha o lendário minério de Mitril!',
+        'Um Chá de Ervas com Mel é a melhor companhia para uma tarde de leitura.',
+      ],
+      outono: [
+        'Os registros mostram que os Duendes da Natureza vivem numa cabana escondida no Bosque & Lago!',
+        'Trufas Negras crescem silenciosamente sob as copas do Pomar das Colinas.',
+      ],
+      inverno: [
+        'Meu aniversário é dia 20 de Inverno! Adoro quando a neve deixa a Biblioteca silenciosa e aconchegante.',
+        'Cada relíquia doada ao Museu ajuda a preservar a memória da família do seu avô!',
+      ],
+    },
+    festivalDialogue: {
+      primavera: 'As pétalas da Primavera lembram páginas de poesia voando na praça!',
+      verao: 'Os fogos no céu são mágicos... vou escrever um conto sobre esta noite!',
+      outono: 'A história das colheitas do vale merece um capítulo inteiro na Biblioteca!',
+      inverno: 'Feliz Festival da Neve! Que o novo ano traga grandes descobertas!',
+    },
+    rainDialogue: 'O som da chuva na janela da Biblioteca é perfeito para catalogar fósseis!',
+    loveGiftReply: 'Nossa!! Que maravilha incrível!! Vou guardar isto como um verdadeiro tesouro!',
+    likeGiftReply: 'Que gentileza a sua! Eu gosto muito disso, obrigada!',
+    neutralGiftReply: 'Obrigada pelo presente, é muito gentil da sua parte.',
+  },
 };
 
-export const VILLAGER_LIST: VillagerId[] = ['popuri', 'elli', 'karen', 'jeff', 'zack'];
+export const VILLAGER_LIST: VillagerId[] = [
+  'popuri',
+  'elli',
+  'karen',
+  'jeff',
+  'zack',
+  'saibara',
+  'kai',
+  'ann',
+  'gotz',
+  'mary',
+];
 
 export function getHeartLevel(friendship: number): {
   hearts: number;
@@ -779,262 +2024,631 @@ export function getHeartLevel(friendship: number): {
   return { hearts: 0, label: 'Conhecido', color: '#6e5a4b' };
 }
 
-export function getShopItemsForSeason(season: Season): ItemId[] {
+export function getShopItemsForSeason(season: Season, includeBlueFeather = false): ItemId[] {
   const seasonalSeeds = (Object.values(ITEMS) as ItemDef[])
     .filter((i) => i.category === 'seed' && i.season === season)
     .map((i) => i.id);
-  return [...seasonalSeeds, 'racao', 'erva_azul'];
+  const base: ItemId[] = [...seasonalSeeds, 'adubo', 'racao', 'erva_azul'];
+  if (includeBlueFeather) base.push('pena_azul');
+  return base;
 }
 
-// Map Dimensions: 20 x 14 tiles (320 x 224 virtual pixels — super crisp retro PS1/GBA scale!)
-export const MAP_COLS = 20;
-export const MAP_ROWS = 14;
+export function isShopOpenNow(day: number, minutes: number): { open: boolean; reason?: string } {
+  const isSunday = day % 7 === 0;
+  if (isSunday) {
+    return {
+      open: false,
+      reason: 'O Armazém fecha aos Domingos! Volte de Segunda a Sábado (09:00–17:00).',
+    };
+  }
+  if (minutes < 540 || minutes >= 1020) {
+    return {
+      open: false,
+      reason: 'Fechado agora! Horário de atendimento: 09:00 às 17:00 (Seg–Sáb).',
+    };
+  }
+  return { open: true };
+}
+
+// Vast 32x22 hand-painted worlds (2.5x larger than v2!)
+export const MAP_COLS = 32;
+export const MAP_ROWS = 22;
 
 export type TileKind =
   | 'grass'
   | 'path'
+  | 'sand'
+  | 'pier'
+  | 'cave_floor'
+  | 'cave_wall'
   | 'soil_open'
+  | 'greenhouse_soil'
+  | 'greenhouse_wall'
   | 'water'
   | 'hotspring'
   | 'house_wall'
   | 'house_door'
+  | 'mailbox'
+  | 'farm_board'
+  | 'well'
+  | 'workshop_bench'
+  | 'windmill'
   | 'barn_wall'
   | 'coop_wall'
   | 'shop_wall'
   | 'shop_counter'
+  | 'inn_wall'
+  | 'forge_wall'
+  | 'forge_counter'
+  | 'library_wall'
+  | 'museum_counter'
+  | 'carpenter_wall'
+  | 'carpenter_counter'
+  | 'sprite_hut'
+  | 'mine_ladder'
+  | 'quest_board'
+  | 'goddess_shrine'
+  | 'beach_shack'
   | 'shipping_bin'
   | 'fence'
   | 'tree'
   | 'fountain'
   | 'portal_village'
   | 'portal_farm'
-  | 'portal_lake';
+  | 'portal_lake'
+  | 'portal_mine'
+  | 'portal_beach'
+  | 'portal_orchard';
 
 export interface ZoneMap {
   id: ZoneId;
   name: string;
+  shortName: string;
+  subtitle: string;
+  description: string;
   tiles: TileKind[][];
 }
 
-function buildFarmMap(): ZoneMap {
-  // 20 cols x 14 rows
+function makeBorderedGrid(fill: TileKind, border: TileKind): TileKind[][] {
   const grid: TileKind[][] = Array.from({ length: MAP_ROWS }, () =>
-    Array.from({ length: MAP_COLS }, () => 'grass' as TileKind)
+    Array.from({ length: MAP_COLS }, () => fill)
   );
-
-  // Outer tree border top & left & bottom
   for (let x = 0; x < MAP_COLS; x++) {
-    grid[0][x] = 'tree';
-    grid[MAP_ROWS - 1][x] = 'tree';
+    grid[0][x] = border;
+    grid[MAP_ROWS - 1][x] = border;
   }
   for (let y = 0; y < MAP_ROWS; y++) {
-    grid[y][0] = 'tree';
-    grid[y][MAP_COLS - 1] = 'tree';
+    grid[y][0] = border;
+    grid[y][MAP_COLS - 1] = border;
+  }
+  return grid;
+}
+
+function buildFarmMap(): ZoneMap {
+  const grid = makeBorderedGrid('grass', 'tree');
+
+  // Farmhouse (cols 3..6, rows 2..4), door at (5,4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 3; x <= 6; x++) grid[y][x] = 'house_wall';
+  }
+  grid[4][5] = 'house_door';
+
+  // Classic Farm Mailbox (2,4), Shipping Bin (7,4), Farm Board (8,4), Stone Well (10,4), Workshop Bench (11,4)
+  grid[4][2] = 'mailbox';
+  grid[4][7] = 'shipping_bin';
+  grid[4][8] = 'farm_board';
+  grid[4][10] = 'well';
+  grid[4][11] = 'workshop_bench';
+
+  // Chicken Coop (cols 13..16, rows 2..3)
+  for (let y = 2; y <= 3; y++) {
+    for (let x = 13; x <= 16; x++) grid[y][x] = 'coop_wall';
   }
 
-  // Farmhouse (cols 2..5, rows 1..3) with door at (4,3)
-  for (let y = 1; y <= 3; y++) {
-    for (let x = 2; x <= 5; x++) {
-      grid[y][x] = 'house_wall';
-    }
-  }
-  grid[3][4] = 'house_door';
-
-  // Shipping Bin right next to farmhouse porch at (6, 3)
-  grid[3][6] = 'shipping_bin';
-
-  // Coop (cols 9..11, rows 1..2) & Barn (cols 13..16, rows 1..2)
-  for (let y = 1; y <= 2; y++) {
-    for (let x = 9; x <= 11; x++) grid[y][x] = 'coop_wall';
-    for (let x = 13; x <= 16; x++) grid[y][x] = 'barn_wall';
+  // Spacious Cow & Sheep Barn (cols 18..22, rows 2..3)
+  for (let y = 2; y <= 3; y++) {
+    for (let x = 18; x <= 22; x++) grid[y][x] = 'barn_wall';
   }
 
-  // Open welcoming cobblestone/dirt path from farmhouse door down & east to Village exit
-  // At least 2 tiles wide so player spawns comfortably on open path!
-  for (let x = 2; x <= 18; x++) {
-    grid[4][x] = 'path';
+  // Iconic Spinning Windmill & Silo (cols 25..27, rows 2..4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 25; x <= 27; x++) grid[y][x] = 'windmill';
+  }
+
+  // Grand Farm Roads (rows 5..6 across farm, cols 20..21 vertical avenue to Beach)
+  for (let x = 2; x <= 30; x++) {
     grid[5][x] = 'path';
+    grid[6][x] = 'path';
   }
-  for (let y = 4; y <= 11; y++) {
-    grid[y][11] = 'path';
-    grid[y][12] = 'path';
+  for (let y = 5; y <= 20; y++) {
+    grid[y][20] = 'path';
+    grid[y][21] = 'path';
   }
 
-  // East Portal to Village (rows 4..5, col 19)
-  grid[4][19] = 'portal_village';
-  grid[5][19] = 'portal_village';
+  // North-East trail to Bosque & Lago (cols 28..29, rows 1..5)
+  for (let y = 1; y <= 5; y++) {
+    grid[y][28] = 'path';
+    grid[y][29] = 'path';
+  }
+  grid[0][28] = 'portal_lake';
+  grid[0][29] = 'portal_lake';
 
-  // North-East Portal to Lake (row 0, cols 17..18)
-  grid[0][17] = 'portal_lake';
-  grid[0][18] = 'portal_lake';
-  grid[1][17] = 'path';
-  grid[1][18] = 'path';
-  grid[2][17] = 'path';
-  grid[2][18] = 'path';
-  grid[3][17] = 'path';
-  grid[3][18] = 'path';
+  // East Exit to Vila Mineral
+  grid[5][31] = 'portal_village';
+  grid[6][31] = 'portal_village';
 
-  // Main Fertile Farm Field (cols 2..10, rows 6..11)
-  for (let y = 6; y <= 11; y++) {
-    for (let x = 2; x <= 10; x++) {
+  // South Exit to Praia Mineral
+  grid[21][20] = 'portal_beach';
+  grid[21][21] = 'portal_beach';
+
+  // West Exit to Pomar & Estufa
+  grid[12][0] = 'portal_orchard';
+  grid[13][0] = 'portal_orchard';
+  grid[12][1] = 'path';
+  grid[13][1] = 'path';
+  grid[12][2] = 'path';
+  grid[13][2] = 'path';
+
+  // HUGE Fertile Farm Field (cols 3..18, rows 8..17 = 160 fertile plots!)
+  for (let y = 8; y <= 17; y++) {
+    for (let x = 3; x <= 18; x++) {
       grid[y][x] = 'soil_open';
     }
   }
 
-  // Farm Pond (bottom-right: cols 14..17, rows 9..11) for refilling watering can & fishing!
-  for (let y = 9; y <= 11; y++) {
-    for (let x = 14; x <= 17; x++) {
+  // Scenic Farm Pond (cols 23..28, rows 13..18) + small fishing pier
+  for (let y = 13; y <= 18; y++) {
+    for (let x = 23; x <= 28; x++) {
+      grid[y][x] = 'water';
+    }
+  }
+  grid[15][22] = 'path';
+  grid[16][22] = 'path';
+  grid[15][23] = 'pier';
+  grid[16][23] = 'pier';
+
+  // Decorative Wooden Fences framing the giant field & pasture
+  for (let x = 3; x <= 18; x++) {
+    if (x !== 10 && x !== 11) grid[18][x] = 'fence';
+  }
+  for (let y = 8; y <= 17; y++) {
+    if (y !== 12 && y !== 13) grid[y][2] = 'fence';
+  }
+  // Pasture southern fence
+  for (let x = 23; x <= 29; x++) {
+    if (x !== 26) grid[11][x] = 'fence';
+  }
+
+  return {
+    id: 'farm',
+    name: 'Fazenda do Vale',
+    shortName: 'Fazenda',
+    subtitle: '160 Canteiros · Rancho · Moinho',
+    description: 'Sua ampla fazenda herdada do avô com casa, cozinha, poço, moinho, estábulo, galinheiro e lagoa.',
+    tiles: grid,
+  };
+}
+
+function buildVillageMap(): ZoneMap {
+  const grid = makeBorderedGrid('grass', 'tree');
+
+  // West Portal to Farm
+  grid[5][0] = 'portal_farm';
+  grid[6][0] = 'portal_farm';
+
+  // North-East Portal to Bosque & Lago
+  grid[0][23] = 'portal_lake';
+  grid[0][24] = 'portal_lake';
+
+  // South Portal to Praia Mineral
+  grid[21][15] = 'portal_beach';
+  grid[21][16] = 'portal_beach';
+
+  // Main Boulevards
+  for (let x = 1; x <= 30; x++) {
+    grid[5][x] = 'path';
+    grid[6][x] = 'path';
+  }
+  for (let y = 1; y <= 6; y++) {
+    grid[y][23] = 'path';
+    grid[y][24] = 'path';
+  }
+  for (let y = 6; y <= 20; y++) {
+    grid[y][15] = 'path';
+    grid[y][16] = 'path';
+  }
+
+  // Grand Cobblestone Town Square (cols 7..24, rows 8..16)
+  for (let y = 8; y <= 16; y++) {
+    for (let x = 7; x <= 24; x++) {
+      grid[y][x] = 'path';
+    }
+  }
+  // Connector paths from main road to plaza
+  for (let x = 11; x <= 20; x++) {
+    grid[7][x] = 'path';
+  }
+
+  // 1. Elli's Clinic (cols 3..6, rows 2..4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 3; x <= 6; x++) grid[y][x] = 'house_wall';
+  }
+
+  // Village Quest Board right beside main square at (8, 4)
+  grid[4][8] = 'quest_board';
+
+  // 2. Jeff's General Store (cols 10..14, rows 2..4, counter at 12,4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 10; x <= 14; x++) grid[y][x] = 'shop_wall';
+  }
+  grid[4][12] = 'shop_counter';
+
+  // 3. Ann's Cozy Village Inn (cols 17..21, rows 2..4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 17; x <= 21; x++) grid[y][x] = 'inn_wall';
+  }
+
+  // 4. Saibara's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
+  for (let y = 2; y <= 4; y++) {
+    for (let x = 26; x <= 29; x++) grid[y][x] = 'forge_wall';
+  }
+  grid[4][28] = 'forge_counter';
+
+  // Grand Central Tiered Fountain (cols 15..16, rows 11..12)
+  grid[11][15] = 'fountain';
+  grid[11][16] = 'fountain';
+  grid[12][15] = 'fountain';
+  grid[12][16] = 'fountain';
+
+  // 5. Mary's Village Library & Museum (cols 2..5, rows 15..17, counter at 4,17)
+  for (let y = 15; y <= 17; y++) {
+    for (let x = 2; x <= 5; x++) grid[y][x] = 'library_wall';
+  }
+  grid[17][4] = 'museum_counter';
+  grid[18][4] = 'path';
+  grid[18][5] = 'path';
+  grid[18][6] = 'path';
+  grid[17][6] = 'path';
+
+  // Scenic Park Trees & Fences in south corners
+  grid[18][25] = 'tree';
+  grid[18][26] = 'tree';
+  for (let x = 8; x <= 12; x++) grid[18][x] = 'fence';
+  for (let x = 19; x <= 23; x++) grid[18][x] = 'fence';
+
+  return {
+    id: 'village',
+    name: 'Vila Mineral',
+    shortName: 'Vila',
+    subtitle: 'Armazém · Forja · Pousada · Missões',
+    description: 'Coração acolhedor da comunidade com o Armazém do Jeff, Forja do Saibara, Pousada da Ann, Clínica e Quadro de Missões.',
+    tiles: grid,
+  };
+}
+
+function buildLakeMap(): ZoneMap {
+  const grid = makeBorderedGrid('grass', 'tree');
+
+  // South-West Portal to Farm
+  grid[MAP_ROWS - 1][6] = 'portal_farm';
+  grid[MAP_ROWS - 1][7] = 'portal_farm';
+
+  // South-East Portal to Village
+  grid[MAP_ROWS - 1][24] = 'portal_village';
+  grid[MAP_ROWS - 1][25] = 'portal_village';
+
+  // North-East Cavern Portal to Mina do Vale!
+  grid[0][25] = 'portal_mine';
+  grid[0][26] = 'portal_mine';
+
+  // Winding Forest Trails
+  for (let y = 11; y <= 20; y++) {
+    grid[y][6] = 'path';
+    grid[y][7] = 'path';
+    grid[y][24] = 'path';
+    grid[y][25] = 'path';
+  }
+  for (let x = 6; x <= 26; x++) {
+    grid[11][x] = 'path';
+    grid[12][x] = 'path';
+  }
+  // Trail north to the Mine entrance
+  for (let y = 1; y <= 11; y++) {
+    grid[y][25] = 'path';
+    grid[y][26] = 'path';
+  }
+  // Rock cliff frame around Mine entrance
+  grid[1][24] = 'cave_wall';
+  grid[1][27] = 'cave_wall';
+  grid[2][24] = 'cave_wall';
+  grid[2][27] = 'cave_wall';
+
+  // Huge Mountain Lake (cols 9..22, rows 2..9)
+  for (let y = 2; y <= 9; y++) {
+    for (let x = 9; x <= 22; x++) {
+      grid[y][x] = 'water';
+    }
+  }
+  // Wooden Fishing Pier reaching into the Lake
+  grid[9][15] = 'pier';
+  grid[9][16] = 'pier';
+  grid[10][15] = 'path';
+  grid[10][16] = 'path';
+
+  // Harvest Goddess Shrine at (11, 10) right on the lakeside
+  grid[10][11] = 'goddess_shrine';
+
+  // Large Steaming Mountain Hot Spring (cols 3..6, rows 4..7)
+  for (let y = 4; y <= 7; y++) {
+    for (let x = 3; x <= 6; x++) {
+      grid[y][x] = 'hotspring';
+    }
+  }
+  for (let y = 8; y <= 11; y++) {
+    grid[y][4] = 'path';
+    grid[y][5] = 'path';
+  }
+
+  // West Portal to Pomar & Estufa
+  grid[11][0] = 'portal_orchard';
+  grid[12][0] = 'portal_orchard';
+  for (let x = 1; x <= 5; x++) {
+    grid[11][x] = 'path';
+    grid[12][x] = 'path';
+  }
+
+  // Harvest Sprites Magical Hut (cols 2..4, rows 16..18)
+  for (let y = 16; y <= 18; y++) {
+    for (let x = 2; x <= 4; x++) grid[y][x] = 'sprite_hut';
+  }
+  grid[17][5] = 'path';
+  grid[18][5] = 'path';
+
+  // Forest Grove Decorative Trees
+  const grove = [
+    [10, 16], [11, 17], [18, 16], [19, 17], [28, 14], [29, 16],
+    [28, 5], [29, 7],
+  ];
+  for (const [tx, ty] of grove) {
+    grid[ty][tx] = 'tree';
+  }
+
+  return {
+    id: 'lake',
+    name: 'Bosque & Lago',
+    shortName: 'Lago',
+    subtitle: 'Deusa · Fonte Termal · Duendes · Mina',
+    description: 'Trilhas na montanha com o Lago da Deusa, Fonte Termal curativa, Cabana dos Duendes e acesso à Mina e ao Pomar.',
+    tiles: grid,
+  };
+}
+
+function buildMineMap(): ZoneMap {
+  const grid = makeBorderedGrid('cave_floor', 'cave_wall');
+
+  // South Exit back to Bosque & Lago
+  grid[MAP_ROWS - 1][15] = 'portal_lake';
+  grid[MAP_ROWS - 1][16] = 'portal_lake';
+
+  // Inner cavern rock pillars to create authentic mining chambers
+  const pillars = [
+    [5, 12], [6, 12], [5, 13],
+    [24, 12], [25, 12], [25, 13],
+    [11, 7], [12, 7], [19, 7], [20, 7],
+    [11, 15], [20, 15],
+  ];
+  for (const [px, py] of pillars) {
+    grid[py][px] = 'cave_wall';
+  }
+
+  // Underground Crystal Pool (cols 3..8, rows 3..7)
+  for (let y = 3; y <= 7; y++) {
+    for (let x = 3; x <= 8; x++) {
       grid[y][x] = 'water';
     }
   }
 
-  // Cozy wooden fences bordering field & pasture
-  grid[6][1] = 'fence';
-  grid[12][2] = 'fence';
-  grid[12][3] = 'fence';
-  grid[12][4] = 'fence';
-  grid[12][8] = 'fence';
-  grid[12][9] = 'fence';
-  grid[12][10] = 'fence';
+  // Wooden Minecart Track / Walkway down the center & branches
+  for (let y = 4; y <= 20; y++) {
+    grid[y][15] = 'path';
+    grid[y][16] = 'path';
+  }
+  for (let x = 9; x <= 26; x++) {
+    grid[10][x] = 'path';
+    grid[11][x] = 'path';
+  }
 
-  return { id: 'farm', name: 'Fazenda do Vale', tiles: grid };
+  // Mine Ladder to descend/ascend Floors 1..5!
+  grid[3][15] = 'mine_ladder';
+  grid[3][16] = 'mine_ladder';
+
+  return {
+    id: 'mine',
+    name: 'Mina do Vale',
+    shortName: 'Mina',
+    subtitle: '5 Andares · Cobre · Ouro · Mitril · Gemas',
+    description: 'Caverna profunda com 5 andares interligados por escada, veios raros, gemas preciosas e o lendário Mitril!',
+    tiles: grid,
+  };
 }
 
-function buildVillageMap(): ZoneMap {
-  const grid: TileKind[][] = Array.from({ length: MAP_ROWS }, () =>
-    Array.from({ length: MAP_COLS }, () => 'grass' as TileKind)
-  );
+function buildBeachMap(): ZoneMap {
+  const grid = makeBorderedGrid('sand', 'tree');
 
-  for (let x = 0; x < MAP_COLS; x++) {
-    grid[0][x] = 'tree';
-    grid[MAP_ROWS - 1][x] = 'tree';
-  }
-  for (let y = 0; y < MAP_ROWS; y++) {
-    grid[y][0] = 'tree';
-    grid[y][MAP_COLS - 1] = 'tree';
-  }
-
-  // West Portal back to Farm (rows 4..5, col 0)
-  grid[4][0] = 'portal_farm';
-  grid[5][0] = 'portal_farm';
-
-  // North Portal to Lake (row 0, cols 15..16)
-  grid[0][15] = 'portal_lake';
-  grid[0][16] = 'portal_lake';
-
-  // Main cobblestone plaza & avenues
-  for (let x = 1; x <= 18; x++) {
-    grid[4][x] = 'path';
-    grid[5][x] = 'path';
-  }
-  for (let y = 5; y <= 10; y++) {
-    for (let x = 5; x <= 14; x++) {
-      grid[y][x] = 'path';
+  // Lush grassy coastal bluff along top rows 1..3
+  for (let y = 1; y <= 3; y++) {
+    for (let x = 1; x < MAP_COLS - 1; x++) {
+      grid[y][x] = 'grass';
     }
   }
+
+  // North-West Portal to Farm
+  grid[0][6] = 'portal_farm';
+  grid[0][7] = 'portal_farm';
+  for (let y = 1; y <= 4; y++) {
+    grid[y][6] = 'path';
+    grid[y][7] = 'path';
+  }
+
+  // North-Center Portal to Village
+  grid[0][15] = 'portal_village';
+  grid[0][16] = 'portal_village';
   for (let y = 1; y <= 5; y++) {
     grid[y][15] = 'path';
     grid[y][16] = 'path';
   }
 
-  // Jeff's General Store (Armazém) at cols 8..12, rows 1..3
-  for (let y = 1; y <= 3; y++) {
-    for (let x = 8; x <= 12; x++) {
-      grid[y][x] = 'shop_wall';
-    }
-  }
-  // Open counter in front of Jeff
-  grid[3][10] = 'shop_counter';
-
-  // Clinic house (cols 2..5, rows 1..3)
-  for (let y = 1; y <= 3; y++) {
-    for (let x = 2; x <= 5; x++) {
-      grid[y][x] = 'house_wall';
+  // Kai's Tropical Beach Shack (cols 22..26, rows 4..6)
+  for (let y = 4; y <= 6; y++) {
+    for (let x = 22; x <= 26; x++) {
+      grid[y][x] = 'beach_shack';
     }
   }
 
-  // Village Square Fountain in center (cols 9..10, rows 7..8)
-  grid[7][9] = 'fountain';
-  grid[7][10] = 'fountain';
-  grid[8][9] = 'fountain';
-  grid[8][10] = 'fountain';
-
-  return { id: 'village', name: 'Vila Mineral', tiles: grid };
-}
-
-function buildLakeMap(): ZoneMap {
-  const grid: TileKind[][] = Array.from({ length: MAP_ROWS }, () =>
-    Array.from({ length: MAP_COLS }, () => 'grass' as TileKind)
-  );
-
-  for (let x = 0; x < MAP_COLS; x++) {
-    grid[0][x] = 'tree';
-    grid[MAP_ROWS - 1][x] = 'tree';
-  }
-  for (let y = 0; y < MAP_ROWS; y++) {
-    grid[y][0] = 'tree';
-    grid[y][MAP_COLS - 1] = 'tree';
-  }
-
-  // South-West Portal back to Farm (row 13, cols 4..5)
-  grid[MAP_ROWS - 1][4] = 'portal_farm';
-  grid[MAP_ROWS - 1][5] = 'portal_farm';
-
-  // South-East Portal back to Village (row 13, cols 14..15)
-  grid[MAP_ROWS - 1][14] = 'portal_village';
-  grid[MAP_ROWS - 1][15] = 'portal_village';
-
-  // Paths connecting portals and scenic overlooks
-  for (let y = 6; y <= 12; y++) {
-    grid[y][4] = 'path';
-    grid[y][5] = 'path';
-    grid[y][14] = 'path';
-    grid[y][15] = 'path';
-  }
-  for (let x = 4; x <= 15; x++) {
-    grid[6][x] = 'path';
-    grid[7][x] = 'path';
-  }
-
-  // Mountain Lake (cols 6..13, rows 1..5)
-  for (let y = 1; y <= 5; y++) {
-    for (let x = 6; x <= 13; x++) {
+  // Sparkling Mineral Ocean along southern half (rows 14..21)
+  for (let y = 14; y <= 21; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
       grid[y][x] = 'water';
     }
   }
-  // Wooden fishing pier extending into lake at col 9..10, row 5
-  grid[5][9] = 'path';
-  grid[5][10] = 'path';
 
-  // Steaming Hot Spring (Fonte Termal) at cols 2..4, rows 2..4
-  for (let y = 2; y <= 4; y++) {
-    for (let x = 2; x <= 4; x++) {
-      grid[y][x] = 'hotspring';
+  // Long Wooden Ocean Fishing Pier (cols 15..16, rows 12..18)
+  for (let y = 12; y <= 18; y++) {
+    grid[y][15] = 'pier';
+    grid[y][16] = 'pier';
+  }
+
+  // Coastal Palm/Pine accents
+  grid[3][3] = 'tree';
+  grid[3][11] = 'tree';
+  grid[3][28] = 'tree';
+
+  return {
+    id: 'beach',
+    name: 'Praia Mineral',
+    shortName: 'Praia',
+    subtitle: 'Pesca Oceânica · Conchas · Barraca do Kai',
+    description: 'Praia ensolarada de areias douradas, ondas calmas, pier de pesca marinha, conchas raras e a barraca do Kai.',
+    tiles: grid,
+  };
+}
+
+function buildOrchardMap(): ZoneMap {
+  const grid = makeBorderedGrid('grass', 'tree');
+
+  // East Portal to Farm (rows 12..13)
+  grid[12][MAP_COLS - 1] = 'portal_farm';
+  grid[13][MAP_COLS - 1] = 'portal_farm';
+
+  // North-East Portal to Bosque & Lago (rows 4..5)
+  grid[4][MAP_COLS - 1] = 'portal_lake';
+  grid[5][MAP_COLS - 1] = 'portal_lake';
+
+  // Scenic Orchard Roads
+  for (let x = 14; x <= 30; x++) {
+    grid[12][x] = 'path';
+    grid[13][x] = 'path';
+  }
+  for (let y = 4; y <= 13; y++) {
+    grid[y][20] = 'path';
+    grid[y][21] = 'path';
+  }
+  for (let x = 20; x <= 30; x++) {
+    grid[4][x] = 'path';
+    grid[5][x] = 'path';
+  }
+  for (let x = 5; x <= 20; x++) {
+    grid[9][x] = 'path';
+    grid[10][x] = 'path';
+  }
+
+  // Crystal Greenhouse Frame & 24 All-Season Plots (cols 5..10, rows 4..7)
+  for (let x = 4; x <= 11; x++) {
+    grid[3][x] = 'greenhouse_wall';
+    if (x !== 7 && x !== 8) grid[8][x] = 'greenhouse_wall';
+  }
+  for (let y = 3; y <= 8; y++) {
+    grid[y][4] = 'greenhouse_wall';
+    grid[y][11] = 'greenhouse_wall';
+  }
+  for (let y = 4; y <= 7; y++) {
+    for (let x = 5; x <= 10; x++) {
+      grid[y][x] = 'greenhouse_soil';
     }
   }
-  grid[5][3] = 'path';
-  grid[5][4] = 'path';
+  grid[8][7] = 'path';
+  grid[8][8] = 'path';
 
-  return { id: 'lake', name: 'Bosque & Lago', tiles: grid };
+  // Gotz's Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
+  for (let y = 2; y <= 5; y++) {
+    for (let x = 23; x <= 27; x++) grid[y][x] = 'carpenter_wall';
+  }
+  grid[5][25] = 'carpenter_counter';
+  grid[6][24] = 'path';
+  grid[6][25] = 'path';
+  grid[6][26] = 'path';
+
+  // Peaceful Hill Stream Pond (cols 14..18, rows 16..19)
+  for (let y = 16; y <= 19; y++) {
+    for (let x = 14; x <= 18; x++) grid[y][x] = 'water';
+  }
+  grid[15][16] = 'pier';
+
+  // Decorative Orchard Fences
+  for (let x = 4; x <= 12; x++) grid[19][x] = 'fence';
+  for (let x = 21; x <= 28; x++) grid[19][x] = 'fence';
+
+  return {
+    id: 'orchard',
+    name: 'Pomar & Estufa',
+    shortName: 'Pomar',
+    subtitle: 'Árvores Frutíferas · Estufa · Apiário · Gotz',
+    description: 'Colinas perfumadas com macieiras, pessegueiros, laranjeiras, colmeias de mel, cogumelos raros, a Estufa de Cristal e a Cabana do Carpinteiro Gotz.',
+    tiles: grid,
+  };
 }
 
 export const ZONE_MAPS: Record<ZoneId, ZoneMap> = {
   farm: buildFarmMap(),
   village: buildVillageMap(),
   lake: buildLakeMap(),
+  mine: buildMineMap(),
+  beach: buildBeachMap(),
+  orchard: buildOrchardMap(),
 };
+
+export const ZONE_LIST: ZoneId[] = ['farm', 'village', 'lake', 'orchard', 'mine', 'beach'];
 
 export function isSolidTile(tile: TileKind): boolean {
   return (
     tile === 'tree' ||
+    tile === 'cave_wall' ||
     tile === 'water' ||
     tile === 'hotspring' ||
     tile === 'house_wall' ||
     tile === 'house_door' ||
+    tile === 'greenhouse_wall' ||
+    tile === 'mailbox' ||
+    tile === 'farm_board' ||
+    tile === 'well' ||
+    tile === 'workshop_bench' ||
+    tile === 'windmill' ||
     tile === 'barn_wall' ||
     tile === 'coop_wall' ||
     tile === 'shop_wall' ||
     tile === 'shop_counter' ||
+    tile === 'inn_wall' ||
+    tile === 'forge_wall' ||
+    tile === 'forge_counter' ||
+    tile === 'library_wall' ||
+    tile === 'museum_counter' ||
+    tile === 'carpenter_wall' ||
+    tile === 'carpenter_counter' ||
+    tile === 'sprite_hut' ||
+    tile === 'mine_ladder' ||
+    tile === 'quest_board' ||
+    tile === 'goddess_shrine' ||
+    tile === 'beach_shack' ||
     tile === 'shipping_bin' ||
     tile === 'fence' ||
     tile === 'fountain'

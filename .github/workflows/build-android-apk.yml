@@ -1,0 +1,94 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Publicar também na aba Releases do GitHub'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Gerar APK (Vale da Colheita)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java 21 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Instalar dependências do projeto
+        run: npm install
+
+      - name: Rodar testes automatizados do jogo
+        run: npm test
+
+      - name: Compilar bundle web otimizado para Android
+        env:
+          CAPACITOR_BUILD: 'true'
+        run: npm run build:android
+
+      - name: Instalar Capacitor Android
+        run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+      - name: Criar e configurar projeto nativo Android
+        run: |
+          rm -rf android
+          npx cap add android
+          node scripts/setup-android.mjs
+          npx cap sync android
+
+      - name: Compilar APK instalável (Gradle)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Preparar arquivo ValeDaColheita.apk
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/ValeDaColheita.apk
+          ls -lh release/ValeDaColheita.apk
+
+      - name: Enviar APK como Artifact do GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ValeDaColheita-APK
+          path: release/ValeDaColheita.apk
+          retention-days: 30
+
+      - name: Publicar Release com o APK (em tags v* ou acionamento manual)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.create_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('apk-build-{0}', github.run_number) }}
+          name: Vale da Colheita APK (Build #${{ github.run_number }})
+          body: |
+            Build automático do jogo **Vale da Colheita — Volta à Natureza** para Android (100% offline + suporte a controles Bluetooth/USB).
+
+            ### Como instalar no celular Android
+            1. Baixe o arquivo **ValeDaColheita.apk** abaixo.
+            2. Abra o arquivo no celular e permita a instalação de apps desta fonte.
+            3. Conecte seu controle Bluetooth/USB (opcional) e bom jogo!
+          files: release/ValeDaColheita.apk
