@@ -441,10 +441,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#ffd166]">
               <Music className="w-3.5 h-3.5" />
-              <span>Vitrola do Vale · {SOUNDTRACK_LIST.length} Músicas Originais</span>
+              <span>Vitrola PS1 MIDI · {SOUNDTRACK_LIST.length} Faixas Acústicas</span>
             </div>
             <p className="font-pixel text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
-              Tocando agora: {SOUNDTRACK_LIST.find((t) => t.id === nowPlayingTrackId)?.title ?? 'Brisa de Primavera'}
+              Tocando agora: {SOUNDTRACK_LIST.find((t) => t.id === nowPlayingTrackId)?.title ?? 'Canção da Colina (Tema Principal)'}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -893,14 +893,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
                       {world.fortuneToday === 'alta'
                         ? 'Sorte Dourada! ★★★'
                         : world.fortuneToday === 'misterio'
-                        ? 'Dia Misterioso ✨'
+                        ? 'Brisa Limpa ✨'
                         : 'Sorte Equilibrada ★'}
                     </p>
                     <p className="text-[11px] font-semibold text-[#5a3b22]">
                       {world.fortuneToday === 'alta'
                         ? 'Maior chance de safras gigantes (3×), gemas raras na mina e peixes lendários!'
                         : world.fortuneToday === 'misterio'
-                        ? 'Os espíritos do vale estão agitados — ótimo dia para explorar a Mina e o Altar da Deusa!'
+                        ? 'Dia de ar puro na serra — ótimo momento para explorar a Mina e visitar a Fonte Cristalina!'
                         : 'Um dia sereno e produtivo para todas as tarefas da fazenda.'}
                     </p>
                   </div>
@@ -933,24 +933,24 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   </p>
                 </div>
 
-                {/* Canal 444 · Classic Harvest Moon 04:44 / 16:44 Easter Egg */}
-                <div className="rounded-xl bg-[#272038] border-2 border-[#6e5196] p-3 flex items-center justify-between gap-3 text-[#f4ecff]">
+                {/* Fita VHS do Avô · Canal 4 */}
+                <div className="rounded-xl bg-[#4a3623] border-2 border-[#8c6742] p-3 flex items-center justify-between gap-3 text-[#fff7e6]">
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-[#ffd88a]">
-                      Canal 444 · Frequência Misteriosa
+                      Fita VHS do Avô · Canal 4
                     </p>
-                    <p className="text-[11px] font-semibold text-[#d7c6f0] mt-0.5">
+                    <p className="text-[11px] font-semibold text-[#ead9bc] mt-0.5">
                       {world.discoveredSecrets.includes('grandfather_clock_0444')
-                        ? 'Transmissão secreta do Avô sintonizada com sucesso!'
-                        : 'Sinal fraco de chuvisco... Lembra uma lenda clássica das 16:44.'}
+                        ? 'Gravação antiga do Avô assistida com sucesso!'
+                        : 'Fita com chuvisco... Experimente assistir às 16:44 ou ajustar o controle.'}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={onCheckTvEasterEgg}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#6e5196] hover:bg-[#8263ad] text-xs font-extrabold text-white shrink-0 cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg bg-[#8c5a2b] hover:bg-[#a66e37] text-xs font-extrabold text-white shrink-0 cursor-pointer"
                   >
-                    Sintonizar
+                    Reproduzir
                   </button>
                 </div>
               </div>
@@ -1688,7 +1688,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <p className="font-pixel text-xs font-bold text-[#3a2314]">
-                                {found ? `✦ ${sec.title}` : '??? · Segredo Oculto'}
+                                {found ? `✦ ${sec.title}` : '??? · Segredo Escondido'}
                               </p>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
@@ -1753,9 +1753,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     </div>
                   </div>
                   <div className="rounded-xl bg-[#efe0bd] border border-[#b38f5c] p-2">
-                    <div className="text-[10px] font-bold text-[#6b4222]">Deusa</div>
+                    <div className="text-[10px] font-bold text-[#6b4222]">Fonte</div>
                     <div className="font-pixel text-xs font-bold text-[#2b7a62]">
-                      {world.story.goddessMet ? 'Encontrada' : 'Lago Norte'}
+                      {world.story.goddessMet ? 'Visitada' : 'Lago Norte'}
                     </div>
                   </div>
                 </div>
@@ -2562,7 +2562,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
           {summary.spritesHelpedSummary && (
             <div className="rounded-xl bg-[#e7f7ea] border border-[#5ba365] p-2.5 text-xs font-extrabold text-[#1f5228] text-center">
-              ✨ Duendes da Colheita: {summary.spritesHelpedSummary}
+              🧑‍🌾 Aprendizes Rurais: {summary.spritesHelpedSummary}
             </div>
           )}
 
@@ -2816,7 +2816,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                       [
                         { id: 'auto', label: 'Auto' },
                         { id: 'always', label: 'Sempre' },
-                        { id: 'hidden', label: 'Oculto' },
+                        { id: 'hidden', label: 'Esconder' },
                       ] as const
                     ).map((m) => (
                       <button

@@ -169,8 +169,8 @@ test('Orchard fruit trees, beehives, Artisan Workshop, Harvest Sprites, and Muse
   assert.equal(world.sprites.animalsDaysLeft, 3);
 
   const daySum = advanceDay(world, () => 0.1);
-  assert.ok(daySum.spritesHelpedSummary?.includes('Chef'));
-  assert.ok(daySum.spritesHelpedSummary?.includes('Timid'));
+  assert.ok(daySum.spritesHelpedSummary?.includes('Beto'));
+  assert.ok(daySum.spritesHelpedSummary?.includes('Nino'));
   assert.equal(world.sprites.waterDaysLeft, 2);
   assert.equal(world.animals.find((a) => a.type === 'chicken')?.productReady, true);
 

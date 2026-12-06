@@ -119,11 +119,11 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
   if (tile === 'carpenter_counter') return 'Obras';
   if (tile === 'museum_counter') return 'Museu';
   if (tile === 'workshop_bench') return 'Oficina';
-  if (tile === 'sprite_hut') return 'Duendes';
+  if (tile === 'sprite_hut') return 'Aprendizes';
   if (tile === 'mine_ladder') return 'Descer';
   if (tile === 'hotspring') return 'Relaxar';
   if (tile === 'well') return 'Encher';
-  if (tile === 'goddess_shrine') return 'Oferenda';
+  if (tile === 'goddess_shrine') return 'Fonte';
   if (tile === 'shipping_bin') return 'Enviar';
   if (tile === 'fountain' && world.zone === 'village' && world.day === FESTIVAL_DAY) return 'Festival';
 

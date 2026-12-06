@@ -27,10 +27,10 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Configurar Java 21 (Android Gradle)
         uses: actions/setup-java@v4
@@ -50,7 +50,7 @@ jobs:
         run: npm run build:android
 
       - name: Instalar Capacitor Android
-        run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Criar e configurar projeto nativo Android
         run: |

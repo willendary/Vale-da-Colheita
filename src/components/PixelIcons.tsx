@@ -440,18 +440,27 @@ export const SpeakerPortrait: React.FC<{
     return (
       <svg
         viewBox="0 0 48 48"
-        className={`${className} rounded-xl border-2 border-[#2d7a44] bg-[#dcf7e4] shrink-0 shadow-sm`}
+        className={`${className} rounded-xl border-2 border-[#3e6e2e] bg-[#e6f4d8] shrink-0 shadow-sm`}
         aria-hidden="true"
       >
-        <rect width="48" height="48" fill="#d8f5e0" />
-        <path d="M11 48 C13 37 18 34 24 34 C30 34 35 37 37 48 Z" fill="#43a84a" stroke="#225e26" strokeWidth="1.5" />
-        <ellipse cx="24" cy="25" rx="9" ry="9" fill="#fde0c4" stroke="#754c29" strokeWidth="1.3" />
-        {/* Pointed Harvest Sprite Hat */}
-        <path d="M12 20 Q24 2 36 20 Q24 16 12 20 Z" fill="#e84a5f" stroke="#851f2d" strokeWidth="1.4" />
-        <circle cx="24" cy="6" r="2.6" fill="#fff4b8" />
+        <rect width="48" height="48" fill="#e6f4d8" />
+        {/* Farm apprentice overalls */}
+        <path d="M10 48 C12 37 17 34 24 34 C31 34 36 37 38 48 Z" fill="#3a6ea5" stroke="#1f4166" strokeWidth="1.5" />
+        <rect x="17" y="34" width="14" height="14" fill="#d95f36" />
+        <rect x="17.5" y="34" width="3" height="14" fill="#3a6ea5" />
+        <rect x="27.5" y="34" width="3" height="14" fill="#3a6ea5" />
+        <circle cx="19" cy="39" r="1.1" fill="#f7d560" />
+        <circle cx="29" cy="39" r="1.1" fill="#f7d560" />
+        {/* Cheerful face */}
+        <ellipse cx="24" cy="24.5" rx="9.5" ry="9.5" fill="#fde0c4" stroke="#754c29" strokeWidth="1.3" />
+        {/* Hair & rustic straw sun-cap */}
+        <path d="M14.5 21 C15 14 33 14 33.5 21 C30 18 18 18 14.5 21 Z" fill="#6b4222" />
+        <ellipse cx="24" cy="15.5" rx="13.5" ry="3.4" fill="#e5be63" stroke="#7a541d" strokeWidth="1.3" />
+        <path d="M15.5 15 C16.5 8.5 31.5 8.5 32.5 15 Z" fill="#efd07c" stroke="#7a541d" strokeWidth="1.3" />
+        <rect x="16" y="12.5" width="16" height="2.2" rx="1" fill="#3a8a47" />
         <circle cx="20.5" cy="24.5" r="1.6" fill="#24140a" />
         <circle cx="27.5" cy="24.5" r="1.6" fill="#24140a" />
-        <path d="M21.5 28.5 Q24 30.8 26.5 28.5" fill="none" stroke="#c95b4b" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M21.2 28.6 Q24 31 26.8 28.6" fill="none" stroke="#c95b4b" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
     );
   }
@@ -483,26 +492,26 @@ export const SpeakerPortrait: React.FC<{
     return (
       <svg
         viewBox="0 0 48 48"
-        className={`${className} rounded-xl border-2 border-[#2d7a64] bg-[#dff7ef] shrink-0 shadow-sm`}
+        className={`${className} rounded-xl border-2 border-[#3c7352] bg-[#e6f3e8] shrink-0 shadow-sm`}
         aria-hidden="true"
       >
-        <defs>
-          <radialGradient id="deusa-glow" cx="50%" cy="40%" r="65%">
-            <stop offset="0%" stopColor="#f2fff9" />
-            <stop offset="100%" stopColor="#9ce0cb" />
-          </radialGradient>
-        </defs>
-        <rect width="48" height="48" fill="url(#deusa-glow)" />
-        <ellipse cx="24" cy="24" rx="16" ry="15" fill="#28946e" />
-        <path d="M9 48 C11 36 17 33 24 33 C31 33 37 36 39 48 Z" fill="#ffffff" stroke="#3aa880" strokeWidth="1.5" />
-        <ellipse cx="24" cy="22" rx="10" ry="10.5" fill="#fde3cf" stroke="#7a5138" strokeWidth="1.3" />
-        <path d="M13 20 C15 10 22 9 24 9 C26 9 33 10 35 20 C31 15 27 14 24 14 C21 14 17 15 13 20 Z" fill="#32b585" />
-        <path d="M17 12 L20 8 L24 11 L28 8 L31 12 Z" fill="#ffd24d" stroke="#a67212" strokeWidth="1" />
-        <circle cx="19.5" cy="22" r="1.7" fill="#185942" />
-        <circle cx="28.5" cy="22" r="1.7" fill="#185942" />
-        <circle cx="19" cy="21.2" r="0.7" fill="#ffffff" />
-        <circle cx="28" cy="21.2" r="0.7" fill="#ffffff" />
-        <path d="M21 26.5 Q24 29 27 26.5" fill="none" stroke="#c9655b" strokeWidth="1.5" strokeLinecap="round" />
+        <rect width="48" height="48" fill="#e6f3e8" />
+        {/* Botanist Clara — natural sunlit garden sweater, scarf & chestnut hair */}
+        <path d="M9 48 C11 36 17 33 24 33 C31 33 37 36 39 48 Z" fill="#4a8a63" stroke="#285239" strokeWidth="1.5" />
+        <path d="M17 34 Q24 39 31 34 L29 40 Q24 43 19 40 Z" fill="#f2d680" stroke="#997728" strokeWidth="1" />
+        <ellipse cx="24" cy="23" rx="13" ry="13.5" fill="#6b4428" />
+        <ellipse cx="24" cy="22.5" rx="9.8" ry="10.2" fill="#fde3cf" stroke="#7a5138" strokeWidth="1.3" />
+        <path d="M14 21 C15.5 11.5 22 10.5 24 10.5 C26 10.5 32.5 11.5 34 21 C30.5 16 27 15 24 15 C21 15 17.5 16 14 21 Z" fill="#7d4f2e" />
+        {/* Wildflower pin in hair */}
+        <circle cx="31.5" cy="14.5" r="2.6" fill="#fff6d6" stroke="#b58326" strokeWidth="0.9" />
+        <circle cx="31.5" cy="14.5" r="1.1" fill="#e89a25" />
+        {/* Friendly eyes & round botanical glasses */}
+        <circle cx="19.8" cy="22.5" r="3" fill="none" stroke="#5c4228" strokeWidth="1.1" />
+        <circle cx="28.2" cy="22.5" r="3" fill="none" stroke="#5c4228" strokeWidth="1.1" />
+        <line x1="22.8" y1="22.5" x2="25.2" y2="22.5" stroke="#5c4228" strokeWidth="1.1" />
+        <circle cx="19.8" cy="22.5" r="1.4" fill="#2c3e2e" />
+        <circle cx="28.2" cy="22.5" r="1.4" fill="#2c3e2e" />
+        <path d="M21 27 Q24 29.4 27 27" fill="none" stroke="#c9655b" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     );
   }

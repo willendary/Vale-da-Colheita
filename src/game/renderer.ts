@@ -1919,98 +1919,123 @@ export class FarmRenderer {
     }
 
     if (zone === 'lake') {
-      // Harvest Goddess Shrine at (11, 10)
+      // Fonte Cristalina da Clara at (11, 10) — natural carved mountain stone spring fountain
       const gx = 11 * RENDER_TILE;
       const gy = 10 * RENDER_TILE;
-      ctx.fillStyle = 'rgba(20, 26, 22, 0.28)';
+      ctx.fillStyle = 'rgba(20, 26, 22, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(gx + 24, gy + 42, 20, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(gx + 24, gy + 42, 21, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Carved stone pedestal & arched shrine
-      ctx.fillStyle = '#c6cec9';
-      roundRectPath(ctx, gx + 8, gy + 26, 32, 16, 4);
+      // Natural river-stone basin
+      ctx.fillStyle = '#a8b5ad';
+      roundRectPath(ctx, gx + 6, gy + 24, 36, 18, 7);
       ctx.fill();
-      ctx.strokeStyle = '#5b6660';
+      ctx.strokeStyle = '#536158';
       ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.fillStyle = '#dce3de';
-      roundRectPath(ctx, gx + 12, gy + 6, 24, 24, 10);
-      ctx.fill();
-      ctx.stroke();
-      // Emerald Harvest Gem emblem
-      ctx.fillStyle = '#2ec48f';
+      // Sparkling mineral water pool inside basin
+      ctx.fillStyle = '#73d6eb';
       ctx.beginPath();
-      ctx.moveTo(gx + 24, gy + 11);
-      ctx.lineTo(gx + 30, gy + 18);
-      ctx.lineTo(gx + 24, gy + 25);
-      ctx.lineTo(gx + 18, gy + 18);
-      ctx.closePath();
+      ctx.ellipse(gx + 24, gy + 28, 13, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#146b4b';
-      ctx.lineWidth = 1.2;
+      // Carved stone spout wall
+      ctx.fillStyle = '#ced6d0';
+      roundRectPath(ctx, gx + 14, gy + 8, 20, 18, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#536158';
       ctx.stroke();
+      // Crystal spring water arc
+      ctx.strokeStyle = '#e0faff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(gx + 24, gy + 15);
+      ctx.quadraticCurveTo(gx + 24, gy + 22, gx + 24, gy + 28);
+      ctx.stroke();
+      // Little lakeside wildflowers at the foot of the spring
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(gx + 10, gy + 40, 2.6, 0, Math.PI * 2);
+      ctx.arc(gx + 38, gy + 39, 2.4, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Harvest Sprites Woodland Hut (cols 2..4, rows 16..18 -> 144x144px)
+      // Casa dos Aprendizes Rurais (cols 2..4, rows 16..18 -> 144x144px) — cozy rustic timber cabin
       const shx = 2 * RENDER_TILE;
       const shy = 16 * RENDER_TILE;
-      ctx.fillStyle = 'rgba(18, 28, 16, 0.28)';
+      ctx.fillStyle = 'rgba(18, 28, 16, 0.26)';
       ctx.beginPath();
-      ctx.ellipse(shx + 72, shy + 132, 58, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(shx + 72, shy + 132, 60, 15, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Cozy tree-stump cottage walls
-      const hutWall = ctx.createLinearGradient(shx + 22, shy + 58, shx + 122, shy + 58);
-      hutWall.addColorStop(0, '#f2dfc0');
-      hutWall.addColorStop(1, '#c9ab80');
+      // Rustic timber cabin walls
+      const hutWall = ctx.createLinearGradient(shx + 18, shy + 58, shx + 126, shy + 58);
+      hutWall.addColorStop(0, '#ecd3a9');
+      hutWall.addColorStop(1, '#c9a473');
       ctx.fillStyle = hutWall;
-      roundRectPath(ctx, shx + 22, shy + 60, 100, 74, 18);
+      roundRectPath(ctx, shx + 18, shy + 58, 108, 76, 8);
       ctx.fill();
       ctx.strokeStyle = '#5c3b1e';
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      // Whimsical Toadstool Mushroom Cap Roof!
-      const capGrad = ctx.createRadialGradient(shx + 60, shy + 32, 8, shx + 72, shy + 48, 72);
-      capGrad.addColorStop(0, isWinter ? '#f5fbff' : '#ef5350');
-      capGrad.addColorStop(1, isWinter ? '#c2d8ea' : '#9c2222');
-      ctx.fillStyle = capGrad;
+      // Timber beams
+      ctx.strokeStyle = '#7d522c';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(shx + 72, shy + 54, 68, 44, 0, Math.PI, 0);
-      ctx.quadraticCurveTo(shx + 72, shy + 68, shx + 4, shy + 54);
+      ctx.moveTo(shx + 18, shy + 82);
+      ctx.lineTo(shx + 126, shy + 82);
+      ctx.moveTo(shx + 18, shy + 108);
+      ctx.lineTo(shx + 126, shy + 108);
+      ctx.stroke();
+      // Chimney
+      ctx.fillStyle = '#9c6244';
+      roundRectPath(ctx, shx + 98, shy + 14, 16, 30, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#4f2c1a';
+      ctx.stroke();
+      // Gabled warm wood-shingle cottage roof
+      const roofGrad = ctx.createLinearGradient(shx + 72, shy + 16, shx + 72, shy + 64);
+      roofGrad.addColorStop(0, isWinter ? '#f5fbff' : '#c95c38');
+      roofGrad.addColorStop(1, isWinter ? '#bfd6e8' : '#8a351b');
+      ctx.fillStyle = roofGrad;
+      ctx.beginPath();
+      ctx.moveTo(shx + 8, shy + 62);
+      ctx.lineTo(shx + 72, shy + 16);
+      ctx.lineTo(shx + 136, shy + 62);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#5e1414';
+      ctx.strokeStyle = '#522010';
       ctx.lineWidth = 2.2;
       ctx.stroke();
-      // Cream mushroom spots
-      ctx.fillStyle = '#fff5d9';
-      for (const [sx, sy, sr] of [
-        [36, 38, 9],
-        [72, 24, 11],
-        [108, 40, 8.5],
-        [54, 48, 6.5],
-        [92, 49, 6.5],
-      ]) {
-        ctx.beginPath();
-        ctx.arc(shx + sx, shy + sy, sr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Round Fairy Door & glowing windows
+      // Wooden door & warm cottage windows
       ctx.fillStyle = '#734520';
-      ctx.beginPath();
-      ctx.arc(shx + 72, shy + 114, 18, Math.PI, 0);
-      ctx.lineTo(shx + 90, shy + 134);
-      ctx.lineTo(shx + 54, shy + 134);
-      ctx.closePath();
+      roundRectPath(ctx, shx + 56, shy + 90, 32, 44, 6);
       ctx.fill();
       ctx.strokeStyle = '#3d220c';
       ctx.lineWidth = 1.8;
       ctx.stroke();
-      ctx.fillStyle = isNight ? '#ffe985' : '#9ce2ff';
+      ctx.fillStyle = '#f2c94c';
       ctx.beginPath();
-      ctx.arc(shx + 39, shy + 94, 9, 0, Math.PI * 2);
-      ctx.arc(shx + 105, shy + 94, 9, 0, Math.PI * 2);
+      ctx.arc(shx + 82, shy + 114, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isNight ? '#ffe985' : '#a8e2ff';
+      roundRectPath(ctx, shx + 26, shy + 88, 22, 20, 4);
+      ctx.fill();
+      roundRectPath(ctx, shx + 96, shy + 88, 22, 20, 4);
       ctx.fill();
       ctx.strokeStyle = '#5c3b1e';
+      roundRectPath(ctx, shx + 26, shy + 88, 22, 20, 4);
       ctx.stroke();
+      roundRectPath(ctx, shx + 96, shy + 88, 22, 20, 4);
+      ctx.stroke();
+      // Flower boxes beneath windows
+      ctx.fillStyle = '#589c48';
+      ctx.fillRect(shx + 25, shy + 108, 24, 5);
+      ctx.fillRect(shx + 95, shy + 108, 24, 5);
+      ctx.fillStyle = '#ff99b8';
+      ctx.beginPath();
+      ctx.arc(shx + 31, shy + 109, 2.2, 0, Math.PI * 2);
+      ctx.arc(shx + 42, shy + 109, 2.2, 0, Math.PI * 2);
+      ctx.arc(shx + 102, shy + 109, 2.2, 0, Math.PI * 2);
+      ctx.arc(shx + 112, shy + 109, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     if (zone === 'mine') {
@@ -4322,7 +4347,7 @@ export class FarmRenderer {
       }
     }
 
-    // 4. Easter Egg Visual: Cute Green Kappa peeking in Mountain Lake (in rain or once discovered!)
+    // 4. Easter Egg Visual: Cute Golden River Otter peeking in Mountain Lake (in rain or once discovered!)
     if (
       world.zone === 'lake' &&
       (world.weather === 'chuvoso' || world.discoveredSecrets.includes('kappa_lake'))
@@ -4331,36 +4356,55 @@ export class FarmRenderer {
       const ky = 6.1 * RENDER_TILE + Math.sin(timeSec * 2.4) * 2.5;
       const bobVisible = Math.sin(timeSec * 0.55) > -0.35;
       if (bobVisible) {
-        // Water ripple rings around Kappa
-        ctx.strokeStyle = 'rgba(206, 255, 240, 0.6)';
+        // Water ripple rings around the Golden Otter
+        ctx.strokeStyle = 'rgba(220, 248, 255, 0.65)';
         ctx.lineWidth = 1.6;
         const ripR = 14 + ((timeSec * 12) % 10);
         ctx.beginPath();
         ctx.ellipse(kx, ky + 6, ripR, ripR * 0.45, 0, 0, Math.PI * 2);
         ctx.stroke();
-        // Kappa head & classic water-dish crown
-        ctx.fillStyle = '#3fb86a';
-        ctx.strokeStyle = '#1f5e36';
-        ctx.lineWidth = 1.5;
+        // Little rounded otter ears
+        ctx.fillStyle = '#b57b3c';
+        ctx.strokeStyle = '#5c3a18';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(kx, ky, 10, 0, Math.PI * 2);
+        ctx.arc(kx - 8, ky - 6, 3.6, 0, Math.PI * 2);
+        ctx.arc(kx + 8, ky - 6, 3.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#8ef5ec';
+        // Warm golden-brown otter head
+        ctx.fillStyle = '#cf9248';
         ctx.beginPath();
-        ctx.ellipse(kx, ky - 7, 6.2, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(kx, ky, 10.8, 9.2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Cute eyes & golden beak
-        ctx.fillStyle = '#1d2922';
+        // Soft cream muzzle
+        ctx.fillStyle = '#f7e5c3';
         ctx.beginPath();
-        ctx.arc(kx - 3.5, ky - 1, 1.5, 0, Math.PI * 2);
-        ctx.arc(kx + 3.5, ky - 1, 1.5, 0, Math.PI * 2);
+        ctx.ellipse(kx, ky + 3, 6.2, 4.2, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#f2b830';
+        // Cute eyes & dark button nose
+        ctx.fillStyle = '#24170c';
         ctx.beginPath();
-        ctx.ellipse(kx, ky + 2.5, 3.2, 2, 0, 0, Math.PI * 2);
+        ctx.arc(kx - 4, ky - 1.2, 1.5, 0, Math.PI * 2);
+        ctx.arc(kx + 4, ky - 1.2, 1.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(kx, ky + 1.5, 2.2, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny whiskers
+        ctx.strokeStyle = '#6e4c2b';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(kx - 5, ky + 2.5);
+        ctx.lineTo(kx - 11, ky + 1.8);
+        ctx.moveTo(kx - 5, ky + 4);
+        ctx.lineTo(kx - 11, ky + 4.8);
+        ctx.moveTo(kx + 5, ky + 2.5);
+        ctx.lineTo(kx + 11, ky + 1.8);
+        ctx.moveTo(kx + 5, ky + 4);
+        ctx.lineTo(kx + 11, ky + 4.8);
+        ctx.stroke();
       }
     }
 

@@ -13,7 +13,7 @@ export const STORY_CHAPTERS = [
     title: 'Capítulo II — Raízes na Comunidade',
     subtitle: 'Oficina artesanal, mineração profunda, culinária e amizades',
     summary:
-      'A fazenda ganha vida nova. Extraia minérios e gemas nos 5 andares da Mina, pesque na Praia, produza queijos e geleias na Oficina Artesanal, doe relíquias ao Museu da Mary e conte com os Duendes da Natureza.',
+      'A fazenda ganha vida nova. Extraia minérios e gemas nos 5 andares da Mina, pesque na Praia, produza queijos e geleias na Oficina Artesanal, doe relíquias ao Museu da Mary e conte com a Cooperativa dos Aprendizes.',
   },
   {
     chapter: 3,
@@ -49,8 +49,8 @@ export const GRANDFATHER_DIARY_ENTRIES = [
     text: '“Siga para o sul da fazenda ou da praça e sentirá o cheiro do oceano. O pier esconde Atum Azul, Polvo Dourado e Lagosta Real — e o jovem Kai sempre adora uma boa conversa à beira-mar.”',
   },
   {
-    title: 'Página 5 — A Magia da Deusa e dos Duendes',
-    text: '“Uma Deusa silenciosa guarda o Lago da Montanha, e no canto sudoeste do bosque vivem três Duendes gentis — Chef, Nappy e Timid — sempre dispostos a ajudar na rega, colheita e cuidados dos animais.”',
+    title: 'Página 5 — A Fonte Cristalina e os Aprendizes',
+    text: '“A botânica Clara cuida da Fonte Cristalina do Lago da Montanha, e no canto sudoeste do bosque fica a Casa dos Aprendizes — onde Beto, Lucas e Nino estão sempre prontos para ajudar na rega, colheita e cuidados dos animais.”',
   },
   {
     title: 'Página 6 — O Pomar das Colinas e a Estufa',
@@ -108,7 +108,7 @@ export const CUTSCENES: Record<string, CutsceneDef> = {
           },
           {
             label: '“Mal posso esperar para explorar cada canto do vale!”',
-            reply: 'Ótimo espírito! Use o Mapa do Vale no topo da tela para se orientar, e não se esqueça da Caixa de Correio ao lado da casa. Boa sorte!',
+            reply: 'Ótima disposição! Use o Mapa do Vale no topo da tela para se orientar, e não se esqueça da Caixa de Correio ao lado da casa. Boa sorte!',
             replySpeaker: 'thomas',
             replyMood: 'happy',
             friendshipBonus: { villagerId: 'ann', amount: 12 },
@@ -164,66 +164,66 @@ export const CUTSCENES: Record<string, CutsceneDef> = {
 
   sprites_meeting: {
     id: 'sprites_meeting',
-    title: 'A Cabana dos Duendes da Natureza',
-    chapterLabel: 'Segredo do Bosque · Duendes',
+    title: 'A Casa dos Aprendizes Rurais',
+    chapterLabel: 'Cooperativa do Bosque · Aprendizes',
     steps: [
       {
         speaker: 'sprite',
-        speakerName: 'Cabana Escondida no Bosque',
+        speakerName: 'Casa dos Aprendizes no Bosque',
         backdrop: 'goddess_lake',
-        text: 'Entre cogumelos gigantes e musgo brilhante, uma portinha redonda se abre com risadinhas alegres! Três pequenos Duendes da Natureza saem acenando com regadores e cestos!',
+        text: 'Entre árvores frondosas e hortas bem cuidadas, a porta de madeira se abre com risadas animadas! Três jovens aprendizes rurais saem acenando com regadores e cestos de vime!',
       },
       {
         speaker: 'sprite',
-        speakerName: 'Chef, Nappy e Timid',
+        speakerName: 'Beto, Lucas e Nino',
         mood: 'happy',
         backdrop: 'goddess_lake',
-        text: 'Oba!! Um humano gentil que ama a terra! Nós somos os Duendes da Colheita: Chef rega sua lavoura, Nappy colhe seus vegetais e Timid cuida dos seus animais toda manhã!',
+        text: 'Olá, vizinho! Nós somos a Cooperativa dos Aprendizes da Vila: Beto rega sua lavoura, Lucas colhe os vegetais maduros e Nino cuida dos seus animais logo ao amanhecer!',
       },
       {
         speaker: 'sprite',
-        speakerName: 'Chef, Nappy e Timid',
+        speakerName: 'Beto, Lucas e Nino',
         mood: 'happy',
         backdrop: 'goddess_lake',
-        text: 'Basta visitar nossa cabana sempre que precisar de uma mãozinha mágica por 3 dias seguidos! Adoramos ajudar fazendeiros esforçados!',
+        text: 'Sempre que precisar de ajuda extra por 3 dias seguidos, passe na nossa casa aqui no bosque! Adoramos aprender e trabalhar no campo!',
       },
     ],
   },
 
   goddess_meeting: {
     id: 'goddess_meeting',
-    title: 'A Bênção da Deusa da Colheita',
+    title: 'A Fonte Cristalina do Lago',
     chapterLabel: 'Evento Especial · Bosque & Lago',
     steps: [
       {
         speaker: 'goddess',
         speakerName: 'Margem do Lago da Montanha',
         backdrop: 'goddess_lake',
-        text: 'As águas cristalinas do lago cintilam sob a brisa da montanha. Uma coluna suave de luz esmeralda ergue-se sobre as flores de lótus...',
+        text: 'As águas limpas da fonte natural correm entre pedras polidas sob a brisa fresca da montanha. Uma pesquisadora sorridente anota observações em seu caderno de botânica...',
       },
       {
         speaker: 'goddess',
-        speakerName: 'Deusa da Colheita',
+        speakerName: 'Clara (Botânica do Lago)',
         mood: 'happy',
         backdrop: 'goddess_lake',
-        text: 'Ta-daaa! Há quantos anos ninguém se aproximava deste lago com mãos marcadas pela terra boa! Você é o neto do velho fazendeiro, não é?',
+        text: 'Olá!! Há quanto tempo não via um fazendeiro tão dedicado por estas trilhas! Você é o neto do antigo dono da fazenda, não é?',
       },
       {
         speaker: 'goddess',
-        speakerName: 'Deusa da Colheita',
+        speakerName: 'Clara (Botânica do Lago)',
         mood: 'neutral',
         backdrop: 'goddess_lake',
-        text: 'Sempre que trouxer uma flor ou colheita ao meu Altar aqui na margem, abençoarei suas forças! Se oferecer 3 presentes sagrados, revelarei uma Fruta do Poder!',
+        text: 'Eu cuido do Conservatório da Fonte Cristalina. Sempre que trouxer uma flor ou colheita fresca para a nossa cesta de amostras aqui na margem, preparo uma água mineral revigorante — e após 3 amostras, presenteio você com uma rara Fruta do Poder!',
         choices: [
           {
-            label: '“Obrigado, Deusa! Cuidarei bem de toda a natureza.”',
-            reply: 'Que coração gentil! E se olhar no canto sudoeste deste bosque, encontrará a cabana dos meus amigos Duendes da Natureza!',
+            label: '“Obrigado, Clara! Cuidarei bem de toda a natureza.”',
+            reply: 'Que alegria ouvir isso! E se caminhar até o canto sudoeste deste bosque, encontrará a Casa dos Aprendizes Rurais — eles adoram ajudar na fazenda!',
             replySpeaker: 'goddess',
             replyMood: 'happy',
           },
           {
-            label: '“A senhora conhece os segredos das estações?”',
-            reply: 'Cada estação dura 30 dias preciosos. Respeite o tempo do sol, da chuva e da neve, e o vale retribuirá em dobro!',
+            label: '“Você estuda o clima das quatro estações?”',
+            reply: 'Sim! Cada estação dura 30 dias preciosos. Respeite o ritmo do sol, da chuva e da neve, e o vale retribuirá em dobro!',
             replySpeaker: 'goddess',
             replyMood: 'happy',
           },
@@ -829,7 +829,7 @@ export function createMilestoneLetters(world: WorldState): MailLetter[] {
       sender: 'Prefeito Thomas',
       senderId: 'thomas',
       title: 'Felicidades aos Recém-Casados!',
-      body: 'A cerimônia da Pena Azul foi a mais emocionante dos últimos 20 anos na Vila Mineral! Que a Fazenda Sol Nascente seja abençoada com amor e colheitas eternas!',
+      body: 'A cerimônia da Pena Azul foi a mais emocionante dos últimos 20 anos na Vila Mineral! Desejo que a Fazenda Sol Nascente seja sempre repleta de amor, paz e grandes colheitas!',
       dayReceived: stamp,
       read: false,
     });

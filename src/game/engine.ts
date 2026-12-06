@@ -793,13 +793,13 @@ export function triggerTvEasterEgg(world: WorldState): { unlocked: boolean; mess
     }
     return {
       unlocked: false,
-      message: 'Canal 444 (Avô): “Quem escuta o vento e cuida da terra nunca está sozinho.”',
+      message: 'Fita VHS do Avô (Canal 4): “Quem escuta o vento e cuida da terra sempre colhe paz e amizade.”',
     };
   }
   const remaining = Math.max(1, 4 - world.tvInspectCount);
   return {
     unlocked: false,
-    message: `Chuvisco misterioso no Canal 444... Sintonize às 16:44 ou tente mais ${remaining}x!`,
+    message: `Fita VHS com chuvisco... Tente às 16:44 ou ajuste o controle mais ${remaining}x!`,
   };
 }
 
@@ -931,7 +931,7 @@ export function hireSprite(
   role: SpriteRole
 ): { ok: boolean; message: string } {
   const contract = SPRITE_CONTRACTS.find((c) => c.role === role);
-  if (!contract) return { ok: false, message: 'Duende inválido.' };
+  if (!contract) return { ok: false, message: 'Aprendiz inválido.' };
   if (world.gold < contract.costGold) {
     return { ok: false, message: `Ouro insuficiente! Precisa de ${contract.costGold} G.` };
   }
@@ -1740,10 +1740,10 @@ export function describeFacingTarget(world: WorldState): string | null {
   if (tile === 'forge_counter') return 'Forja do Saibara · Melhore ferramentas até Mitril';
   if (tile === 'museum_counter') return `Biblioteca & Museu da Mary · Acervo ${world.museumDonated.length}/12`;
   if (tile === 'carpenter_counter') return 'Carpintaria do Gotz · Obras, Estufa, Oficina e Estábulo';
-  if (tile === 'sprite_hut') return 'Cabana dos Duendes da Natureza · Contrate ajuda mágica na fazenda!';
+  if (tile === 'sprite_hut') return 'Casa dos Aprendizes · Contrate ajuda rural na fazenda!';
   if (tile === 'mine_ladder') return `Escada da Mina (Andar ${world.mineFloor}/5) · Interaja para descer mais fundo!`;
   if (tile === 'hotspring') return 'Fonte Termal · Restaura +35 EN e reduz Fadiga';
-  if (tile === 'goddess_shrine') return 'Altar da Deusa · Ofereça uma flor ou colheita';
+  if (tile === 'goddess_shrine') return 'Fonte Cristalina · Leve uma flor ou colheita para Clara';
 
   return null;
 }
@@ -1876,18 +1876,18 @@ export function performAction(
       let berryMsg = '';
       if (world.stats.totalGoddessOfferings >= 3) {
         const pb = awardPowerBerry(world, 'goddess_gift');
-        if (pb.awarded) berryMsg = ' A Deusa lhe presenteou com uma FRUTA DO PODER (+15 EN Máx)!';
+        if (pb.awarded) berryMsg = ' Clara lhe presenteou com uma FRUTA DO PODER rara (+15 EN Máx)!';
       }
       return {
         ok: true,
-        message: `A Deusa sorriu com seu(a) ${ITEMS[offerItem].shortName}! (+45 EN, -35 Fadiga)${berryMsg}`,
+        message: `Clara agradeceu seu(a) ${ITEMS[offerItem].shortName} e serviu água da Fonte! (+45 EN, -35 Fadiga)${berryMsg}`,
         sound: berryMsg ? 'fanfare' : 'quest',
         particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#8ef5d0' },
       };
     }
     return {
       ok: false,
-      message: 'Segure uma flor, fruta ou colheita [6] para oferecer no Altar da Deusa!',
+      message: 'Segure uma flor, fruta ou colheita [6] para levar à Fonte Cristalina da Clara!',
       sound: 'talk',
     };
   }
@@ -1921,7 +1921,7 @@ export function performAction(
       message:
         restored > 0 || fatCleared > 0
           ? `Banho na Fonte Termal! (+${restored} EN, -${fatCleared} Fadiga)`
-          : 'A água quentinha da Fonte Termal acalma o espírito!',
+          : 'A água quentinha da Fonte Termal relaxa o corpo e a mente!',
       sound: 'splash',
       particle: { kind: 'steam', tileX: tx, tileY: ty },
     };
@@ -2328,7 +2328,7 @@ export function performAction(
           secretUnlocked: sec?.unlocked ? 'kappa_lake' : undefined,
           message: sec?.unlocked
             ? sec.message
-            : 'O Kappa apareceu nas águas do Lago, sorriu para sua oferenda e mergulhou feliz!',
+            : 'A Lontra Dourada apareceu nas águas do Lago, pegou seu petisco e mergulhou feliz!',
           sound: sec?.unlocked ? 'secret_chime' : 'splash',
           particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#58e887' },
         };
@@ -2756,7 +2756,7 @@ export function advanceDay(
   // 4b. Harvest Sprites overnight work!
   const spriteNotes: string[] = [];
   if (world.sprites.waterDaysLeft > 0) {
-    spriteNotes.push('Chef regou toda a lavoura');
+    spriteNotes.push('Beto regou toda a lavoura');
     world.sprites.waterDaysLeft = Math.max(0, world.sprites.waterDaysLeft - 1);
   }
   if (world.sprites.harvestDaysLeft > 0) {
@@ -2783,12 +2783,12 @@ export function advanceDay(
       }
     }
     if (spriteHarvestCount > 0) {
-      spriteNotes.push(`Nappy colheu ${spriteHarvestCount} safra(s)`);
+      spriteNotes.push(`Lucas colheu ${spriteHarvestCount} safra(s)`);
     }
     world.sprites.harvestDaysLeft = Math.max(0, world.sprites.harvestDaysLeft - 1);
   }
 
-  // 5. Realistic Animal Care (+ Timid Sprite helper!)
+  // 5. Realistic Animal Care (+ Apprentice helper!)
   const animalSpriteActive = world.sprites.animalsDaysLeft > 0;
   for (const animal of world.animals) {
     if (animalSpriteActive && (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep')) {
@@ -2809,7 +2809,7 @@ export function advanceDay(
     animal.heartBubbleTimer = 0;
   }
   if (animalSpriteActive) {
-    spriteNotes.push('Timid alimentou e acariciou os animais');
+    spriteNotes.push('Nino alimentou e acariciou os animais');
     world.sprites.animalsDaysLeft = Math.max(0, world.sprites.animalsDaysLeft - 1);
   }
 

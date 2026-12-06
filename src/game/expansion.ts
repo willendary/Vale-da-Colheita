@@ -134,7 +134,7 @@ export const MUSEUM_DONATABLE_ITEMS: Array<{
 }> = [
   { itemId: 'fossil_antigo', category: 'Relíquia', rewardGold: 420, lore: 'Concha jurássica preservada nas camadas do Vale Mineral.' },
   { itemId: 'reliquia_vale', category: 'Relíquia', rewardGold: 620, lore: 'Medalhão original da fundação da vila há 200 anos.' },
-  { itemId: 'quartzo_rosa', category: 'Gema', rewardGold: 340, lore: 'Cristal rosado que irradia calma e boas energias.' },
+  { itemId: 'quartzo_rosa', category: 'Gema', rewardGold: 340, lore: 'Cristal mineral rosado de brilho suave encontrado nas rochas da serra.' },
   { itemId: 'ametista', category: 'Gema', rewardGold: 450, lore: 'Geodo violeta formado nas profundezas do Andar 4.' },
   { itemId: 'esmeralda', category: 'Gema', rewardGold: 550, lore: 'Esmeralda pura de cor verde-floresta translúcida.' },
   { itemId: 'diamante', category: 'Gema', rewardGold: 750, lore: 'A joia mais rara e brilhante da Câmara de Cristal.' },
@@ -188,25 +188,25 @@ export const SPRITE_CONTRACTS: Array<{
 }> = [
   {
     role: 'water',
-    spriteName: 'Chef (Vermelho)',
+    spriteName: 'Beto (Rega)',
     color: '#e04f4f',
-    title: 'Regagem Mágica (3 Dias)',
+    title: 'Regagem Matinal (3 Dias)',
     desc: 'Rega automaticamente até 40 canteiros plantados toda manhã na Fazenda e na Estufa!',
     costGold: 240,
     days: 3,
   },
   {
     role: 'harvest',
-    spriteName: 'Nappy (Laranja)',
+    spriteName: 'Lucas (Colheita)',
     color: '#eb8d28',
-    title: 'Colheita Encantada (3 Dias)',
+    title: 'Colheita Matinal (3 Dias)',
     desc: 'Colhe automaticamente todas as plantas maduras ao amanhecer e envia para sua Caixa de Envio!',
     costGold: 320,
     days: 3,
   },
   {
     role: 'animals',
-    spriteName: 'Timid (Verde)',
+    spriteName: 'Nino (Rancho)',
     color: '#49a853',
     title: 'Carinho & Ração (3 Dias)',
     desc: 'Alimenta e faz carinho em todas as suas galinhas, ovelhas, vacas e cavalo toda manhã!',
@@ -218,7 +218,7 @@ export const SPRITE_CONTRACTS: Array<{
 export const POWER_BERRY_SOURCES: Record<string, { title: string; hint: string }> = {
   mine_deep: { title: 'Fruta das Profundezas', hint: 'Encontrada minerando no Andar 4 ou 5 da Mina do Vale.' },
   ocean_catch: { title: 'Fruta das Marés', hint: 'Pescada no oceano da Praia Mineral.' },
-  goddess_gift: { title: 'Bênção da Deusa', hint: 'Presenteada após 3 oferendas no Altar da Deusa no Lago.' },
+  goddess_gift: { title: 'Prêmio da Fonte', hint: 'Presenteada pela botânica Clara após 3 amostras na Fonte Cristalina.' },
   orchard_harvest: { title: 'Fruta do Pomar', hint: 'Encontrada colhendo frutas ou trufas no Pomar das Colinas.' },
   festival_champ: { title: 'Troféu do Festival', hint: 'Recebida ao vencer seu primeiro Festival Sazonal!' },
 };

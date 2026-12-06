@@ -1,11 +1,18 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALLOWED_BACKING_INSTRUMENTS,
+  ALLOWED_LEAD_INSTRUMENTS,
+  ALLOWED_PERCUSSION_INSTRUMENTS,
+  NOTE_FREQ,
   SOUNDTRACK_LIST,
   getAmbientProfile,
   resolveSceneTrack,
   type SceneAudioContext,
 } from './audio';
+import { SPRITE_CONTRACTS } from './expansion';
+import { QUESTS } from './quests';
+import { CUTSCENES } from './story';
 import {
   addInventory,
   changeMineFloor,
@@ -61,6 +68,70 @@ describe('Scene-Specific Soundtracks & Ambient Soundscapes', () => {
     assert.equal(resolveSceneTrack(baseAudioCtx({ phase: 'cutscene' })), 'cutscene');
     assert.equal(resolveSceneTrack(baseAudioCtx({ phase: 'cutscene', interior: 'wedding' })), 'wedding');
     assert.equal(resolveSceneTrack(baseAudioCtx({ jukeboxOverride: 'secret_theme' })), 'secret_theme');
+  });
+
+  it('enforces late-1990s PS1 JRPG General MIDI acoustic instrumentation and valid 64-step melodies on all 17 tracks', () => {
+    for (const song of SOUNDTRACK_LIST) {
+      assert.ok(
+        ALLOWED_LEAD_INSTRUMENTS.includes(song.leadInstrument),
+        `${song.id} leadInstrument must be an allowed acoustic solo instrument`
+      );
+      assert.ok(
+        ALLOWED_BACKING_INSTRUMENTS.includes(song.backingInstrument),
+        `${song.id} backingInstrument must be nylon_guitar, pizzicato, or harp`
+      );
+      if (song.secondaryBackingInstrument) {
+        assert.ok(ALLOWED_BACKING_INSTRUMENTS.includes(song.secondaryBackingInstrument));
+      }
+      assert.equal(song.bassInstrument, 'upright_bass', `${song.id} must use upright_bass`);
+      assert.ok(
+        ALLOWED_PERCUSSION_INSTRUMENTS.includes(song.percussion),
+        `${song.id} percussion must be none, marimba, glockenspiel, or tambourine`
+      );
+      assert.equal(song.lead.length, 64, `${song.id} lead must have 64 steps`);
+      assert.equal(song.backing.length, 64, `${song.id} backing must have 64 steps`);
+      assert.equal(song.bass.length, 64, `${song.id} bass must have 64 steps`);
+
+      // Verify every pitch token resolves cleanly in NOTE_FREQ
+      for (const note of [...song.lead, ...song.backing, ...song.bass, ...(song.secondaryBacking ?? [])]) {
+        if (note !== '_' && note !== '~') {
+          assert.ok(NOTE_FREQ[note] !== undefined, `Unknown note ${note} in ${song.id}`);
+        }
+      }
+      if (song.percPattern && (song.percussion === 'marimba' || song.percussion === 'glockenspiel')) {
+        assert.equal(song.percPattern.length, 64, `${song.id} percPattern must have 64 steps`);
+        for (const p of song.percPattern) {
+          if (p !== '_') {
+            assert.ok(NOTE_FREQ[p] !== undefined, `Unknown pitched perc note ${p} in ${song.id}`);
+          }
+        }
+      }
+    }
+
+    // Main theme specifically uses wood_flute + nylon_guitar + harp + upright_bass with zero percussion
+    const mainTheme = SOUNDTRACK_LIST.find((s) => s.id === 'title')!;
+    assert.equal(mainTheme.leadInstrument, 'wood_flute');
+    assert.equal(mainTheme.backingInstrument, 'nylon_guitar');
+    assert.equal(mainTheme.secondaryBackingInstrument, 'harp');
+    assert.equal(mainTheme.percussion, 'none');
+  });
+
+  it('contains zero spiritual, supernatural, or occult terminology in user-visible game catalogs', () => {
+    const forbidden = /\b(deusa|duende|duendes|kappa|oculto|ocultismo|esp[íi]rito|esp[íi]ritos|esp[íi]rita|m[áa]gic[ao]s?|altar|oferenda|elixir|canal 444)\b/i;
+    const corpus: string[] = [
+      ...SOUNDTRACK_LIST.flatMap((s) => [s.title, s.subtitle]),
+      ...SECRETS.flatMap((s) => [s.title, s.hint, s.lore, s.badge, s.rewardDesc]),
+      ...SPRITE_CONTRACTS.flatMap((c) => [c.spriteName, c.title, c.desc]),
+      ...QUESTS.flatMap((q) => [q.title, q.description]),
+      ...Object.values(CUTSCENES).flatMap((c) => [
+        c.title,
+        c.chapterLabel,
+        ...c.steps.flatMap((s) => [s.speakerName, s.text]),
+      ]),
+    ];
+    for (const text of corpus) {
+      assert.equal(forbidden.test(text), false, `Forbidden spiritual/occult term found in: "${text}"`);
+    }
   });
 
   it('produces accurate ambient nature profiles for birds, animals, wind, rain, ocean, night, and mine', () => {

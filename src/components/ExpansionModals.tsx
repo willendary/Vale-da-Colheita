@@ -163,8 +163,8 @@ export const SpritesModal: React.FC<{
 
   return (
     <ModalShell
-      title="Cabana dos Duendes da Colheita"
-      subtitle={`Amizade com os Duendes: ${world.sprites.hearts} ♥ · Ouro: ${world.gold} G`}
+      title="Casa dos Aprendizes Rurais"
+      subtitle={`Amizade com a Cooperativa: ${world.sprites.hearts} ♥ · Ouro: ${world.gold} G`}
       icon={<Trees className="w-5 h-5" />}
       onClose={onClose}
       testId="sprites-modal"
@@ -173,7 +173,7 @@ export const SpritesModal: React.FC<{
         <div className="rounded-xl bg-[#e7f7ea] border-2 border-[#68b578] p-3 flex items-center gap-3">
           <SpeakerPortrait speakerId="sprite" mood="happy" className="w-14 h-14" />
           <p className="text-xs sm:text-sm font-bold text-[#1f4d28] leading-snug">
-            “Olá, fazendeiro! Nós adoramos ajudar na terra! Contrate nossa ajuda mágica por 3 dias e trabalharemos na sua fazenda logo ao amanhecer!”
+            “Olá, fazendeiro! Somos a cooperativa de aprendizes rurais do vale! Contrate nossa ajuda por 3 dias e trabalharemos na sua fazenda logo ao amanhecer!”
           </p>
         </div>
 
@@ -371,7 +371,7 @@ export const FestivalModal: React.FC<{
           <>
             <div className="flex flex-col gap-2">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#6e4621]">
-                Escolha sua Oferenda para o Concurso (Opcional — itens valiosos garantem o 1º lugar!)
+                Escolha seu Item para o Concurso (Opcional — itens valiosos garantem o 1º lugar!)
               </p>
               {offeringCandidates.length === 0 ? (
                 <p className="text-xs font-bold text-[#7d5836] bg-[#f7ebd1] rounded-xl p-3 border border-[#cfb17e]">

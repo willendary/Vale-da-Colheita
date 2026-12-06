@@ -79,29 +79,25 @@ const IllustratedBackdrop: React.FC<{ kind: CutsceneBackdrop }> = ({ kind }) => 
         <svg viewBox="0 0 800 380" className="w-full h-full object-cover" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <linearGradient id="cs-lake-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#26596e" />
-              <stop offset="55%" stopColor="#56a6a8" />
-              <stop offset="100%" stopColor="#b8f0dc" />
+              <stop offset="0%" stopColor="#5aa0d6" />
+              <stop offset="58%" stopColor="#a7dbf2" />
+              <stop offset="100%" stopColor="#e8f6e8" />
             </linearGradient>
-            <radialGradient id="cs-goddess-beam" cx="50%" cy="62%" r="42%">
-              <stop offset="0%" stopColor="#e8fff5" stopOpacity="0.9" />
-              <stop offset="55%" stopColor="#72f0c5" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#72f0c5" stopOpacity="0" />
-            </radialGradient>
           </defs>
           <rect width="800" height="380" fill="url(#cs-lake-sky)" />
-          <path d="M0 215 Q200 130 400 190 T800 175 L800 380 L0 380 Z" fill="#2c6958" />
-          <ellipse cx="400" cy="300" rx="340" ry="88" fill="#2b89a8" />
-          <ellipse cx="400" cy="295" rx="280" ry="62" fill="#46b5cc" />
-          <rect x="0" y="0" width="800" height="380" fill="url(#cs-goddess-beam)" />
-          {/* Lotus pads & sparkles */}
+          <circle cx="640" cy="88" r="40" fill="#fff6c7" opacity="0.9" />
+          <path d="M0 215 Q200 130 400 190 T800 175 L800 380 L0 380 Z" fill="#3a7a4f" />
+          <ellipse cx="400" cy="300" rx="340" ry="88" fill="#2c84ad" />
+          <ellipse cx="400" cy="295" rx="280" ry="62" fill="#4eb2d4" />
+          {/* Natural stone crystal spring fountain */}
+          <rect x="368" y="218" width="64" height="36" rx="8" fill="#9ea8a3" stroke="#5b6661" strokeWidth="3" />
+          <path d="M388 228 Q400 200 412 228" fill="none" stroke="#e4f9ff" strokeWidth="5" strokeLinecap="round" />
+          {/* Lotus pads & warm sunbeams on water */}
           <ellipse cx="290" cy="305" rx="28" ry="12" fill="#3a9454" />
           <circle cx="290" cy="300" r="8" fill="#ffb8d4" />
           <ellipse cx="520" cy="312" rx="30" ry="13" fill="#3a9454" />
           <circle cx="520" cy="307" r="9" fill="#ffb8d4" />
-          {[330, 380, 420, 460, 400].map((x, idx) => (
-            <circle key={x} cx={x} cy={135 + idx * 24} r="3.5" fill="#fffcd1" opacity="0.85" />
-          ))}
+          <ellipse cx="400" cy="272" rx="68" ry="8" fill="#d9f7ff" opacity="0.55" />
         </svg>
       );
 

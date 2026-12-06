@@ -1158,7 +1158,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 150,
     staminaRestore: 28,
     fatigueRestore: 18,
-    description: 'Mel dourado das colmeias do Pomar. Os Duendes adoram!',
+    description: 'Mel dourado das colmeias do Pomar. Os Aprendizes do bosque adoram!',
     color: '#ebaa21',
     accentColor: '#fff0a8',
   },
@@ -1272,7 +1272,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 210,
     staminaRestore: 26,
     fatigueRestore: 10,
-    description: 'Peixe ornamental vibrante do Lago da Deusa.',
+    description: 'Peixe ornamental vibrante do Lago da Montanha.',
     color: '#f26b38',
     accentColor: '#ffffff',
   },
@@ -1519,8 +1519,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   elixir_dourado: {
     id: 'elixir_dourado',
-    name: 'Elixir Dourado',
-    shortName: 'Elixir',
+    name: 'Néctar Dourado',
+    shortName: 'Néctar',
     category: 'dish',
     sellPrice: 890,
     staminaRestore: 150,
@@ -1602,11 +1602,11 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
         'Se preparar um Leite com Ervas na cozinha de casa, sua fadiga desaparece rapidinho.',
       ],
       verao: [
-        'No verão o calor cansa mais rápido. Um copo de leite ou uma erva azul faz milagres!',
+        'No verão o calor cansa mais rápido. Um copo de leite ou uma erva azul faz maravilhas!',
         'A Fonte Termal lá no Bosque & Lago é ótima depois de minerar na caverna.',
       ],
       outono: [
-        'O outono traz ventos frescos. Um Ensopado de Outono aquece o corpo e a alma.',
+        'O outono traz ventos frescos. Um Ensopado de Outono aquece o corpo e traz disposição.',
         'Já conferiu o Quadro de Missões na praça? A vila toda gosta de ajudar uns aos outros!',
       ],
       inverno: [
@@ -1629,7 +1629,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   karen: {
     id: 'karen',
     name: 'Karen',
-    role: 'Espírito Livre',
+    role: 'Aventureira da Vila',
     birthdaySeason: 'outono',
     birthdayDay: 15,
     hairColor: '#e5c158',
@@ -1650,7 +1650,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       ],
       verao: [
         'O verão pede milho assado e pescaria no fim da tarde!',
-        'Se oferecer uma flor no Altar da Deusa aqui na margem, dizem que ela restaura suas forças!',
+        'Se levar uma flor à Fonte Cristalina da Clara aqui na margem, a água mineral restaura suas forças!',
       ],
       outono: [
         'O reflexo das árvores alaranjadas no lago é minha cena favorita. Meu aniversário é dia 15!',
@@ -1785,7 +1785,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     scheduleHint: 'Em frente à Forja do Saibara no canto leste da Vila Mineral.',
     dialogues: {
       primavera: [
-        'Hmph! Uma boa ferramenta é a alma do fazendeiro. Entre na Mina do Vale ao norte do lago para conseguir Minério de Cobre!',
+        'Hmph! Uma boa ferramenta é o coração do fazendeiro. Entre na Mina do Vale ao norte do lago para conseguir Minério de Cobre!',
         'Use sua Enxada, Regador e Foice até 100% de prática e traga minérios aqui no meu balcão da Forja!',
       ],
       verao: [
@@ -1900,7 +1900,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       inverno: 'Feliz Festival da Neve! Chocolate quente e sopas para todo mundo!',
     },
     rainDialogue: 'Dia chuvoso combina demais com cozinha quentinha e música animada!',
-    loveGiftReply: 'AI MEU DEUS!! Que delícia!! Você sabe exatamente como conquistar meu estômago e meu coração!',
+    loveGiftReply: 'UAU, QUE DELÍCIA!! Você sabe exatamente como conquistar meu estômago e meu coração!',
     likeGiftReply: 'Mmm, adorei!! Muito obrigada pelo carinho!',
     neutralGiftReply: 'Obrigada! Muito gentil da sua parte!',
   },
@@ -1977,7 +1977,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
         'Um Chá de Ervas com Mel é a melhor companhia para uma tarde de leitura.',
       ],
       outono: [
-        'Os registros mostram que os Duendes da Natureza vivem numa cabana escondida no Bosque & Lago!',
+        'Os registros mostram que os Aprendizes Rurais moram numa casa de madeira no Bosque & Lago!',
         'Trufas Negras crescem silenciosamente sob as copas do Pomar das Colinas.',
       ],
       inverno: [
@@ -1987,7 +1987,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'As pétalas da Primavera lembram páginas de poesia voando na praça!',
-      verao: 'Os fogos no céu são mágicos... vou escrever um conto sobre esta noite!',
+      verao: 'Os fogos no céu são inesquecíveis... vou escrever um conto sobre esta noite!',
       outono: 'A história das colheitas do vale merece um capítulo inteiro na Biblioteca!',
       inverno: 'Feliz Festival da Neve! Que o novo ano traga grandes descobertas!',
     },
@@ -2417,8 +2417,8 @@ function buildLakeMap(): ZoneMap {
     id: 'lake',
     name: 'Bosque & Lago',
     shortName: 'Lago',
-    subtitle: 'Deusa · Fonte Termal · Duendes · Mina',
-    description: 'Trilhas na montanha com o Lago da Deusa, Fonte Termal curativa, Cabana dos Duendes e acesso à Mina e ao Pomar.',
+    subtitle: 'Fonte Cristalina · Termal · Aprendizes · Mina',
+    description: 'Trilhas na montanha com a Fonte Cristalina, Fonte Termal relaxante, Casa dos Aprendizes e acesso à Mina e ao Pomar.',
     tiles: grid,
   };
 }
