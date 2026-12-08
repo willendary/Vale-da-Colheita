@@ -44,6 +44,7 @@ import type {
   ZoneId,
 } from '../game/types';
 import { ItemPixelIcon, SeasonPixelIcon, ToolPixelIcon, WeatherPixelIcon } from './PixelIcons';
+import { useIsTouchDevice } from '../hooks/useIsTouchDevice';
 
 export type JournalTab = 'bag' | 'quests' | 'almanac' | 'story' | 'mail' | 'village' | 'calendar';
 
@@ -293,6 +294,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         : `${TOOL_DEFS[activeEntry.id].name}${getToolTier(activeEntry.id) > 0 ? ` (${TOOL_TIER_NAMES[getToolTier(activeEntry.id)]})` : ''}`
       : ITEMS[activeEntry.id].name;
 
+  // v0.1.1: on touch devices the D-pad is driven by input capability, not
+  // viewport width. The old `grid md:hidden` hid it on tablets in landscape
+  // (>= 768px), which removed the only touch movement control there.
+  const isTouchDevice = useIsTouchDevice();
   const dpadVisibilityClass =
     hud.settings.dpadMode === 'hidden'
       ? 'hidden'
@@ -300,7 +305,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       ? 'grid'
       : controllerName
       ? 'hidden'
+      : isTouchDevice
+      ? 'grid'
       : 'grid md:hidden';
+  // Whether the D-pad occupies the left slot at desktop/tablet widths
+  // (md+). Used to keep the quickbar centred: the spacer below is only
+  // needed when the D-pad is hidden at those widths.
+  const dpadVisibleAtMd =
+    hud.settings.dpadMode === 'always' ||
+    (hud.settings.dpadMode === 'auto' && !controllerName && isTouchDevice);
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
@@ -594,9 +607,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           {/* Spacer on desktop when D-pad is hidden so Quickbar stays perfectly centered */}
-          {hud.settings.dpadMode !== 'always' && (
-            <div className="hidden md:block w-[104px] shrink-0" />
-          )}
+          {!dpadVisibleAtMd && <div className="hidden md:block w-[104px] shrink-0" />}
 
           {/* Center: Unified Tool & Seed Quickbar */}
           <div className="pointer-events-auto hidden md:flex flex-col items-center gap-1">
