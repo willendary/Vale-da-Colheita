@@ -256,6 +256,14 @@ export default function App() {
   const keysRef = useRef<Set<string>>(new Set());
   const konamiBufferRef = useRef<string[]>([]);
   const dpadDirRef = useRef<Direction | null>(null);
+  // v0.1.1: tap-to-move destination for touch screens (tile coords, centre
+  // of the tapped tile). This is the primary movement on touch devices
+  // without a controller. Cleared on arrival, when blocked, when the
+  // destination is tapped again, when an action is used, when a modal /
+  // cutscene / pause opens, or when keyboard / D-pad / gamepad input or a
+  // connected controller takes over.
+  const touchWalkTargetRef = useRef<{ x: number; y: number } | null>(null);
+  const touchWalkStuckRef = useRef(0);
   const gamepadPollerRef = useRef(new GamepadPoller());
   const portalCooldownRef = useRef(0);
   const clockAccumRef = useRef(0);
@@ -469,6 +477,9 @@ export default function App() {
   const executeAction = useCallback(
     (targetOverride?: { tx: number; ty: number }) => {
       if (phaseRef.current !== 'playing' || modalRef.current !== null || pendingFishingRef.current !== null) return;
+      // v0.1.1: using an action cancels tap-to-move.
+      touchWalkTargetRef.current = null;
+      touchWalkStuckRef.current = 0;
       farmAudio.unlock();
       const entry = getActiveEntry();
       const res = performAction(worldRef.current, entry, targetOverride);
@@ -1010,6 +1021,13 @@ export default function App() {
       const curPhase = phaseRef.current;
       const hasModal = modalRef.current !== null || pendingFishingRef.current !== null;
 
+      // v0.1.1: tap-to-move stops when a modal, cutscene or pause opens —
+      // the player must not resume walking to a stale destination after it.
+      if (hasModal || curPhase === 'paused' || curPhase === 'cutscene') {
+        touchWalkTargetRef.current = null;
+        touchWalkStuckRef.current = 0;
+      }
+
       if (curPhase !== 'paused' && curPhase !== 'cutscene') {
         for (const a of world.animals) {
           if (a.heartBubbleTimer > 0) a.heartBubbleTimer = Math.max(0, a.heartBubbleTimer - dt);
@@ -1079,6 +1097,34 @@ export default function App() {
           my += gpState.moveY;
         }
 
+        // v0.1.1: tap-to-move is the primary touch movement. A far tap
+        // walks to that tile; tapping the current destination again stops
+        // the walk; tapping another far tile retargets (cancelling the
+        // previous destination). With a controller connected, touch never
+        // moves the player — movement is via the controller.
+        if (gpState.connected) {
+          touchWalkTargetRef.current = null;
+          touchWalkStuckRef.current = 0;
+        }
+        const touchTarget = touchWalkTargetRef.current;
+        let touchWalking = false;
+        if (Math.abs(mx) < 0.01 && Math.abs(my) < 0.01 && touchTarget && !gpState.connected) {
+          const dx = touchTarget.x - world.player.x;
+          const dy = touchTarget.y - world.player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.25) {
+            touchWalkTargetRef.current = null;
+            touchWalkStuckRef.current = 0;
+          } else {
+            mx = dx / dist;
+            my = dy / dist;
+            touchWalking = true;
+          }
+        } else if (touchTarget) {
+          touchWalkTargetRef.current = null;
+          touchWalkStuckRef.current = 0;
+        }
+
         if (Math.abs(mx) > 0.01 || Math.abs(my) > 0.01) {
           const len = Math.hypot(mx, my);
           if (len > 1) {
@@ -1096,8 +1142,25 @@ export default function App() {
           const nextX = world.player.x + mx * speed * dt;
           const nextY = world.player.y + my * speed * dt;
 
+          const prevX = world.player.x;
+          const prevY = world.player.y;
           if (canWalkTo(world.zone, nextX, world.player.y, world)) world.player.x = nextX;
           if (canWalkTo(world.zone, world.player.x, nextY, world)) world.player.y = nextY;
+
+          if (touchWalking) {
+            // Give up if the destination is unreachable (e.g. behind a
+            // fence or water) instead of pushing against it forever.
+            const moved = Math.hypot(world.player.x - prevX, world.player.y - prevY);
+            if (moved < 0.001) {
+              touchWalkStuckRef.current += dt;
+              if (touchWalkStuckRef.current > 0.5) {
+                touchWalkTargetRef.current = null;
+                touchWalkStuckRef.current = 0;
+              }
+            } else {
+              touchWalkStuckRef.current = 0;
+            }
+          }
 
           world.player.isMoving = true;
           world.player.walkCycle += dt * speed;
@@ -1105,6 +1168,9 @@ export default function App() {
           if (portalCooldownRef.current <= 0) {
             const portal = checkZonePortal(world);
             if (portal) {
+              // A zone change invalidates the tap-to-walk destination.
+              touchWalkTargetRef.current = null;
+              touchWalkStuckRef.current = 0;
               triggerZoneTransition(portal.targetZone, portal.spawnX, portal.spawnY, portal.dir);
             }
           }
@@ -1192,7 +1258,26 @@ export default function App() {
       worldRef.current.player.dir = dy >= 0 ? 'down' : 'up';
     }
     if (Math.hypot(dx, dy) <= 2.3) {
+      // Tap near the player (or near something interactable): stop any
+      // tap-to-move and act, as before. Tapping near yourself is also how
+      // you stop a walk in progress.
+      touchWalkTargetRef.current = null;
+      touchWalkStuckRef.current = 0;
       executeAction({ tx, ty });
+    } else if (e.pointerType === 'touch' && controllerNameRef.current === null) {
+      // v0.1.1: tap-to-move is the primary touch movement. A far tap walks
+      // to that tile; tapping the current destination again stops the walk;
+      // tapping another far tile retargets (cancelling the previous one).
+      // With a controller connected, touch never moves the player.
+      const current = touchWalkTargetRef.current;
+      if (current && Math.hypot(tx + 0.5 - current.x, ty + 0.5 - current.y) < 0.6) {
+        touchWalkTargetRef.current = null;
+        touchWalkStuckRef.current = 0;
+      } else {
+        touchWalkTargetRef.current = { x: tx + 0.5, y: ty + 0.5 };
+        touchWalkStuckRef.current = 0;
+      }
+      syncHud();
     } else {
       syncHud();
     }

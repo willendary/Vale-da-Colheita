@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -11,9 +12,53 @@ if (!fs.existsSync(mainDir)) {
   process.exit(1);
 }
 
+// 0. Regenerate the icon PNGs from scripts/generate-icon.py (best effort).
+// The PNGs are build artifacts of the pixel-art grid in that script, which
+// is the source of truth — so the APK always ships the current icon even
+// when the PNGs committed in public/ are stale. If Python/Pillow is
+// unavailable the build continues with whatever PNGs are already there.
+const generateIconScript = path.join(rootDir, 'scripts', 'generate-icon.py');
+if (fs.existsSync(generateIconScript)) {
+  try {
+    execSync('python3 -m pip install --quiet --break-system-externally-managed pillow', {
+      stdio: 'pipe',
+    });
+    execSync(`python3 "${generateIconScript}"`, { stdio: 'inherit' });
+    // Refresh the web bundle copy too: vite copied public/ into dist/
+    // before this script ran, so overwrite dist/*.png with the fresh art.
+    const distDir = path.join(rootDir, 'dist');
+    for (const name of [
+      'pwa-512x512.png',
+      'pwa-192x192.png',
+      'pwa-maskable-512x512.png',
+      'apple-touch-icon.png',
+      'icon-foreground-512x512.png',
+      'icon-background-512x512.png',
+    ]) {
+      const src = path.join(rootDir, 'public', name);
+      const dest = path.join(distDir, name);
+      if (fs.existsSync(src) && fs.existsSync(distDir)) fs.copyFileSync(src, dest);
+    }
+    console.log('✓ Regenerated game icons from scripts/generate-icon.py');
+  } catch (err) {
+    console.warn(
+      '⚠ Could not regenerate icons (continuing with committed PNGs):',
+      err.message
+    );
+  }
+}
+
 // 1. Copy game launcher icons into Android mipmap directories
+// v0.1.1: the old code copied the full-bleed 512px art as
+// ic_launcher_foreground.png. Android then masked/cropped that square and
+// the (already huge) turnip became an unrecognisable white blob. The new
+// icon ships dedicated adaptive-icon layers: the foreground is the art
+// scaled to 66% on transparency (so the whole scene fits inside Android's
+// guaranteed-visible circle) and the background is a flat sky/field layer.
 const icon512 = path.join(rootDir, 'public', 'pwa-512x512.png');
 const icon192 = path.join(rootDir, 'public', 'pwa-192x192.png');
+const iconForeground = path.join(rootDir, 'public', 'icon-foreground-512x512.png');
+const iconBackground = path.join(rootDir, 'public', 'icon-background-512x512.png');
 const resDir = path.join(mainDir, 'res');
 
 if (fs.existsSync(icon512) && fs.existsSync(resDir)) {
@@ -24,14 +69,20 @@ if (fs.existsSync(icon512) && fs.existsSync(resDir)) {
   for (const dir of mipmapDirs) {
     const targetDir = path.join(resDir, dir);
     const sourceIcon = dir.includes('mdpi') || dir.includes('hdpi') ? (fs.existsSync(icon192) ? icon192 : icon512) : icon512;
-    for (const fileName of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
-      const dest = path.join(targetDir, fileName);
-      if (fs.existsSync(dest) || fileName !== 'ic_launcher_foreground.png') {
-        fs.copyFileSync(sourceIcon, dest);
-      }
+    for (const fileName of ['ic_launcher.png', 'ic_launcher_round.png']) {
+      fs.copyFileSync(sourceIcon, path.join(targetDir, fileName));
+    }
+    // Adaptive-icon layers: foreground with padding, background flat.
+    // Fall back to the full-bleed art only if a layer asset is missing.
+    fs.copyFileSync(
+      fs.existsSync(iconForeground) ? iconForeground : icon512,
+      path.join(targetDir, 'ic_launcher_foreground.png')
+    );
+    if (fs.existsSync(iconBackground)) {
+      fs.copyFileSync(iconBackground, path.join(targetDir, 'ic_launcher_background.png'));
     }
   }
-  console.log('✓ Updated Android launcher icons from public/pwa-*.png');
+  console.log('✓ Updated Android launcher icons from public/pwa-*.png (adaptive foreground + background)');
 }
 
 // 2. Patch AndroidManifest.xml for hardware acceleration, gamepad support & no-reload configChanges
@@ -92,7 +143,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    public void onStart() {
+    protected void onStart() {
         super.onStart();
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
