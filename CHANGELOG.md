@@ -33,7 +33,10 @@
   com o fazendeiro dentro da área segura dos ícones adaptáveis/mascaráveis.
   O `scripts/setup-android.mjs` agora usa camadas próprias do adaptive
   icon: `icon-foreground-512x512.png` (arte com padding, 66%, sobre
-  transparência) e `icon-background-512x512.png` (céu/campo).
+  transparência) e `icon-background-512x512.png` (céu/campo). Na build do
+  GitHub Actions os ícones são regenerados por `scripts/generate-icon.py`
+  (acionado por `scripts/setup-android.mjs`), então o APK sempre usa o
+  ícone atual.
 
 ### Notas
 - O save dos jogadores não foi alterado.
