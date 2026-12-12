@@ -10,6 +10,7 @@ import type {
   VillagerId,
   ZoneId,
 } from './types';
+import { getShopStatus } from './routines';
 
 // Calendário sazonal próprio: 4 estações de 30 dias no Vale do Rio Claro
 export const DAYS_PER_SEASON = 30;
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showTileInspector: true,
   dpadMode: 'auto',
   particleQuality: 'high',
+  visualQuality: 'alta',
   fishingMinigame: true,
   nightBrightness: 'cozy',
   activeSaveSlot: 1,
@@ -1551,7 +1553,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['ovo', 'ovo_dourado', 'morango', 'vitamina_morango', 'flor_lua'],
     likedItems: ['nabo', 'leite', 'abacaxi', 'omelete_caipira'],
     bio: 'Cheia de energia e apaixonada pelas galinhas e flores da primavera.',
-    scheduleHint: 'Passeia perto da grande Fonte na Praça da Vila do Rio Claro.',
+    scheduleHint: 'Manhã no Pomar, tarde no Lago e entardecer na Praça. Domingo: Praia.',
     dialogues: {
       primavera: [
         'Bom dia! A praça ficou enorme com os novos jardins de cerejeira. Como vai a galinha Pipoca?',
@@ -1598,7 +1600,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['leite', 'leite_dourado', 'leite_ervas', 'flor_lua', 'erva_azul'],
     likedItems: ['nabo', 'morango', 'tomate', 'cenoura', 'sopa_nabo'],
     bio: 'Gentil e atenciosa, cuida da saúde de todos os moradores na Clínica da Vila.',
-    scheduleHint: 'Fica em frente à Clínica na parte oeste da Vila do Rio Claro.',
+    scheduleHint: 'Clínica de manhã e à tarde, almoço na Praça. Domingo de folga: Lago e Praça.',
     dialogues: {
       primavera: [
         'Olá! Agora que a fazenda tem tantos canteiros, observe sua Energia e Fadiga para não exagerar!',
@@ -1645,7 +1647,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['batata', 'batata_assada', 'milho', 'truta_dourada', 'sashimi_fresco'],
     likedItems: ['peixe_rio', 'pimentao', 'inhame', 'ovo', 'atum_azul'],
     bio: 'Sincera, divertida e apaixonada pela brisa do lago e boas conversas.',
-    scheduleHint: 'Contempla o grande Lago da Montanha no Bosque & Lago.',
+    scheduleHint: 'Lago de manhã, Praia no fim da manhã, Praça à tarde e pôr do sol no Lago.',
     dialogues: {
       primavera: [
         'Ei! A vista aqui no lago é imbatível, né? E ali ao norte tem a entrada da Mina do Vale!',
@@ -1692,7 +1694,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['tomate', 'cenoura', 'abacaxi', 'ensopado_outono'],
     likedItems: ['nabo', 'batata', 'milho', 'inhame', 'sopa_nabo'],
     bio: 'Administra o Armazém da Vila com sementes, ração, animais e reformas para sua casa.',
-    scheduleHint: 'No Armazém da Vila do Rio Claro de Segunda a Sábado, das 09:00 às 17:00.',
+    scheduleHint: 'Armazém Seg–Sáb 09:00–17:00. Domingo de folga: Praça e pescaria no Lago.',
     dialogues: {
       primavera: [
         'Bem-vindo ao Armazém! Agora também ofereço reformas da Cozinha Completa e Mochila de Couro!',
@@ -1739,7 +1741,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['peixe_rio', 'truta_dourada', 'atum_azul', 'lagosta_real', 'inhame'],
     likedItems: ['batata', 'milho', 'abacaxi', 'ovo', 'peixe_grelhado'],
     bio: 'Recolhe tudo que você coloca na Caixa de Envio e paga em ouro todas as noites.',
-    scheduleHint: 'Descansa no Bosque & Lago perto da trilha para a Vila e a Mina.',
+    scheduleHint: 'Passa na Fazenda de manhã, Praça no almoço, Praia à tarde e Pousada à noite.',
     dialogues: {
       primavera: [
         'Haha! Coloque colheitas, lã, minérios e peixes na Caixa de Envio. Eu passo toda noite!',
@@ -1785,7 +1787,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['minerio_ouro', 'diamante', 'minerio_prata', 'nabo'],
     likedItems: ['minerio_cobre', 'pedra', 'sopa_nabo', 'leite'],
     bio: 'Artesão veterano da Vila do Rio Claro. Forja ferramentas de Cobre, Prata e Ouro com minérios da Mina!',
-    scheduleHint: 'Em frente à Forja do Firmino no canto leste da Vila do Rio Claro.',
+    scheduleHint: 'Forja Seg–Sáb 08:00–17:00. Domingo de folga: pescaria no Lago e Praça.',
     dialogues: {
       primavera: [
         'Hmph! Uma boa ferramenta é o coração do fazendeiro. Entre na Mina do Vale ao norte do lago para conseguir Minério de Cobre!',
@@ -1831,7 +1833,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['abacaxi', 'torta_abacaxi', 'milho', 'atum_azul', 'sashimi_fresco'],
     likedItems: ['tomate', 'lagosta_real', 'peixe_grelhado', 'estrela_mar'],
     bio: 'Alegre, descontraído e apaixonado pelo mar. Administra a barraca à beira da Praia do Rio Claro.',
-    scheduleHint: 'Sempre junto à sua barraca de praia na Praia do Rio Claro (sul da Vila).',
+    scheduleHint: 'Barraca na Praia, píer no almoço e Praça à tarde. Chuva/inverno: Pousada.',
     dialogues: {
       primavera: [
         'E aí, parceiro! Que bom ver gente nova na Praia do Rio Claro! Experimenta pescar lá na ponta do pier de madeira!',
@@ -1877,7 +1879,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['omelete_caipira', 'torta_abacaxi', 'banquete_vale', 'morango', 'ovo_dourado'],
     likedItems: ['ovo', 'leite', 'batata_assada', 'ensopado_outono', 'vitamina_morango'],
     bio: 'Animada, determinada e apaixonada por culinária caseira na Pousada da Vila do Rio Claro.',
-    scheduleHint: 'Em frente à Pousada da Vila do Rio Claro, entre o Armazém e a Forja.',
+    scheduleHint: 'Pousada de manhã, feirinha na Praça, Pomar à tarde e jantar na Pousada.',
     dialogues: {
       primavera: [
         'Oi!! Você já entrou na sua casa para usar a Cozinha? Mesmo antes de reformar, já dá para fazer Sopa de Nabo e Omelete!',
@@ -1923,7 +1925,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['maca', 'mel_puro', 'madeira', 'torta_maca', 'cidra_dourada'],
     likedItems: ['ovo', 'leite', 'batata', 'queijo_artesanal', 'abobora'],
     bio: 'Mestre carpinteiro de coração gigante. Cuida do Pomar e constrói a Estufa, Estábulo e Oficina da sua fazenda!',
-    scheduleHint: 'Trabalha em frente à sua Cabana de Madeira no Pomar das Colinas.',
+    scheduleHint: 'Carpintaria no Pomar Seg–Sáb 08:00–18:00. Domingo de folga: Praça e Lago.',
     dialogues: {
       primavera: [
         'Ha! Bom te ver no Pomar! Seu avô e eu erguemos estas cercas juntos décadas atrás.',
@@ -1969,7 +1971,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['cha_mel', 'cogumelo', 'trufa_negra', 'flor_lua', 'fossil_antigo', 'reliquia_vale'],
     likedItems: ['erva_azul', 'mel_floral', 'quartzo_rosa', 'ametista', 'flor_neve'],
     bio: 'Apaixonada por livros, botânica e história do Vale do Rio Claro. Cuida da Biblioteca e do Museu de Relíquias!',
-    scheduleHint: 'Organiza livros e peças raras na Biblioteca no sudoeste da Vila do Rio Claro.',
+    scheduleHint: 'Biblioteca & Museu Ter–Dom 09:00–18:00. Segunda de folga: Praça e Lago.',
     dialogues: {
       primavera: [
         'Olá! A Biblioteca agora abriga o Museu do Vale! Traga fósseis, gemas e peixes lendários para nossa exposição.',
@@ -2036,21 +2038,10 @@ export function getShopItemsForSeason(season: Season, includeBlueFeather = false
   return base;
 }
 
+/** Compatibilidade: horário do Armazém (ver routines.ts para todas as lojas). */
 export function isShopOpenNow(day: number, minutes: number): { open: boolean; reason?: string } {
-  const isSunday = day % 7 === 0;
-  if (isSunday) {
-    return {
-      open: false,
-      reason: 'O Armazém fecha aos Domingos! Volte de Segunda a Sábado (09:00–17:00).',
-    };
-  }
-  if (minutes < 540 || minutes >= 1020) {
-    return {
-      open: false,
-      reason: 'Fechado agora! Horário de atendimento: 09:00 às 17:00 (Seg–Sáb).',
-    };
-  }
-  return { open: true };
+  const status = getShopStatus('armazem', day, minutes);
+  return { open: status.open, reason: status.reason };
 }
 
 // Vast 32x22 hand-painted worlds (2.5x larger than v2!)

@@ -11,6 +11,7 @@ import {
 } from './data';
 import { getFacingTile, getVillagerLocation } from './engine';
 import { getFestivalOn } from './festivals';
+import { getFogStrength, getSunState, getWetGroundStrength, type SunState } from './atmosphere';
 import type {
   Animal,
   Beehive,
@@ -106,6 +107,11 @@ export class FarmRenderer {
   // Cached offscreen hand-painted world layer per (zone, season, night)
   private terrainCache: HTMLCanvasElement | null = null;
   private terrainCacheKey = '';
+
+  // v0.3.0 dynamic light state for the current frame (computed once in render)
+  private sun: SunState = getSunState(720, 'ensolarado');
+  private visualLeve = false;
+  private puddleCache = new Map<ZoneId, Array<{ x: number; y: number; r: number; phase: number }>>();
 
   public lastScale = 1;
   public lastOffsetX = 0;
@@ -336,8 +342,15 @@ export class FarmRenderer {
         : world.weather === 'nevando'
         ? 0.08
         : 0.24;
+    // Cap ambient weather particles so rain never saturates the pool (perf).
+    let weatherActive = 0;
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      if (this.particles[i].active && this.particles[i].kind === 'weather') weatherActive++;
+    }
+    const weatherCap = world.settings.visualQuality === 'leve' ? 36 : 72;
     this.weatherTimer += dt;
-    while (this.weatherTimer >= spawnInterval) {
+    while (this.weatherTimer >= spawnInterval && weatherActive < weatherCap) {
+      weatherActive++;
       this.weatherTimer -= spawnInterval;
       const p = this.particles[this.particleCursor];
       this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
@@ -723,6 +736,52 @@ export class FarmRenderer {
           ctx.beginPath();
           ctx.arc(fx, fy, 1.4, 0, Math.PI * 2);
           ctx.fill();
+        }
+      }
+    }
+
+    // 5b. v0.3.0 terrain texture variation (cached, zero per-frame cost):
+    // meadow patchwork, dirt speckles and worn path edges.
+    if (zone !== 'mine') {
+      for (let i = 0; i < 260; i++) {
+        const px = seededRand(i * 13.7 + zone.length) * worldW;
+        const py = seededRand(i * 17.3 + 5) * worldH;
+        const rx = 14 + seededRand(i * 7.1) * 34;
+        ctx.fillStyle = isWinter
+          ? i % 2 === 0
+            ? 'rgba(255,255,255,0.10)'
+            : 'rgba(150,175,200,0.10)'
+          : season === 'outono'
+            ? i % 2 === 0
+              ? 'rgba(255,214,120,0.10)'
+              : 'rgba(122,78,24,0.10)'
+            : i % 2 === 0
+              ? 'rgba(214,255,160,0.09)'
+              : 'rgba(24,84,28,0.10)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, rx * 0.42, seededRand(i * 3.3) * 0.8 - 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Dirt noise + tiny stones scattered on and around paths
+      for (let ty = 0; ty < MAP_ROWS; ty++) {
+        for (let tx = 0; tx < MAP_COLS; tx++) {
+          if (!isPathTile(tx, ty)) continue;
+          const seed = tx * 57 + ty * 131;
+          for (let k = 0; k < 5; k++) {
+            const sx = tx * RENDER_TILE + 4 + seededRand(seed + k * 11) * 40;
+            const sy = ty * RENDER_TILE + 4 + seededRand(seed + k * 17) * 40;
+            ctx.fillStyle =
+              k % 2 === 0 ? 'rgba(110,78,42,0.20)' : 'rgba(255,240,205,0.20)';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 1.6 + seededRand(seed + k) * 2.4, 1.2 + seededRand(seed + k * 3) * 1.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Worn darker edge where path meets grass (path-edge definition)
+          ctx.fillStyle = isWinter ? 'rgba(120,130,145,0.18)' : 'rgba(96,66,32,0.16)';
+          if (!isPathTile(tx, ty - 1)) ctx.fillRect(tx * RENDER_TILE, ty * RENDER_TILE, RENDER_TILE, 3);
+          if (!isPathTile(tx, ty + 1)) ctx.fillRect(tx * RENDER_TILE, ty * RENDER_TILE + RENDER_TILE - 3, RENDER_TILE, 3);
+          if (!isPathTile(tx - 1, ty)) ctx.fillRect(tx * RENDER_TILE, ty * RENDER_TILE, 3, RENDER_TILE);
+          if (!isPathTile(tx + 1, ty)) ctx.fillRect(tx * RENDER_TILE + RENDER_TILE - 3, ty * RENDER_TILE, 3, RENDER_TILE);
         }
       }
     }
@@ -2297,8 +2356,10 @@ export class FarmRenderer {
     this.lastOffsetX = offsetX;
     this.lastOffsetY = offsetY;
 
-    ctx.fillStyle = world.season === 'inverno' ? '#2c4154' : '#1f361c';
-    ctx.fillRect(0, 0, canvasW, canvasH);
+    // v0.3.0: dynamic light state for this frame + parallax sky/hills backdrop
+    this.sun = getSunState(world.minutes, world.weather);
+    this.visualLeve = world.settings.visualQuality === 'leve';
+    this.drawParallaxBackdrop(ctx, canvasW, canvasH, world, timeSec, scale);
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -2310,8 +2371,17 @@ export class FarmRenderer {
     const terrain = this.ensureTerrainCache(world.zone, world.season, isNight);
     ctx.drawImage(terrain, 0, 0);
 
+    // 1b. Distant treeline parallax along the top edge (moves slower than camera)
+    this.drawDistantTreeline(ctx, worldW, world);
+
+    // 1c. Long building shadows that swing with the sun (v0.3.0)
+    this.drawBuildingShadows(ctx, world);
+
     // 2. Live animated water ripples, lotus pads, fountain jets, rain rings & portal glows
     this.drawLiveWaterAndDetails(ctx, world, timeSec);
+
+    // 2a. Rain puddles with ripples on paths (v0.3.0)
+    this.drawPuddles(ctx, world, timeSec);
 
     // 2b. Soft footsteps in snow or rain
     for (const fp of this.footprints) {
@@ -2390,6 +2460,9 @@ export class FarmRenderer {
     // 6. Handcrafted Wooden Signposts
     this.drawZoneSignposts(ctx, world.zone, timeSec);
 
+    // 6b. Village/farm lamp posts (light pools drawn in the daylight overlay)
+    this.drawLampPosts(ctx, world);
+
     // 7. Y-Sorted Realistic Illustrated Characters, Animals, Fruit Trees & Aprendizes da Cooperativa
     type Drawable = { sortY: number; draw: () => void };
     const actors: Drawable[] = [];
@@ -2442,7 +2515,7 @@ export class FarmRenderer {
       if (loc.zone !== world.zone) continue;
       actors.push({
         sortY: loc.y,
-        draw: () => this.drawVillager(ctx, vid, loc.x, loc.y, world, timeSec),
+        draw: () => this.drawVillager(ctx, vid, loc.x, loc.y, world, timeSec, loc.moving),
       });
     }
 
@@ -2476,10 +2549,360 @@ export class FarmRenderer {
     }
     ctx.globalAlpha = 1;
 
+    // 10b. Morning fog layers that fade as the sun climbs (v0.3.0)
+    this.drawFog(ctx, worldW, worldH, world, timeSec);
+
     // 11. Atmospheric Time-of-Day, Warm Window/Lantern Glow & Fireflies
     this.drawDaylightOverlay(ctx, worldW, worldH, world, SEASON_META[world.season].skyTint, timeSec);
 
     ctx.restore();
+  }
+
+  /**
+   * v0.3.0 — Soft cast shadow: contact ellipse + elongated projection whose
+   * direction/length/opacity follow the sun. In 'leve' quality (or at night /
+   * underground) only the cheap contact ellipse is drawn.
+   */
+  private drawCastShadow(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    groundY: number,
+    radiusX: number,
+    radiusY: number,
+    heightPx: number
+  ): void {
+    const sun = this.sun;
+    if (!this.visualLeve && sun.shadowAlpha > 0.01) {
+      const len = heightPx * (sun.shadowLength - 0.35);
+      const dx = sun.shadowDx * heightPx * 0.55;
+      const dy = sun.shadowDy * heightPx * 0.32;
+      ctx.fillStyle = `rgba(24, 30, 18, ${sun.shadowAlpha})`;
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + dx,
+        groundY + dy,
+        radiusX + len * 0.42,
+        radiusY + len * 0.1,
+        Math.atan2(dy, dx === 0 ? 0.001 : dx) * 0.35,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.26)';
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** Sky gradient + sun/moon + two hill layers in screen space (parallax). */
+  private drawParallaxBackdrop(
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    world: WorldState,
+    timeSec: number,
+    scale: number
+  ): void {
+    const sun = this.sun;
+    const sky = ctx.createLinearGradient(0, 0, 0, canvasH);
+    if (world.zone === 'mine') {
+      sky.addColorStop(0, '#241a20');
+      sky.addColorStop(1, '#171116');
+    } else if (sun.darkness > 0.55) {
+      sky.addColorStop(0, '#101a3d');
+      sky.addColorStop(0.7, '#1d2c52');
+      sky.addColorStop(1, '#2a3a5e');
+    } else if (sun.warmth > 0.35) {
+      sky.addColorStop(0, '#7fb2dd');
+      sky.addColorStop(0.55, '#f2c184');
+      sky.addColorStop(1, '#f7a56b');
+    } else if (world.weather === 'chuvoso') {
+      sky.addColorStop(0, '#5d7488');
+      sky.addColorStop(1, '#8498a8');
+    } else {
+      sky.addColorStop(0, '#8fd0f2');
+      sky.addColorStop(0.6, '#c4e9f7');
+      sky.addColorStop(1, '#e8f7e2');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    if (world.zone === 'mine') return;
+
+    // Stars at night (seeded, capped; skipped in leve quality)
+    if (sun.darkness > 0.4 && !this.visualLeve) {
+      ctx.fillStyle = `rgba(255, 252, 230, ${(sun.darkness - 0.4) * 1.4})`;
+      for (let i = 0; i < 42; i++) {
+        const sx = seededRand(i * 31 + 7) * canvasW;
+        const sy = seededRand(i * 47 + 3) * canvasH * 0.45;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+
+    // Sun disc travelling east->west, or moon at night
+    const bodyX = canvasW * (0.5 + sun.azimuth * 0.38);
+    if (sun.elevation > 0.02 && world.weather !== 'chuvoso') {
+      const bodyY = canvasH * (0.42 - sun.elevation * 0.34);
+      const glow = ctx.createRadialGradient(bodyX, bodyY, 6, bodyX, bodyY, 90);
+      glow.addColorStop(0, `rgba(255, 236, 170, ${0.55 + sun.warmth * 0.3})`);
+      glow.addColorStop(1, 'rgba(255, 220, 140, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(bodyX, bodyY, 90, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = sun.warmth > 0.4 ? '#ffb45e' : '#fff3b0';
+      ctx.beginPath();
+      ctx.arc(bodyX, bodyY, 26, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sun.darkness > 0.3) {
+      const moonX = canvasW * 0.78;
+      const moonY = canvasH * 0.14;
+      ctx.fillStyle = 'rgba(240, 244, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(16, 26, 61, 0.85)';
+      ctx.beginPath();
+      ctx.arc(moonX + 9, moonY - 5, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Two distant hill layers; nearer layer parallaxes faster.
+    const layers = this.visualLeve
+      ? [{ par: 0.06, base: 0.16, amp: 26, color: 'rgba(74, 116, 84, 0.55)' }]
+      : [
+          { par: 0.05, base: 0.13, amp: 34, color: 'rgba(96, 140, 110, 0.45)' },
+          { par: 0.11, base: 0.2, amp: 26, color: 'rgba(58, 102, 66, 0.6)' },
+        ];
+    for (let li = 0; li < layers.length; li++) {
+      const layer = layers[li];
+      const off = -this.cameraX * scale * layer.par + timeSec * (li === 0 ? 1.2 : 2.4);
+      ctx.fillStyle =
+        sun.darkness > 0.5 ? 'rgba(24, 40, 44, 0.75)' : layer.color;
+      ctx.beginPath();
+      ctx.moveTo(0, canvasH);
+      for (let x = 0; x <= canvasW; x += 48) {
+        const y =
+          canvasH * layer.base +
+          Math.sin((x + off) * 0.006 + li * 2.1) * layer.amp +
+          Math.sin((x + off) * 0.017 + li) * layer.amp * 0.35;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(canvasW, canvasH);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  /** Translucent distant treeline inside the world top edge, parallax-shifted. */
+  private drawDistantTreeline(
+    ctx: CanvasRenderingContext2D,
+    worldW: number,
+    world: WorldState
+  ): void {
+    if (world.zone === 'mine' || this.visualLeve) return;
+    const off = -this.cameraX * 0.12;
+    const winter = world.season === 'inverno';
+    ctx.fillStyle = winter ? 'rgba(90, 120, 140, 0.20)' : 'rgba(30, 74, 38, 0.20)';
+    for (let x = -60; x < worldW + 60; x += 42) {
+      const px = x + ((off % 42) + 42) % 42;
+      const h = 34 + seededRand(Math.floor((x - off) / 42) * 13 + world.zone.length) * 26;
+      ctx.beginPath();
+      ctx.moveTo(px, 52);
+      ctx.lineTo(px + 21, 52 - h);
+      ctx.lineTo(px + 42, 52);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  /** Elongated soft shadows at building bases, swinging with the sun. */
+  private drawBuildingShadows(ctx: CanvasRenderingContext2D, world: WorldState): void {
+    const sun = this.sun;
+    if (world.zone === 'mine' || this.visualLeve || sun.shadowAlpha <= 0.01) return;
+    const rects: Record<string, Array<[number, number, number, number]>> = {
+      farm: [
+        [3, 4.6, 4, 0.5],
+        [13, 5.6, 4, 0.5],
+        [18, 5.6, 5, 0.5],
+        [25, 4.6, 3, 0.5],
+      ],
+      village: [
+        [3, 4.6, 4, 0.5],
+        [10, 4.6, 5, 0.5],
+        [17, 4.6, 5, 0.5],
+        [26, 4.6, 4, 0.5],
+        [2, 17.6, 4, 0.5],
+      ],
+      orchard: [
+        [23, 5.6, 5, 0.5],
+        [4, 8.6, 8, 0.5],
+      ],
+      beach: [[22, 6.6, 5, 0.5]],
+      lake: [[2, 18.6, 3, 0.5]],
+    };
+    const list = rects[world.zone];
+    if (!list) return;
+    const dx = sun.shadowDx * 34;
+    const dy = 10 + sun.shadowDy * 26;
+    ctx.fillStyle = `rgba(22, 30, 16, ${sun.shadowAlpha * 0.75})`;
+    for (const [tx, ty, tw, th] of list) {
+      const x = tx * RENDER_TILE;
+      const y = ty * RENDER_TILE;
+      const w = tw * RENDER_TILE;
+      const h = th * RENDER_TILE;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w + dx, y + h + dy);
+      ctx.lineTo(x + dx, y + h + dy);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  private puddlesFor(zone: ZoneId): Array<{ x: number; y: number; r: number; phase: number }> {
+    const cached = this.puddleCache.get(zone);
+    if (cached) return cached;
+    const map = ZONE_MAPS[zone];
+    const spots: Array<{ x: number; y: number; r: number; phase: number }> = [];
+    for (let ty = 0; ty < MAP_ROWS; ty++) {
+      for (let tx = 0; tx < MAP_COLS; tx++) {
+        const t = map.tiles[ty][tx];
+        if (t !== 'path' && t !== 'grass' && t !== 'sand') continue;
+        const seed = tx * 73 + ty * 149 + zone.length * 31;
+        if (seededRand(seed) > (t === 'path' ? 0.16 : 0.05)) continue;
+        spots.push({
+          x: (tx + 0.25 + seededRand(seed + 1) * 0.5) * RENDER_TILE,
+          y: (ty + 0.35 + seededRand(seed + 2) * 0.4) * RENDER_TILE,
+          r: 11 + seededRand(seed + 3) * 13,
+          phase: seededRand(seed + 4),
+        });
+        if (spots.length >= 30) break;
+      }
+      if (spots.length >= 30) break;
+    }
+    this.puddleCache.set(zone, spots);
+    return spots;
+  }
+
+  /** Reflective rain puddles with expanding ripple rings. */
+  private drawPuddles(ctx: CanvasRenderingContext2D, world: WorldState, timeSec: number): void {
+    if (world.weather !== 'chuvoso' || world.zone === 'mine') return;
+    const spots = this.puddlesFor(world.zone);
+    const count = this.visualLeve ? Math.min(12, spots.length) : spots.length;
+    for (let i = 0; i < count; i++) {
+      const p = spots[i];
+      // Water body reflecting the grey sky
+      ctx.fillStyle = 'rgba(120, 165, 205, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r, p.r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(225, 242, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(p.x - p.r * 0.25, p.y - p.r * 0.12, p.r * 0.45, p.r * 0.16, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Ripple rings from raindrops
+      const cycle = (timeSec * 0.9 + p.phase) % 1;
+      ctx.strokeStyle = `rgba(230, 246, 255, ${0.55 * (1 - cycle)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r * cycle, p.r * 0.42 * cycle, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  /** Lamp post positions per zone (tile coords); pools drawn at dusk/night. */
+  private lampPositions(zone: ZoneId): Array<[number, number]> {
+    switch (zone) {
+      case 'village':
+        return [
+          [9.2, 9.2],
+          [22.4, 9.2],
+          [9.2, 15.4],
+          [22.4, 15.4],
+          [15.5, 7.4],
+        ];
+      case 'farm':
+        return [
+          [7.6, 5.9],
+          [20.5, 5.9],
+        ];
+      case 'orchard':
+        return [[20.5, 8.4]];
+      case 'lake':
+        return [[24.5, 10.4]];
+      case 'beach':
+        return [[15.5, 6.4]];
+      default:
+        return [];
+    }
+  }
+
+  private drawLampPosts(ctx: CanvasRenderingContext2D, world: WorldState): void {
+    if (world.zone === 'mine') return;
+    const lit = this.sun.lampGlow;
+    for (const [tx, ty] of this.lampPositions(world.zone)) {
+      const x = tx * RENDER_TILE;
+      const y = ty * RENDER_TILE;
+      this.drawCastShadow(ctx, x, y + 16, 7, 2.6, 34);
+      ctx.strokeStyle = '#3d2c1c';
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y + 16);
+      ctx.lineTo(x, y - 22);
+      ctx.stroke();
+      // Lantern head: glass brightens as night falls
+      const warm = Math.round(150 + lit * 105);
+      ctx.fillStyle = `rgb(255, ${warm}, ${Math.round(120 + lit * 60)})`;
+      roundRectPath(ctx, x - 5.5, y - 33, 11, 13, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#2c1e10';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#2c1e10';
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y - 33);
+      ctx.lineTo(x, y - 40);
+      ctx.lineTo(x + 8, y - 33);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  /** Drifting morning fog bands (strongest at dawn, lake/farm, winter). */
+  private drawFog(
+    ctx: CanvasRenderingContext2D,
+    worldW: number,
+    worldH: number,
+    world: WorldState,
+    timeSec: number
+  ): void {
+    const fog = getFogStrength(world.minutes, world.weather, world.zone, world.season);
+    if (fog <= 0.03) return;
+    const bands = this.visualLeve ? 2 : 4;
+    for (let i = 0; i < bands; i++) {
+      const cy = worldH * (0.16 + i * 0.24) + Math.sin(timeSec * 0.12 + i * 1.7) * 14;
+      const drift = ((timeSec * (7 + i * 3) + i * 420) % (worldW + 520)) - 260;
+      for (let k = 0; k < 2; k++) {
+        const cx = drift + k * (worldW * 0.55);
+        const rx = 330;
+        const ry = 54 + i * 10;
+        const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, rx);
+        g.addColorStop(0, `rgba(238, 246, 250, ${fog * 0.34})`);
+        g.addColorStop(1, 'rgba(238, 246, 250, 0)');
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / rx);
+        ctx.translate(-cx, -cy);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
   }
 
   private drawMineNode(ctx: CanvasRenderingContext2D, node: MineNode, timeSec: number): void {
@@ -3041,11 +3464,8 @@ export class FarmRenderer {
     const sway = Math.sin(timeSec * 1.8 + tree.x) * 1.4;
     const fruitDef = ITEMS[tree.fruitItemId];
 
-    // Shadow
-    ctx.fillStyle = 'rgba(18, 32, 14, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 28, 24, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Dynamic cast shadow (v0.3.0)
+    this.drawCastShadow(ctx, cx, cy + 28, 24, 8, 52);
 
     // Trunk
     ctx.fillStyle = '#6b3f1d';
@@ -3396,11 +3816,8 @@ export class FarmRenderer {
       : Math.sin(timeSec * 2.2) * 1.0;
     const swing = player.isMoving ? Math.sin(player.walkCycle * 6) * 4 : 0;
 
-    // Ground contact shadow
-    ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 19, mounted ? 22 : 13.5, mounted ? 6.5 : 5.2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Dynamic cast shadow (direction/length follow the sun, v0.3.0)
+    this.drawCastShadow(ctx, cx, cy + 19, mounted ? 22 : 13.5, mounted ? 6.5 : 5.2, mounted ? 44 : 38);
 
     // If riding horse Relâmpago, paint chestnut steed beneath farmer!
     if (mounted) {
@@ -3708,18 +4125,19 @@ export class FarmRenderer {
     tileX: number,
     tileY: number,
     world: WorldState,
-    timeSec: number
+    timeSec: number,
+    moving = false
   ): void {
     const def = VILLAGERS[vid];
     const cx = tileX * RENDER_TILE + 24;
     const cy = tileY * RENDER_TILE + 24;
-    const bob = Math.sin(timeSec * 2.1 + tileX) * 1.2;
+    // Walking bob while gliding between routine stops (v0.3.0)
+    const bob = moving
+      ? Math.abs(Math.sin(timeSec * 9 + tileX)) * 3.2
+      : Math.sin(timeSec * 2.1 + tileX) * 1.2;
     const y = cy - bob;
 
-    ctx.fillStyle = 'rgba(20, 14, 8, 0.25)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 19, 13, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    this.drawCastShadow(ctx, cx, cy + 19, 13, 5, 38);
 
     // Boots
     ctx.fillStyle = '#59371e';
@@ -3815,10 +4233,7 @@ export class FarmRenderer {
     const hop = Math.abs(Math.sin(timeSec * 3.4 + animal.x * 2)) * (animal.type === 'cow' ? 1.4 : 2.6);
     const y = cy - hop;
 
-    ctx.fillStyle = 'rgba(20, 14, 8, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 13, animal.type === 'cow' ? 21 : 13, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    this.drawCastShadow(ctx, cx, cy + 13, animal.type === 'cow' ? 21 : 13, 5, animal.type === 'cow' ? 30 : 20);
 
     ctx.save();
     ctx.translate(cx, y);
@@ -4467,26 +4882,44 @@ export class FarmRenderer {
       return;
     }
 
+    const sun = this.sun;
     ctx.fillStyle = seasonTint;
     ctx.fillRect(0, 0, worldW, worldH);
 
-    if (world.weather === 'chuvoso') {
-      ctx.fillStyle = 'rgba(32, 62, 102, 0.18)';
+    // Wet-ground darkening + grey rain veil (v0.3.0)
+    const wet = getWetGroundStrength(world.weather);
+    if (wet > 0) {
+      ctx.fillStyle = `rgba(28, 44, 66, ${0.16 * wet})`;
       ctx.fillRect(0, 0, worldW, worldH);
     }
 
-    if (world.minutes < 450) {
-      const t = 1 - (world.minutes - 360) / 90;
-      ctx.fillStyle = `rgba(255, 192, 138, ${Math.max(0, t * 0.15)})`;
+    // Directional warm wash at dawn/dusk, coming from the sun's side
+    if (sun.warmth > 0.03) {
+      const fromLeft = sun.azimuth < 0;
+      const grad = ctx.createLinearGradient(fromLeft ? worldW : 0, 0, fromLeft ? 0 : worldW, worldH * 0.7);
+      grad.addColorStop(0, `rgba(255, 150, 64, ${sun.warmth * 0.30})`);
+      grad.addColorStop(0.55, `rgba(255, 176, 92, ${sun.warmth * 0.12})`);
+      grad.addColorStop(1, 'rgba(255, 176, 92, 0)');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, worldW, worldH);
-    } else if (world.minutes >= 1000 && world.minutes < 1160) {
-      const t = (world.minutes - 1000) / 160;
-      ctx.fillStyle = `rgba(235, 120, 48, ${t * 0.25})`;
-      ctx.fillRect(0, 0, worldW, worldH);
-    } else if (world.minutes >= 1160) {
-      const t = Math.min(1, (world.minutes - 1160) / 180);
+    }
+
+    // Night darkness (respecting the player's night-brightness setting)
+    if (sun.darkness > 0.01) {
       const nightScale = world.settings.nightBrightness === 'bright' ? 0.58 : 1;
-      ctx.fillStyle = `rgba(16, 26, 68, ${(0.26 + t * 0.32) * nightScale})`;
+      ctx.fillStyle = `rgba(14, 22, 62, ${(0.10 + sun.darkness * 0.42) * nightScale})`;
+      ctx.fillRect(0, 0, worldW, worldH);
+    }
+
+    // Soft vignette to seat the scene (skipped in leve quality)
+    if (!this.visualLeve) {
+      const vig = ctx.createRadialGradient(
+        worldW / 2, worldH / 2, Math.min(worldW, worldH) * 0.42,
+        worldW / 2, worldH / 2, Math.max(worldW, worldH) * 0.72
+      );
+      vig.addColorStop(0, 'rgba(10, 16, 8, 0)');
+      vig.addColorStop(1, `rgba(10, 16, 8, ${0.13 + sun.darkness * 0.12})`);
+      ctx.fillStyle = vig;
       ctx.fillRect(0, 0, worldW, worldH);
     }
 
@@ -4503,6 +4936,25 @@ export class FarmRenderer {
         ctx.arc(gx, gy, rad, 0, Math.PI * 2);
         ctx.fill();
       };
+
+      // Light pools on the ground around lamp posts (v0.3.0)
+      for (const [tx, ty] of this.lampPositions(world.zone)) {
+        const gx = tx * RENDER_TILE;
+        const gy = ty * RENDER_TILE + 14;
+        const pool = ctx.createRadialGradient(gx, gy, 6, gx, gy, 92);
+        pool.addColorStop(0, `rgba(255, 216, 130, ${0.34 * glowStrength})`);
+        pool.addColorStop(1, 'rgba(255, 180, 80, 0)');
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.scale(1, 0.55);
+        ctx.translate(-gx, -gy);
+        ctx.fillStyle = pool;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawWarmHalo(gx, gy - 40, 54);
+      }
 
       // Farmer's handheld evening lantern halo
       if (world.minutes >= 1100) {

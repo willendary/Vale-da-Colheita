@@ -62,6 +62,12 @@ import { ACHIEVEMENTS, QUESTS, RECIPES } from '../game/quests';
 import { SECRETS, SEASON_SHOWCASE } from '../game/secrets';
 import type { SaveSlotMeta, SaveSlotNumber } from '../game/storage';
 import { getFestivalOn, getFestivalsInSeason } from '../game/festivals';
+import {
+  SHOP_LIST,
+  getShopStatus,
+  getVillagerRoutineLocation,
+  shopHoursLabel,
+} from '../game/routines';
 import { CUTSCENES, GRANDFATHER_DIARY_ENTRIES, STORY_CHAPTERS, getStoryObjective } from '../game/story';
 import type {
   AnimalType,
@@ -1887,6 +1893,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
                           {def.role} · {heart.label} · Aniv.: {SEASON_META[def.birthdaySeason].short} {def.birthdayDay}
                         </p>
                         <p className="text-xs text-[#4f321c] mt-1">{def.scheduleHint}</p>
+                        <p className="text-[11px] font-extrabold text-[#2d6927] mt-1">
+                          📍 Agora:{' '}
+                          {
+                            getVillagerRoutineLocation(vid, {
+                              day: world.day,
+                              minutes: world.minutes,
+                              weather: world.weather,
+                              season: world.season,
+                              isFestivalDay: Boolean(getFestivalOn(world.season, world.day)),
+                            }).activity
+                          }
+                        </p>
                         <p className="text-[11px] font-bold text-[#6b4222] mt-1">
                           Ama: {def.lovedItems.map((i) => ITEMS[i].shortName).join(', ')}
                           {state.discoveredFavorites && state.discoveredFavorites.length > 0
@@ -1983,6 +2001,30 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   <p className="text-[11px] font-bold text-[#7c502b]">
                     Você recebe uma carta na véspera de cada festa. Participe pelo quadro da praça
                     no dia da festa.
+                  </p>
+                </div>
+
+                {/* Horários das lojas e folgas (v0.3.0) */}
+                <div className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3 text-xs leading-relaxed text-[#4f321c] space-y-1.5">
+                  <p className="font-extrabold text-[#3a2314]">🕘 Horários das lojas</p>
+                  {SHOP_LIST.map((shop) => {
+                    const status = getShopStatus(shop.id, world.day, world.minutes);
+                    return (
+                      <p key={shop.id} className="mt-0.5 flex flex-wrap justify-between gap-1">
+                        <span>
+                          <strong>{shop.name}</strong> — {shopHoursLabel(shop)}
+                        </span>
+                        <span
+                          className={`font-extrabold ${status.open ? 'text-[#2d6927]' : 'text-[#b03a2e]'}`}
+                        >
+                          {status.open ? 'Aberto agora' : 'Fechado agora'}
+                        </span>
+                      </p>
+                    );
+                  })}
+                  <p className="text-[11px] font-bold text-[#7c502b]">
+                    Os moradores têm rotina: trabalho, praça, lago e folga semanal. Veja onde cada
+                    um está agora na aba Vila.
                   </p>
                 </div>
 
@@ -2917,6 +2959,17 @@ export const GameModals: React.FC<GameModalsProps> = ({
                       className="accent-[#3b7d31] w-4 h-4"
                     />
                     <span>Noite Mais Clara</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-[#f7ecd2] rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#3a2314] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={world.settings.visualQuality !== 'leve'}
+                      onChange={(e) =>
+                        onUpdateSettings({ visualQuality: e.target.checked ? 'alta' : 'leve' })
+                      }
+                      className="accent-[#3b7d31] w-4 h-4"
+                    />
+                    <span>Luz & Sombras (visual pintado)</span>
                   </label>
                 </div>
               </div>

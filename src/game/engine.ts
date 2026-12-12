@@ -14,7 +14,6 @@ import {
   VILLAGERS,
   VILLAGER_LIST,
   ZONE_MAPS,
-  isShopOpenNow,
   isSolidTile,
 } from './data';
 import {
@@ -27,7 +26,6 @@ import {
   createInitialSkills,
   generateDailyBounties,
   getTimeOfDayGreeting,
-  getVillagerActiveCoords,
   rollDailyFortune,
   rollDailySurgeItem,
   xpForNextSkillLevel,
@@ -35,6 +33,14 @@ import {
 import { QUESTS, RECIPES } from './quests';
 import { unlockSecret } from './secrets';
 import { festivalKey, getFestivalOn, getNextFestival } from './festivals';
+import {
+  getShopStatus,
+  getVillagerRoutineLocation,
+  shopHoursLabel,
+  SHOPS,
+  type ShopId,
+  type VillagerRoutineLocation,
+} from './routines';
 import { computeStoryChapter, createMilestoneLetters, createStarterMailbox, syncStoryProgress } from './story';
 import type {
   ActionFeedback,
@@ -1616,14 +1622,22 @@ export function eatItem(
 export function getVillagerLocation(
   world: WorldState,
   vid: VillagerId
-): { zone: ZoneId; x: number; y: number } {
+): VillagerRoutineLocation {
   if (world.story.spouseId === vid && world.minutes < 660) {
     // Married spouse greets you by the farmhouse porch every morning!
-    return { zone: 'farm', x: 6.5, y: 5.2 };
+    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'na varanda da Casa da Fazenda', moving: false };
   }
-  const def = VILLAGERS[vid];
-  const coords = getVillagerActiveCoords(vid, def.x, def.y, world.minutes);
-  return { zone: def.homeZone, x: coords.x, y: coords.y };
+  if (world.story.spouseId === vid && world.minutes >= 1140) {
+    // ...and comes home to the farm in the evening (v0.3.0 routine).
+    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'em casa, na Fazenda, esperando você', moving: false };
+  }
+  return getVillagerRoutineLocation(vid, {
+    day: world.day,
+    minutes: world.minutes,
+    weather: world.weather,
+    season: world.season,
+    isFestivalDay: Boolean(getFestivalOn(world.season, world.day)),
+  });
 }
 
 function findNearbyVillager(world: WorldState, tx: number, ty: number): VillagerId | null {
@@ -1651,6 +1665,12 @@ function findNearbyAnimal(world: WorldState, tx: number, ty: number): Animal | n
   return null;
 }
 
+function shopCounterLabel(world: WorldState, shopId: ShopId): string {
+  const shop = SHOPS[shopId];
+  const status = getShopStatus(shopId, world.day, world.minutes);
+  return `${shop.name} · ${shopHoursLabel(shop)} · ${status.open ? 'Aberto agora' : 'Fechado agora'}`;
+}
+
 export function describeFacingTarget(world: WorldState): string | null {
   const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
   const tile = getTileAt(world.zone, tx, ty);
@@ -1660,7 +1680,8 @@ export function describeFacingTarget(world: WorldState): string | null {
     const def = VILLAGERS[v];
     const st = world.villagers[v];
     const spouseTag = world.story.spouseId === v ? ' · ♥ Cônjuge' : '';
-    return `${def.name} (${def.role})${spouseTag} · Amizade ${st.friendship}/600`;
+    const loc = getVillagerLocation(world, v);
+    return `${def.name} (${def.role})${spouseTag} · Amizade ${st.friendship}/600 · ${loc.activity}`;
   }
 
   const a = findNearbyAnimal(world, tx, ty);
@@ -1753,10 +1774,10 @@ export function describeFacingTarget(world: WorldState): string | null {
   if (tile === 'shipping_bin') return 'Caixa de Envio · Deposite itens para vender à noite';
   if (tile === 'well') return 'Poço da Fazenda · Encha o Regador [3]';
   if (tile === 'quest_board' || tile === 'farm_board') return 'Quadro de Missões · 30 Missões e Pedidos Diários';
-  if (tile === 'shop_counter') return 'Armazém do Jorge · Seg–Sáb 09:00–17:00';
-  if (tile === 'forge_counter') return 'Forja do Firmino · Melhore ferramentas até Mitril';
-  if (tile === 'museum_counter') return `Biblioteca & Museu da Marina · Acervo ${world.museumDonated.length}/12`;
-  if (tile === 'carpenter_counter') return 'Carpintaria do Otávio · Obras, Estufa, Oficina e Estábulo';
+  if (tile === 'shop_counter') return shopCounterLabel(world, 'armazem');
+  if (tile === 'forge_counter') return `${shopCounterLabel(world, 'forja')} · Ferramentas até Mitril`;
+  if (tile === 'museum_counter') return `${shopCounterLabel(world, 'biblioteca')} · Acervo ${world.museumDonated.length}/12`;
+  if (tile === 'carpenter_counter') return `${shopCounterLabel(world, 'carpintaria')} · Obras e Estufa`;
   if (tile === 'sprite_hut') return 'Casa dos Aprendizes · Contrate ajuda rural na fazenda!';
   if (tile === 'mine_ladder') return `Escada da Mina (Andar ${world.mineFloor}/5) · Interaja para descer mais fundo!`;
   if (tile === 'hotspring') return 'Fonte Termal · Restaura +35 EN e reduz Fadiga';
@@ -1825,6 +1846,10 @@ export function performAction(
 
   // 1d. Library Museum Counter
   if (tile === 'museum_counter') {
+    const status = getShopStatus('biblioteca', world.day, world.minutes);
+    if (!status.open) {
+      return { ok: false, sound: 'error', message: status.reason };
+    }
     return {
       ok: true,
       sound: 'mail',
@@ -1834,6 +1859,10 @@ export function performAction(
 
   // 1e. Otávio Carpenter Counter
   if (tile === 'carpenter_counter') {
+    const status = getShopStatus('carpintaria', world.day, world.minutes);
+    if (!status.open) {
+      return { ok: false, sound: 'error', message: status.reason };
+    }
     return {
       ok: true,
       sound: 'coin',
@@ -1912,7 +1941,11 @@ export function performAction(
 
   // 2. Shop Counter & Blacksmith Forge Counter
   if (tile === 'shop_counter' || tile === 'forge_counter') {
-    const status = isShopOpenNow(world.day, world.minutes);
+    const status = getShopStatus(
+      tile === 'forge_counter' ? 'forja' : 'armazem',
+      world.day,
+      world.minutes
+    );
     if (!status.open) {
       return {
         ok: false,

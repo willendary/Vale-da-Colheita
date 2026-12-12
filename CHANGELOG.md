@@ -1,5 +1,51 @@
 # Changelog — Vale da Colheita
 
+## [0.3.0] - 2026-12-12
+
+### Visual pintado: luz dinâmica e atmosfera
+- **Sombras que acompanham o sol:** jogador, moradores, animais, árvores do
+  pomar e prédios projetam sombra cuja direção, comprimento e intensidade
+  mudam com a hora — longa e dourada de manhã e no entardecer, curta ao
+  meio-dia, some à noite e achata na chuva (céu encoberto).
+- **Amanhecer e entardecer quentes**, com banho de luz dourada vindo do lado
+  do sol, céu com sol/lua/estrelas e **colinas distantes em parallax**
+  atrás do mapa, mais uma linha de mata distante no topo de cada zona.
+- **Noite de verdade:** escurecimento azulado progressivo, janelas acesas,
+  **lampiões novos** na praça, fazenda, pomar, lago e praia com poças de luz
+  no chão, halo da lanterna do jogador e vinheta suave.
+- **Clima visual:** chuva com **poças reflexivas e anéis de respingo** nos
+  caminhos e chão molhado mais escuro; **neblina da manhã** em camadas que
+  se dissipam até o meio da manhã (mais forte no lago, na fazenda e no
+  inverno); textura de terreno mais rica (manchas de grama, ruído de terra
+  e bordas de caminho gastas) sem custo por frame — continua no cache.
+- Nova opção **"Luz & Sombras (visual pintado)"** nas configurações: desligar
+  deixa o visual leve para aparelhos mais fracos. Partículas de clima agora
+  têm teto para não saturar o desempenho no iPhone/tablet.
+
+### Moradores com rotina de verdade
+- Os 10 moradores agora **se movem pelo vale conforme a hora**: trabalho,
+  praça, lago, praia, pomar e pousada, com deslize suave caminhando entre
+  pontos próximos. Chuva abriga quem pode na pousada; no inverno o Caio
+  troca a praia pela vila; em dia de festival todos se reúnem na praça.
+  O cônjuge continua na varanda de manhã — e agora volta para casa à noite.
+- **Horários de loja com folga semanal:** Armazém do Jorge Seg–Sáb
+  09:00–17:00, Forja do Firmino Seg–Sáb 08:00–17:00, Carpintaria do Otávio
+  Seg–Sáb 08:00–18:00 (folga no domingo) e Biblioteca & Museu da Marina
+  Ter–Dom 09:00–18:00 (folga na segunda). Placa do balcão, calendário e
+  mensagens de "fechado" mostram o horário; no dia de folga o lojista está
+  passeando pelo vale e continua conversável/presenteável.
+- Aba **Vila** do diário mostra onde cada morador está **agora** e o resumo
+  da rotina dele; o inspetor de terreno também diz o que ele está fazendo.
+
+### Notas
+- Save compatível: a rotina é calculada a partir de dia/hora/clima, sem
+  campos novos obrigatórios (só a preferência de qualidade visual, criada
+  automaticamente). Toque-para-andar, D-pad e controle físico sem mudanças.
+- Interiores caminháveis (casa/lojas por dentro) ficam para a v0.3.1: por
+  enquanto os interiores seguem em janela, mas com entrada, horários e
+  presença dos lojistas consistentes com a rotina.
+- O APK agora reporta a versão do jogo (0.3.0) em vez de 1.0.x.
+
 ## [0.2.0] - 2026-12-12
 
 ### Identidade brasileira própria

@@ -177,6 +177,8 @@ export interface GameSettings {
   showTileInspector: boolean;
   dpadMode: 'auto' | 'always' | 'hidden';
   particleQuality: 'high' | 'low';
+  /** v0.3.0: luz/sombras/clima visual completos ('alta') ou leves p/ aparelhos fracos. Opcional p/ saves antigos. */
+  visualQuality?: 'alta' | 'leve';
   fishingMinigame: boolean;
   nightBrightness: 'cozy' | 'bright';
   activeSaveSlot: 1 | 2 | 3;

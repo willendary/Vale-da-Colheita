@@ -186,8 +186,21 @@ if (fs.existsSync(buildGradlePath)) {
   let gradle = fs.readFileSync(buildGradlePath, 'utf8');
   const runNumber = Number(process.env.GITHUB_RUN_NUMBER || '1');
   const safeVersionCode = Number.isFinite(runNumber) && runNumber > 0 ? Math.floor(runNumber) : 1;
+  // versionName follows the game version in package.json (e.g. 0.3.0) so the
+  // installed APK reports the same version as the PWA; versionCode stays
+  // monotonic via the Actions run number. Fall back to 1.0.<run> if the
+  // package version is missing or not a plain x.y.z string.
+  let versionName = `1.0.${safeVersionCode}`;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+    if (typeof pkg.version === 'string' && /^\d+\.\d+\.\d+$/.test(pkg.version)) {
+      versionName = pkg.version;
+    }
+  } catch {
+    // keep fallback
+  }
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${safeVersionCode}`);
-  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "1.0.${safeVersionCode}"`);
+  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
   fs.writeFileSync(buildGradlePath, gradle, 'utf8');
-  console.log(`✓ Updated build.gradle version to 1.0.${safeVersionCode} (code ${safeVersionCode})`);
+  console.log(`✓ Updated build.gradle version to ${versionName} (code ${safeVersionCode})`);
 }
