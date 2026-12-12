@@ -1,4 +1,5 @@
 import { FESTIVALS } from './festivals';
+import { RELATIONSHIP_CUTSCENES } from './relationships';
 import type { CutsceneDef, MailLetter, Season, WorldState } from './types';
 
 export const STORY_CHAPTERS = [
@@ -118,6 +119,8 @@ export const GRANDFATHER_DIARY_ENTRIES: NotebookEntry[] = [
 ];
 
 export const CUTSCENES: Record<string, CutsceneDef> = {
+  // v0.4.0: eventos de coração/amizade, namoro e chegada do filho
+  ...RELATIONSHIP_CUTSCENES,
   intro_prologue: {
     id: 'intro_prologue',
     title: 'O Retorno ao Vale do Rio Claro',

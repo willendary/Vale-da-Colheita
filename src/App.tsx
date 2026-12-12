@@ -1539,6 +1539,15 @@ export default function App() {
           const closingSummary = modal?.type === 'summary' ? modal.summary : null;
           setModal(null);
           if (closingSummary) {
+            if (worldRef.current.story.flags?.child_arrival_pending) {
+              worldRef.current.story.flags = {
+                ...(worldRef.current.story.flags ?? {}),
+                child_arrival_pending: false,
+              };
+              saveWorldOffline(worldRef.current);
+              playCutsceneById('family_child_arrival');
+              return;
+            }
             const seasonCs =
               closingSummary.nextDay === 1
                 ? getSeasonCutsceneId(closingSummary.nextSeason, closingSummary.nextYear)

@@ -152,7 +152,8 @@ export type ItemId =
   | 'salada_melancia'
   | 'elixir_dourado'
   // Special
-  | 'pena_azul';
+  | 'pena_azul'
+  | 'buque_vale';
 
 export type HotbarEntry =
   | { kind: 'tool'; id: ToolId }
@@ -399,6 +400,8 @@ export interface DaySummary {
   fainted?: boolean;
   newLettersCount?: number;
   spritesHelpedSummary?: string;
+  /** v0.4.0: novidade da família (ajuda do cônjuge, filho, aniversário). */
+  familyNote?: string;
   surgeItemTomorrow?: ItemId;
   fortuneTomorrow?: 'alta' | 'normal' | 'misterio';
 }
@@ -549,6 +552,18 @@ export interface PlayerState {
   appearance: PlayerAppearance;
 }
 
+/** v0.4.0: estágios de crescimento do filho. */
+export type ChildStage = 'bebe' | 'engatinhando' | 'andando' | 'crianca';
+
+export interface ChildState {
+  name: string;
+  ageDays: number;
+  bornDay: number;
+  bornSeason: Season;
+  bornYear: number;
+  affection: number;
+}
+
 export interface StoryProgress {
   chapter: number; // 1..4
   seenCutscenes: string[];
@@ -558,6 +573,12 @@ export interface StoryProgress {
   faintedCount: number;
   blueFeatherGivenTo: VillagerId | null;
   spouseId: VillagerId | null;
+  /** v0.4.0: namoro (Buquê do Vale) antes do casamento. */
+  datingId?: VillagerId | null;
+  weddingDate?: { day: number; season: Season; year: number } | null;
+  /** Dias até o filho nascer (null = não esperado). */
+  childExpectedDays?: number | null;
+  child?: ChildState | null;
   spouseGiftClaimedToday?: boolean;
   festivalAttendedSeasonKey?: string | null;
   /** v0.2.0: chaves `${festivalId}_${ano}` já celebradas (calendário novo). */

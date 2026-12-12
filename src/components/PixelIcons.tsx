@@ -139,6 +139,20 @@ export const ItemPixelIcon: React.FC<{ itemId: ItemId; className?: string }> = (
       </svg>
     );
   }
+  if (itemId === 'buque_vale') {
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M16 30 L11 17 M16 30 L16 15 M16 30 L21 17" stroke="#2e8b47" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="10" cy="12" r="5" fill="#e85d75" stroke="#9d2c4a" strokeWidth="1.5" />
+        <circle cx="16" cy="8" r="5.5" fill="#ffd166" stroke="#b8860b" strokeWidth="1.5" />
+        <circle cx="22" cy="12" r="5" fill="#c084fc" stroke="#7e57c2" strokeWidth="1.5" />
+        <circle cx="10" cy="12" r="1.8" fill="#fff3d6" />
+        <circle cx="16" cy="8" r="2" fill="#fff3d6" />
+        <circle cx="22" cy="12" r="1.8" fill="#fff3d6" />
+        <path d="M12 24 Q16 21 20 24 L18 28 Q16 26 14 28 Z" fill="#f7d560" stroke="#b8860b" strokeWidth="1.3" />
+      </svg>
+    );
+  }
   if (itemId === 'pena_azul') {
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">

@@ -43,6 +43,15 @@ import {
 } from './routines';
 import { computeStoryChapter, createMilestoneLetters, createStarterMailbox, syncStoryProgress } from './story';
 import {
+  childDialogue,
+  childStageForAge,
+  getChildLocation,
+  isRomanceable,
+  nextRelationshipEvent,
+  spouseDialogue,
+  CHILD_STAGE_LABELS,
+} from './relationships';
+import {
   FURNITURE_LABELS,
   INTERIORS,
   canWalkInterior,
@@ -545,6 +554,10 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
       faintedCount: 0,
       blueFeatherGivenTo: null,
       spouseId: null,
+      datingId: null,
+      weddingDate: null,
+      childExpectedDays: null,
+      child: null,
       spouseGiftClaimedToday: false,
       festivalAttendedSeasonKey: null,
       festivalAttendedKeys: [],
@@ -1227,27 +1240,18 @@ export function resolveFishingCatch(
 }
 
 export function checkHeartEventCutscene(world: WorldState, villagerId: VillagerId): string | null {
-  const friendship = world.villagers[villagerId].friendship;
-  if (villagerId === 'popuri' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_popuri_1')) {
-    return 'heart_popuri_1';
-  }
-  if (villagerId === 'elli' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_elli_1')) {
-    return 'heart_elli_1';
-  }
-  if (villagerId === 'karen' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_karen_1')) {
-    return 'heart_karen_1';
-  }
-  if (villagerId === 'ann' && friendship >= 60 && !world.story.seenCutscenes.includes('heart_ann_1')) {
-    return 'heart_ann_1';
-  }
-  return null;
+  // v0.4.0: eventos nos 5 níveis p/ pretendentes + arco de amizade p/ os demais.
+  return nextRelationshipEvent(world, villagerId);
 }
 
 export function getVillagerDialogue(world: WorldState, villagerId: VillagerId): string {
   const def = VILLAGERS[villagerId];
   const greeting = getTimeOfDayGreeting(world.minutes).prefix;
   if (world.story.spouseId === villagerId) {
-    return `${greeting}Meu amor! Que alegria dividir a vida com você na ${world.farmName}!`;
+    return `${greeting}${spouseDialogue(world, def.name)}`;
+  }
+  if (world.story.datingId === villagerId) {
+    return `${greeting}Oi, meu bem! Que bom te ver. ${def.dialogues[world.season][(world.day - 1) % def.dialogues[world.season].length]}`;
   }
   if (world.season === def.birthdaySeason && world.day === def.birthdayDay) {
     return `${greeting}Hoje é o meu aniversário! Fico tão feliz que você veio conversar comigo neste dia especial!`;
@@ -1308,7 +1312,57 @@ export function giftToVillager(
   const state = world.villagers[villagerId];
   const def = VILLAGERS[villagerId];
 
+  if (itemId === 'buque_vale') {
+    if (world.story.spouseId) {
+      return { ok: false, text: 'Você já é casado(a)! Guarde as flores para enfeitar a casa.', reaction: 'neutral', gainedFriendship: 0 };
+    }
+    if (!isRomanceable(villagerId)) {
+      return { ok: false, text: `${def.name} agradece as flores, mas o Buquê do Vale é para quem você quer namorar (Flora, Helena, Camila, Ana Clara ou Marina).`, reaction: 'neutral', gainedFriendship: 0 };
+    }
+    if (world.story.datingId && world.story.datingId !== villagerId) {
+      return { ok: false, text: `Você já está namorando ${VILLAGERS[world.story.datingId].name}. Coração do vale não se divide!`, reaction: 'neutral', gainedFriendship: 0 };
+    }
+    if (world.story.datingId === villagerId) {
+      return { ok: false, text: `${def.name} sorri: “A gente já namora, meu bem! Guarda o buquê para o nosso aniversário.”`, reaction: 'like', gainedFriendship: 0 };
+    }
+    if (state.friendship < 260) {
+      return {
+        ok: false,
+        text: `${def.name} fica vermelha: “Um Buquê do Vale?! A gente ainda está se conhecendo... (precisa de 3 corações)”`,
+        reaction: 'neutral',
+        gainedFriendship: 0,
+      };
+    }
+    if (!removeInventory(world, 'buque_vale', 1)) {
+      return { ok: false, text: 'Você não possui o Buquê do Vale.', reaction: 'neutral', gainedFriendship: 0 };
+    }
+    world.story.datingId = villagerId;
+    state.friendship = Math.min(600, state.friendship + 40);
+    world.stats.totalGiftsGiven += 1;
+    return {
+      ok: true,
+      text: `“Você... quer namorar comigo?! Sim, mil vezes sim! Prometo cuidar desse amor igual você cuida da fazenda.”`,
+      reaction: 'love',
+      gainedFriendship: 40,
+      triggeredCutsceneId: 'dating_start',
+    };
+  }
+
   if (itemId === 'pena_azul') {
+    if (world.story.spouseId) {
+      return { ok: false, text: 'Você já é casado(a)! A Aliança do Vale já cumpriu seu papel.', reaction: 'neutral', gainedFriendship: 0 };
+    }
+    if (!isRomanceable(villagerId)) {
+      return { ok: false, text: `${def.name} sorri: “A Aliança do Vale é para quem você namora (Flora, Helena, Camila, Ana Clara ou Marina).”`, reaction: 'neutral', gainedFriendship: 0 };
+    }
+    if (world.story.datingId !== villagerId) {
+      return {
+        ok: false,
+        text: `${def.name} sorri encabulado(a): “A Aliança do Vale é linda, mas antes a gente precisa namorar! Traga um Buquê do Vale (3 corações).”`,
+        reaction: 'neutral',
+        gainedFriendship: 0,
+      };
+    }
     if (state.friendship < 500) {
       return {
         ok: false,
@@ -1322,6 +1376,8 @@ export function giftToVillager(
     }
     world.story.blueFeatherGivenTo = villagerId;
     world.story.spouseId = villagerId;
+    world.story.datingId = null;
+    world.story.weddingDate = { day: world.day, season: world.season, year: world.year };
     state.friendship = 600;
     world.stats.totalGiftsGiven += 1;
     return {
@@ -1375,7 +1431,14 @@ export function giftToVillager(
     text = isBirthday ? `Que presente ótimo para o meu aniversário! ${def.likeGiftReply}` : def.likeGiftReply;
   }
   state.friendship = Math.min(600, state.friendship + gained);
-  return { ok: true, text, reaction, gainedFriendship: gained };
+  const heartEvent = checkHeartEventCutscene(world, villagerId);
+  return {
+    ok: true,
+    text,
+    reaction,
+    gainedFriendship: gained,
+    triggeredCutsceneId: heartEvent ?? undefined,
+  };
 }
 
 export function buyItem(
@@ -1693,9 +1756,9 @@ export function getVillagerLocation(
   world: WorldState,
   vid: VillagerId
 ): VillagerRoutineLocation {
-  if (world.story.spouseId === vid && world.minutes < 660) {
-    // Married spouse greets you by the farmhouse porch every morning!
-    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'na varanda da Casa da Fazenda', moving: false, interior: null };
+  if (world.story.spouseId === vid && world.minutes >= 450 && world.minutes < 660) {
+    // v0.4.0: de manhã o cônjuge ajuda na fazenda (antes: varanda).
+    return { zone: 'farm', x: 9.5, y: 6.2, activity: 'ajudando na lavoura da fazenda', moving: false, interior: null };
   }
   const ctx = {
     day: world.day,
@@ -1767,6 +1830,10 @@ export function describeFacingTarget(world: WorldState): string | null {
       const loc = getVillagerLocation(world, vIn);
       return `${vDef.name} (${vDef.role})${spouseTag} · Amizade ${st.friendship}/600 · ${loc.activity}`;
     }
+    const childLoc = getChildLocation(world);
+    if (childLoc?.interior === world.interior && Math.hypot(childLoc.x - tx, childLoc.y - ty) <= 1.35) {
+      return `${world.story.child!.name} · ${childLoc.activity} · Carinho ${world.story.child!.affection}`;
+    }
     const ch = interiorTileAt(def, tx, ty);
     if (ch === 'C') return `${def.name} · Balcão de atendimento · Interaja para falar/comprar`;
     if (FURNITURE_LABELS[ch]) return `${def.name} · ${FURNITURE_LABELS[ch]}`;
@@ -1780,6 +1847,16 @@ export function describeFacingTarget(world: WorldState): string | null {
     const spouseTag = world.story.spouseId === v ? ' · ♥ Cônjuge' : '';
     const loc = getVillagerLocation(world, v);
     return `${def.name} (${def.role})${spouseTag} · Amizade ${st.friendship}/600 · ${loc.activity}`;
+  }
+
+  const childOut = getChildLocation(world);
+  if (
+    childOut &&
+    !childOut.interior &&
+    world.zone === 'farm' &&
+    Math.hypot(childOut.x - tx, childOut.y - ty) <= 1.35
+  ) {
+    return `${world.story.child!.name} · ${childOut.activity} · Carinho ${world.story.child!.affection}`;
   }
 
   const doorInterior = interiorForOutdoorDoor(world.zone, tile, tx, ty);
@@ -1952,6 +2029,24 @@ function interactWithVillager(
   };
 }
 
+/** Carinho no filho (v0.4.0): em casa ou brincando no quintal. */
+function interactWithChild(world: WorldState, tx: number, ty: number): ActionFeedback | null {
+  const loc = getChildLocation(world);
+  if (!loc || !world.story.child) return null;
+  if ((loc.interior ?? null) !== (world.interior ?? null)) return null;
+  if (!world.interior && world.zone !== 'farm') return null;
+  if (Math.hypot(loc.x - tx, loc.y - ty) > 1.5 && Math.hypot(loc.x - world.player.x, loc.y - world.player.y) > 1.7) {
+    return null;
+  }
+  world.story.child.affection += 1;
+  return {
+    ok: true,
+    sound: 'pet',
+    message: childDialogue(world),
+    particle: { kind: 'heart', tileX: loc.x, tileY: loc.y },
+  };
+}
+
 /** Ação dentro de um interior caminhável (v0.3.1): balcão, cama, fogão, TV... */
 function performInteriorAction(
   world: WorldState,
@@ -1961,6 +2056,9 @@ function performInteriorAction(
 ): ActionFeedback {
   const interiorId = world.interior!;
   const def = INTERIORS[interiorId];
+
+  const childRes = interactWithChild(world, tx, ty);
+  if (childRes) return childRes;
 
   const ch = interiorTileAt(def, tx, ty);
   // Balcão tem prioridade sobre o lojista atrás dele (senão nunca abre a
@@ -2311,6 +2409,10 @@ export function performAction(
       sound: 'error',
     };
   }
+
+  // 4c. Filho brincando no quintal (v0.4.0)
+  const childRes = interactWithChild(world, tx, ty);
+  if (childRes) return childRes;
 
   // 5. Villager Interaction
   const nearbyVillager = findNearbyVillager(world, tx, ty);
@@ -2991,8 +3093,14 @@ export function advanceDay(
   // 4. Grow & Update Farm Plots + Greenhouse Plots
   let cropsGrown = 0;
   let cropsWilted = 0;
+  // v0.4.0: cônjuge ajuda na fazenda — rega num dia, cuida dos animais no outro.
+  const spouseWatersToday = Boolean(world.story.spouseId) && nextDay % 2 === 0;
+  const spouseFeedsToday = Boolean(world.story.spouseId) && nextDay % 2 === 1;
   const autoWater =
-    nextWeather === 'chuvoso' || world.upgrades.sprinklerWell || world.sprites.waterDaysLeft > 0;
+    nextWeather === 'chuvoso' ||
+    world.upgrades.sprinklerWell ||
+    world.sprites.waterDaysLeft > 0 ||
+    spouseWatersToday;
 
   for (const plot of Object.values(world.plots)) {
     if (plot.cropId && !plot.wilted) {
@@ -3070,7 +3178,10 @@ export function advanceDay(
   // 5. Realistic Animal Care (+ Apprentice helper!)
   const animalSpriteActive = world.sprites.animalsDaysLeft > 0;
   for (const animal of world.animals) {
-    if (animalSpriteActive && (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep')) {
+    if (
+      (animalSpriteActive || spouseFeedsToday) &&
+      (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep')
+    ) {
       animal.fedToday = true;
       animal.pettedToday = true;
       animal.hearts = Math.min(10, Number((animal.hearts + 0.25).toFixed(2)));
@@ -3140,6 +3251,86 @@ export function advanceDay(
     world.mailbox = [...newLetters, ...world.mailbox];
   }
 
+  // 9b. Família (v0.4.0): ajuda do cônjuge, filho a caminho/crescendo, aniversário
+  const familyNotes: string[] = [];
+  if (world.story.spouseId) {
+    const spouseName = VILLAGERS[world.story.spouseId].name;
+    familyNotes.push(
+      spouseWatersToday
+        ? `${spouseName} regou a lavoura cedinho`
+        : `${spouseName} alimentou e acariciou os animais`
+    );
+    const wedding = world.story.weddingDate;
+    if (
+      wedding &&
+      wedding.day === nextDay &&
+      wedding.season === nextSeason &&
+      nextYear > wedding.year
+    ) {
+      addInventory(world, 'torta_maca', 1);
+      familyNotes.push(
+        `Aniversário de casamento com ${spouseName}! Ela preparou uma Torta de Maçã para celebrar`
+      );
+    }
+    if (!world.story.child && world.upgrades.houseLevel2) {
+      if (world.story.childExpectedDays === null || world.story.childExpectedDays === undefined) {
+        world.story.childExpectedDays = 21;
+        familyNotes.push(
+          `${spouseName} tem uma notícia maravilhosa: um bebê está a caminho! Prepare o quartinho na casa ampliada`
+        );
+        world.mailbox = [
+          {
+            id: `mail_child_expected_${nextYear}_${nextSeason}_${nextDay}`,
+            sender: spouseName,
+            senderId: world.story.spouseId,
+            title: 'Uma notícia maravilhosa',
+            body: 'Meu amor, prepare o coração: nossa família vai crescer! Em algumas semanas conheceremos nossa filha. O quartinho na casa ampliada já está esperando por ela. Com todo o meu amor.',
+            dayReceived: `${nextSeason} ${nextDay}, Ano ${nextYear}`,
+            read: false,
+          },
+          ...world.mailbox,
+        ];
+      } else if (world.story.childExpectedDays > 0) {
+        world.story.childExpectedDays -= 1;
+        if (world.story.childExpectedDays === 0) {
+          world.story.child = {
+            name: 'Lia',
+            ageDays: 0,
+            bornDay: nextDay,
+            bornSeason: nextSeason,
+            bornYear: nextYear,
+            affection: 0,
+          };
+          world.story.childExpectedDays = null;
+          world.story.flags = { ...(world.story.flags ?? {}), child_arrival_pending: true };
+          familyNotes.push('Nasceu Lia, filha do vale! Visite-a na Casa da Fazenda');
+        }
+      }
+    }
+  }
+  if (world.story.child) {
+    const before = childStageForAge(world.story.child.ageDays);
+    world.story.child.ageDays += 1;
+    const after = childStageForAge(world.story.child.ageDays);
+    if (after !== before) {
+      familyNotes.push(
+        `${world.story.child.name} cresceu: agora está ${CHILD_STAGE_LABELS[after]}!`
+      );
+      world.mailbox = [
+        {
+          id: `mail_child_stage_${after}_${nextYear}_${nextSeason}_${nextDay}`,
+          sender: 'Família do Rio Claro',
+          senderId: world.story.spouseId ?? 'thomas',
+          title: `${world.story.child.name} cresceu!`,
+          body: `Nossa pequena ${world.story.child.name} entrou numa nova fase: ${CHILD_STAGE_LABELS[after]}. O tempo voa na fazenda — aproveite cada dia com ela em casa e no quintal.`,
+          dayReceived: `${nextSeason} ${nextDay}, Ano ${nextYear}`,
+          read: false,
+        },
+        ...world.mailbox,
+      ];
+    }
+  }
+
   const festivalTomorrow = getFestivalOn(nextSeason, nextDay);
   const isFestivalTomorrow = Boolean(festivalTomorrow);
   const summary: DaySummary = {
@@ -3159,6 +3350,7 @@ export function advanceDay(
     fainted,
     newLettersCount: newLetters.length,
     spritesHelpedSummary: spriteNotes.length > 0 ? spriteNotes.join(' · ') : undefined,
+    familyNote: familyNotes.length > 0 ? familyNotes.join(' · ') : undefined,
     surgeItemTomorrow: world.surgeItemToday,
     fortuneTomorrow: world.fortuneToday,
   };
@@ -3197,6 +3389,19 @@ export function migrateStoryProgress(
       : [],
   };
   if (!story.notebookPages || story.notebookPages.length === 0) story.notebookPages = [1];
+  // v0.4.0: namoro/casamento/filho — saves antigos (inclusive casados) seguem válidos.
+  if (story.datingId === undefined) story.datingId = null;
+  if (story.weddingDate === undefined) story.weddingDate = null;
+  if (story.childExpectedDays === undefined) story.childExpectedDays = null;
+  if (
+    story.child !== undefined &&
+    story.child !== null &&
+    (typeof story.child.name !== 'string' || typeof story.child.ageDays !== 'number')
+  ) {
+    story.child = null;
+  }
+  if (story.child === undefined) story.child = null;
+  if (story.spouseId) story.datingId = null;
   return story;
 }
 

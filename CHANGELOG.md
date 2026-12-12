@@ -1,5 +1,36 @@
 # Changelog — Vale da Colheita
 
+## [0.4.0] - 2026-12-12
+
+### Relacionamentos e família
+- **Eventos de coração em 5 níveis** para as 5 pretendentes — Flora, Helena,
+  Camila, Ana Clara e a nova pretendente **Marina**, da biblioteca. Cada
+  nível (1 a 5 corações) tem uma cena própria com escolha, do primeiro
+  encontro ao pôr do sol na varanda. Converse ou presenteie para disparar.
+- **Arcos de amizade** para Jorge, Nestor, Firmino, Caio e Otávio: cena
+  especial aos 3 corações de amizade.
+- **Namoro de verdade:** com 3 corações, compre o **Buquê do Vale** (600 G)
+  no Armazém do Jorge e ofereça a quem você quer namorar. O diário (aba
+  Vila) mostra o selo "Namorando ♥" e as falas ficam mais carinhosas.
+- **Casamento com a Aliança do Vale** agora pede o caminho completo: namorar
+  primeiro e chegar a 5 corações. A data do casamento fica guardada e todo
+  ano tem **aniversário de casamento** com torta e celebração no resumo do dia.
+- **Cônjuge com vida própria:** café da manhã em casa cedinho, ajuda na
+  lavoura de manhã, segue a rotina dele/dela durante o dia e espera em casa
+  à noite. Todo dia ajuda de verdade: **rega a lavoura** num dia e
+  **alimenta e acaricia os animais** no outro, além do presentinho diário.
+  As falas mudam com a estação e com a fase da família.
+- **Filho que cresce:** casado(a) e com a **Casa Ampliada**, um bebê fica a
+  caminho (carta de notícia e contagem no resumo do dia). Nasce a **Lia**,
+  com cena de chegada, e ela cresce em estágios — bebê de colo,
+  engatinhando, primeiros passos e criança curiosa que brinca no quintal.
+  Interaja com ela em casa ou no quintal para ganhar carinho e ouvir as
+  falinhas de cada fase; cada mudança de estágio chega por carta.
+- Save compatível: namoro, casamento e filho são campos novos opcionais.
+  Quem já era casado continua casado (e pode ter a Lia ao ampliar a casa);
+  quem estava paquerando só precisa do buquê antes da aliança.
+- Ficam para depois: eventos rivais, segundo filho e escolha do nome.
+
 ## [0.3.1] - 2026-12-12
 
 ### Interiores caminháveis

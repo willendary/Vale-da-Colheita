@@ -131,10 +131,12 @@ test('v0.3.1: chuva abriga moradores dentro da pousada e cônjuge fica em casa �
   world.minutes = 1200; // 20:00
   const spouse = getVillagerLocation(world, 'popuri');
   assert.equal(spouse.interior, 'casa_fazenda');
-  world.minutes = 420; // 07:00 varanda, como antes
+  world.minutes = 540; // 09:00 ajudando na lavoura (v0.4.0)
   const morning = getVillagerLocation(world, 'popuri');
   assert.equal(morning.interior, null);
   assert.equal(morning.zone, 'farm');
+  world.minutes = 420; // 07:00 em casa, café da manhã
+  assert.equal(getVillagerLocation(world, 'popuri').interior, 'casa_fazenda');
 });
 
 test('v0.3.1: consulta na clínica restaura energia e cobra 50 G', () => {

@@ -997,9 +997,21 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     buyPrice: 1000,
     sellPrice: 500,
     description:
-      'Símbolo lendário de compromisso no Vale do Rio Claro. Ofereça a alguém com 5 corações!',
+      'Símbolo lendário de compromisso no Vale do Rio Claro. Ofereça a quem você namora, com 5 corações, para casar!',
     color: '#3a90e5',
     accentColor: '#b5e3ff',
+  },
+  buque_vale: {
+    id: 'buque_vale',
+    name: 'Buquê do Vale',
+    shortName: 'Buquê do Vale',
+    category: 'supply',
+    buyPrice: 600,
+    sellPrice: 300,
+    description:
+      'Flores das quatro estações amarradas com fita de palha. Ofereça a alguém com 3 corações para começar a namorar!',
+    color: '#e85d75',
+    accentColor: '#ffd166',
   },
   // === NEW v4 SEEDS & CROPS ===
   semente_repolho: {
@@ -2029,11 +2041,16 @@ export function getHeartLevel(friendship: number): {
   return { hearts: 0, label: 'Conhecido', color: '#6e5a4b' };
 }
 
-export function getShopItemsForSeason(season: Season, includeBlueFeather = false): ItemId[] {
+export function getShopItemsForSeason(
+  season: Season,
+  includeBlueFeather = false,
+  includeBouquet = false
+): ItemId[] {
   const seasonalSeeds = (Object.values(ITEMS) as ItemDef[])
     .filter((i) => i.category === 'seed' && i.season === season)
     .map((i) => i.id);
   const base: ItemId[] = [...seasonalSeeds, 'adubo', 'racao', 'erva_azul'];
+  if (includeBouquet) base.push('buque_vale');
   if (includeBlueFeather) base.push('pena_azul');
   return base;
 }

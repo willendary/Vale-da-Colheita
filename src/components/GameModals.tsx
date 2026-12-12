@@ -1875,6 +1875,11 @@ export const GameModals: React.FC<GameModalsProps> = ({
                                 Cônjuge ♥
                               </span>
                             )}
+                            {world.story.datingId === vid && (
+                              <span className="font-sans text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#ffe4ec] text-[#9d2c4a]">
+                                Namorando ♥
+                              </span>
+                            )}
                           </span>
                           <div className="flex items-center gap-0.5">
                             {Array.from({ length: 5 }).map((_, i) => (
@@ -2121,7 +2126,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
   // 5. JEFF'S GENERAL STORE, RANCH, SAIBARA'S FORGE & FARM UPGRADES
   if (modal.type === 'shop') {
     const anyMaxHeart = Object.values(world.villagers).some((v) => v.friendship >= 500);
-    const shopItems = getShopItemsForSeason(world.season, anyMaxHeart);
+    const anyDatingHeart = (['popuri', 'elli', 'karen', 'ann', 'mary'] as VillagerId[]).some(
+      (vid) => world.villagers[vid].friendship >= 200
+    );
+    const shopItems = getShopItemsForSeason(world.season, anyMaxHeart, anyDatingHeart && !world.story.spouseId);
     const sellableItems = (Object.entries(world.inventory) as [ItemId, number][]).filter(
       ([, qty]) => qty > 0
     );
@@ -2640,6 +2648,12 @@ export const GameModals: React.FC<GameModalsProps> = ({
             </div>
             <WeatherPixelIcon weather={summary.nextWeather} className="w-6 h-6 shrink-0" />
           </div>
+
+          {summary.familyNote && (
+            <div className="rounded-xl bg-[#ffe4ec] border border-[#e85d75] p-2.5 text-xs font-extrabold text-[#7a1f35] text-center">
+              ♥ Família: {summary.familyNote}
+            </div>
+          )}
 
           {summary.spritesHelpedSummary && (
             <div className="rounded-xl bg-[#e7f7ea] border border-[#5ba365] p-2.5 text-xs font-extrabold text-[#1f5228] text-center">

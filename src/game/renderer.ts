@@ -12,6 +12,7 @@ import {
 import { getFacingTile, getVillagerLocation } from './engine';
 import { getFestivalOn } from './festivals';
 import { INTERIORS, interiorCols, interiorRows, interiorTileAt } from './interiors';
+import { childStageForAge, getChildLocation } from './relationships';
 import { getFogStrength, getSunState, getWetGroundStrength, type SunState } from './atmosphere';
 import type {
   Animal,
@@ -2526,6 +2527,15 @@ export class FarmRenderer {
       });
     }
 
+    // v0.4.0: filha brincando no quintal quando já é criança
+    const childOut = getChildLocation(world);
+    if (childOut && !childOut.interior && world.zone === 'farm') {
+      actors.push({
+        sortY: childOut.y,
+        draw: () => this.drawChild(ctx, world, childOut.x, childOut.y, timeSec),
+      });
+    }
+
     actors.sort((a, b) => a.sortY - b.sortY);
     for (const actor of actors) actor.draw();
 
@@ -2766,6 +2776,13 @@ export class FarmRenderer {
         draw: () => this.drawVillager(ctx, vid, loc.x, loc.y, world, timeSec, false),
       });
     }
+    const childIn = getChildLocation(world);
+    if (childIn && childIn.interior === world.interior) {
+      actors.push({
+        sortY: childIn.y,
+        draw: () => this.drawChild(ctx, world, childIn.x, childIn.y, timeSec),
+      });
+    }
     actors.push({
       sortY: world.player.y,
       draw: () => this.drawPlayer(ctx, world, showHeldOverhead && phase === 'playing', timeSec),
@@ -2798,6 +2815,99 @@ export class FarmRenderer {
     ctx.fillRect(0, 0, worldW, worldH);
 
     ctx.restore();
+  }
+
+  /** v0.4.0: Lia, a filha do vale, em cada estágio de crescimento. */
+  private drawChild(
+    ctx: CanvasRenderingContext2D,
+    world: WorldState,
+    tileX: number,
+    tileY: number,
+    timeSec: number
+  ): void {
+    const child = world.story.child;
+    if (!child) return;
+    const stage = childStageForAge(child.ageDays);
+    const cx = tileX * RENDER_TILE + 24;
+    const cy = tileY * RENDER_TILE + 24;
+    const scale = stage === 'bebe' ? 0.52 : stage === 'engatinhando' ? 0.62 : stage === 'andando' ? 0.74 : 0.88;
+    const bob = Math.abs(Math.sin(timeSec * 3.2)) * (stage === 'bebe' ? 1 : 2.6);
+    ctx.save();
+    ctx.translate(cx, cy + 16);
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -(cy + 16));
+    // sombra
+    ctx.fillStyle = 'rgba(40,24,10,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 17, 12, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const y = cy - bob;
+    if (stage === 'bebe') {
+      // bercinho com cobertor
+      ctx.fillStyle = '#8a5a2b';
+      roundRectPath(ctx, cx - 20, y + 2, 40, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ffd4de';
+      roundRectPath(ctx, cx - 17, y - 2, 34, 13, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fce0c4';
+      ctx.beginPath();
+      ctx.arc(cx - 8, y - 4, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5e3a18';
+      ctx.beginPath();
+      ctx.arc(cx - 8, y - 8, 5, Math.PI, 0);
+      ctx.fill();
+    } else {
+      // vestidinho, bracinhos e cabelo com lacinho
+      ctx.fillStyle = '#e85d75';
+      ctx.beginPath();
+      ctx.moveTo(cx, y - 4);
+      ctx.lineTo(cx - 11, y + 15);
+      ctx.lineTo(cx + 11, y + 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,30,45,0.55)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.fillStyle = '#fce0c4';
+      ctx.beginPath();
+      ctx.ellipse(cx - 10, y + 3, 3.2, 5.5, 0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + 10, y + 3, 3.2, 5.5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, y - 12, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5e3a18';
+      ctx.beginPath();
+      ctx.arc(cx, y - 15, 9.4, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(cx + 7, y - 19, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2d1a0d';
+      ctx.beginPath();
+      ctx.arc(cx - 3.2, y - 11, 1.3, 0, Math.PI * 2);
+      ctx.arc(cx + 3.2, y - 11, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#b55b4b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, y - 7.5, 2.4, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const dist = Math.hypot(world.player.x - tileX, world.player.y - tileY);
+    if (dist < 3.6) {
+      ctx.font = '800 12px "Nunito", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(42, 22, 10, 0.85)';
+      ctx.strokeText(`♥ ${child.name}`, cx, cy - 30 * scale);
+      ctx.fillStyle = '#ffd4de';
+      ctx.fillText(`♥ ${child.name}`, cx, cy - 30 * scale);
+    }
   }
 
   private drawInteriorFurniture(

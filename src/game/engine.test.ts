@@ -246,6 +246,9 @@ test('Horse riding, whistle, Fishing Minigame resolution, Festivals, Daily Bount
   assert.equal(world.stats.totalFestivalsWon, 1);
 
   world.villagers.popuri.friendship = 520;
+  world.inventory.buque_vale = 1;
+  assert.equal(giftToVillager(world, 'popuri', 'buque_vale').ok, true);
+  assert.equal(world.story.datingId, 'popuri');
   world.inventory.pena_azul = 1;
   const prop = giftToVillager(world, 'popuri', 'pena_azul');
   assert.equal(prop.ok, true);

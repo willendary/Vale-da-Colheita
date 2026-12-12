@@ -479,9 +479,13 @@ function placementFor(
   const festival = ctx.isFestivalDay && ctx.minutes >= 540 && ctx.minutes < 1080;
   if (festival) return null;
 
-  // Cônjuge em casa à noite (de manhã continua na varanda, como na v0.3.0).
-  if (ctx.spouseId === vid && ctx.minutes >= 1140) {
-    return { interior: 'casa_fazenda', activity: 'em casa, esperando você para o jantar', host: true };
+  // Cônjuge em casa cedinho e à noite (v0.4.0); de manhã ajuda na fazenda.
+  if (ctx.spouseId === vid && (ctx.minutes >= 1140 || ctx.minutes < 450)) {
+    return {
+      interior: 'casa_fazenda',
+      activity: ctx.minutes >= 1140 ? 'em casa, esperando você para o jantar' : 'em casa, preparando o café da manhã',
+      host: true,
+    };
   }
 
   const routine = getVillagerRoutineLocation(vid, ctx);
