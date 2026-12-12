@@ -87,6 +87,7 @@ import {
   type SaveSlotNumber,
 } from './game/storage';
 import { CUTSCENES, getSeasonCutsceneId, getStoryCutsceneForMorning } from './game/story';
+import { currentObjective } from './game/polish';
 import type {
   AnimalType,
   CutsceneDef,
@@ -237,6 +238,8 @@ function makeHudSnapshot(world: WorldState, activeEntry: HotbarEntry): HudSnapsh
     activeQuestTitle: activeQuest ? activeQuest.title : null,
     activeQuestProgress: activeQuest ? `${activeQuestProgressVal}/${activeQuest.target}` : null,
     activeQuestReady: activeQuest ? activeQuestProgressVal >= activeQuest.target : false,
+    storyObjectiveTitle: currentObjective(world).title,
+    storyObjectiveDetail: currentObjective(world).detail,
     facingInfo: describeFacingTarget(world),
     nowPlayingTitle: currentSong.title,
     settings: { ...world.settings },
@@ -1352,12 +1355,27 @@ export default function App() {
   };
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-[#1e2d1a]">
+    <main
+      className="relative w-full h-full overflow-hidden bg-[#1e2d1a]"
+      style={{
+        fontSize:
+          hud.settings.textScale === 'extra'
+            ? '20px'
+            : hud.settings.textScale === 'grande'
+              ? '18px'
+              : undefined,
+      }}
+    >
       <canvas
         ref={canvasRef}
         data-testid="farm-canvas"
         onPointerDown={handleCanvasPointerDown}
         className="smooth-canvas block w-full h-full"
+        style={
+          hud.settings.highContrast
+            ? { filter: 'contrast(1.18) saturate(1.12)' }
+            : undefined
+        }
       />
 
       {/* Smooth zone transition veil */}

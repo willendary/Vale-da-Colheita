@@ -1,5 +1,33 @@
 # Changelog — Vale da Colheita
 
+## [1.0.0] - 2026-12-12
+
+### Lançamento: polimento, balanceamento e acessibilidade
+- **Objetivo sempre visível**: o HUD mostra o objetivo atual da história
+  (ano 1, seca, assembleia ou jogo livre), com o detalhe no diário —
+  ninguém fica sem saber o próximo passo.
+- **Filhotes de animais**: com dois adultos bem cuidados da mesma espécie
+  e espaço no cercado, pode nascer um pintinho, bezerro ou cordeirinho.
+  O filhote cresce em 10/24/18 dias, recebe carinho e só produz adulto;
+  o nascimento e o crescimento aparecem no resumo do dia.
+- **Avaliação mais justa**: metas revisadas com playtest simulado dos
+  3 anos (colheita, ganhos, amizade média, festivais e missões) e finais
+  a partir de 55 (cooperativa) / 32 (independente) — jogador dedicado,
+  sem grind, alcança o final bom; perfeccionismo segue recompensado.
+- **Economia de arranque**: bônus de +10% da cooperativa em culturas e
+  produtos animais durante o ano 1, quando a margem das sementes é
+  mais apertada.
+- **Acessibilidade**: tamanho do texto (Normal/Grande/Extra), reduzir
+  movimento/partículas, contraste reforçado, noite mais clara e visual
+  leve — tudo em Pausa → Opções, salvo no seu save.
+- **Auditoria de coleções**: os 18 segredos têm pista dentro do jogo e o
+  museu (20 peças) é completável; teste automático guarda essa regra.
+- Save compatível com todas as versões anteriores: animais antigos são
+  adultos, opções novas nascem no padrão e nada do progresso se perde.
+- Ficam como ideias futuras (não bloqueiam o 1.0): interiores da Casa
+  dos Aprendizes, galinheiro/estábulo e casas de Flora/Camila/Nestor,
+  sprites ilustrados e modo foto.
+
 ## [0.6.0] - 2026-12-12
 
 ### Anos 2 e 3: seca, assembleia final e finais

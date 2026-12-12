@@ -72,6 +72,9 @@ export interface HudSnapshot {
   activeQuestTitle: string | null;
   activeQuestProgress: string | null;
   activeQuestReady: boolean;
+  /** v1.0.0: objetivo atual da história, sempre visível. */
+  storyObjectiveTitle?: string;
+  storyObjectiveDetail?: string;
   facingInfo: string | null;
   nowPlayingTitle: string;
   settings: GameSettings;
@@ -400,6 +403,18 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           {/* Optional Compact 1-Line Active Quest Tracker */}
+          {hud.settings.showQuestTracker && hud.storyObjectiveTitle && (
+            <div
+              className="hidden sm:flex items-center gap-1.5 hm-wood-dark rounded-lg px-2.5 py-1 max-w-full"
+              title={hud.storyObjectiveDetail}
+              data-testid="hud-story-objective"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#ffd166] shrink-0" />
+              <span className="text-[11px] font-bold text-[#fff8e0] truncate">
+                {hud.storyObjectiveTitle}
+              </span>
+            </div>
+          )}
           {hud.settings.showQuestTracker && hud.activeQuestTitle && (
             <button
               type="button"

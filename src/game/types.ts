@@ -222,6 +222,12 @@ export interface GameSettings {
   particleQuality: 'high' | 'low';
   /** v0.3.0: luz/sombras/clima visual completos ('alta') ou leves p/ aparelhos fracos. Opcional p/ saves antigos. */
   visualQuality?: 'alta' | 'leve';
+  /** v1.0.0: acessibilidade — escala de texto da interface. Opcional p/ saves antigos. */
+  textScale?: 'normal' | 'grande' | 'extra';
+  /** v1.0.0: reduz partículas/animações decorativas. Opcional p/ saves antigos. */
+  reducedMotion?: boolean;
+  /** v1.0.0: contraste reforçado no cenário. Opcional p/ saves antigos. */
+  highContrast?: boolean;
   fishingMinigame: boolean;
   nightBrightness: 'cozy' | 'bright';
   activeSaveSlot: 1 | 2 | 3;
@@ -347,6 +353,8 @@ export interface Animal {
   productQuality?: QualityTier;
   moveTimer: number;
   heartBubbleTimer: number;
+  /** v1.0.0: idade em dias do filhote; undefined = adulto (saves antigos). */
+  ageDays?: number;
 }
 
 export interface GroundItem {

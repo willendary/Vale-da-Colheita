@@ -267,6 +267,17 @@ export const ENDING_LABELS: Record<EndingId, { title: string; epilogue: string }
   },
 };
 
+/** Metas revisadas na v1.0 (playtest 3 anos): dedicado sem grind chega ao final bom. */
+export const EVALUATION_TARGETS = {
+  harvestedForFullFarm: 240,
+  earnedForFullFarm: 45000,
+  avgFriendshipForFull: 500,
+  festivalsForFullCommunity: 24,
+  questsForFullCommunity: 30,
+  cooperativeEndingMin: 55,
+  independentEndingMin: 32,
+} as const;
+
 /**
  * Decide o final a partir da nota e da resposta à AgroVale.
  * Aceitar compra = venda; nota alta = cooperativa; nota média = independente;
@@ -274,8 +285,8 @@ export const ENDING_LABELS: Record<EndingId, { title: string; epilogue: string }
  */
 export function resolveEnding(total: number, choice: AgrovaleFinalChoice | null): EndingId {
   if (choice === 'aceitar') return 'agrovale';
-  if (total >= 58) return 'cooperativa';
-  if (total >= 34) return 'independente';
+  if (total >= EVALUATION_TARGETS.cooperativeEndingMin) return 'cooperativa';
+  if (total >= EVALUATION_TARGETS.independentEndingMin) return 'independente';
   return choice === 'negociar' ? 'independente' : 'agrovale';
 }
 
@@ -289,8 +300,8 @@ export function computeFinalEvaluation(world: WorldState): FinalEvaluation {
     : 0;
   const upgradesOwned = Object.values(world.upgrades).filter(Boolean).length;
   const farm = clamp100(
-    Math.min(40, (world.totalHarvested / 300) * 40) +
-      Math.min(30, (world.totalEarnedAllTime / 60000) * 30) +
+    Math.min(40, (world.totalHarvested / EVALUATION_TARGETS.harvestedForFullFarm) * 40) +
+      Math.min(30, (world.totalEarnedAllTime / EVALUATION_TARGETS.earnedForFullFarm) * 30) +
       (upgradesOwned / 8) * 20 +
       (avgAnimalHearts / 10) * 10
   );
@@ -299,16 +310,16 @@ export function computeFinalEvaluation(world: WorldState): FinalEvaluation {
   const avgFriendship = friendships.reduce((s, f) => s + f, 0) / Math.max(1, friendships.length);
   const maxFriendship = Math.max(0, ...friendships);
   const relationships = clamp100(
-    (avgFriendship / 600) * 70 +
+    Math.min(70, (avgFriendship / EVALUATION_TARGETS.avgFriendshipForFull) * 70) +
       (maxFriendship / 600) * 20 +
       (world.story.spouseId ? 10 : world.story.datingId ? 5 : 0)
   );
 
   const flags = world.story.flags ?? {};
   const community = clamp100(
-    Math.min(35, ((world.story.festivalAttendedKeys ?? []).length / 30) * 35) +
+    Math.min(35, ((world.story.festivalAttendedKeys ?? []).length / EVALUATION_TARGETS.festivalsForFullCommunity) * 35) +
       Math.min(20, (world.stats.totalBountiesCompleted / 30) * 20) +
-      Math.min(25, (world.claimedQuests.length / 36) * 25) +
+      Math.min(25, (world.claimedQuests.length / EVALUATION_TARGETS.questsForFullCommunity) * 25) +
       (flags.cooperativa_reaberta ? 10 : 0) +
       Math.min(10, (world.story.contestWins ?? 0) * 5)
   );

@@ -3209,6 +3209,53 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     />
                     <span>Luz & Sombras (visual pintado)</span>
                   </label>
+                  <label className="flex items-center gap-2 bg-[#f7ecd2] rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#3a2314] cursor-pointer min-h-[44px]">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(world.settings.reducedMotion)}
+                      onChange={(e) =>
+                        onUpdateSettings({ reducedMotion: e.target.checked })
+                      }
+                      className="accent-[#3b7d31] w-4 h-4"
+                    />
+                    <span>Reduzir movimento/partículas</span>
+                  </label>
+                  <label className="flex items-center gap-2 bg-[#f7ecd2] rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#3a2314] cursor-pointer min-h-[44px]">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(world.settings.highContrast)}
+                      onChange={(e) =>
+                        onUpdateSettings({ highContrast: e.target.checked })
+                      }
+                      className="accent-[#3b7d31] w-4 h-4"
+                    />
+                    <span>Contraste reforçado</span>
+                  </label>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#4f321c] pt-1">
+                  <span>Tamanho do texto:</span>
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        { id: 'normal', label: 'Normal' },
+                        { id: 'grande', label: 'Grande' },
+                        { id: 'extra', label: 'Extra' },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ textScale: p.id })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer min-h-[36px] ${
+                          (world.settings.textScale ?? 'normal') === p.id
+                            ? 'bg-[#5b361a] text-[#fff8e0]'
+                            : 'bg-[#dfd0aa] text-[#4f321c]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 

@@ -67,7 +67,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Single flat borderless control hint line in bottom safe margin */}
       <p className="bg-[#231308]/75 rounded-md px-3 py-1 text-[11px] sm:text-xs font-bold text-[#fff8e2] text-center whitespace-nowrap overflow-hidden text-ellipsis max-w-full">
-        v0.6.0 · Anos 2–3, seca e assembleia · WASD / D-Pad Mover · Espaço / Botão A Ação · 1-7 Ferramentas · 8 Item · P Pausa
+        v1.0.0 · História completa em 3 anos · WASD / D-Pad Mover · Espaço / Botão A Ação · 1-7 Ferramentas · 8 Item · P Pausa
       </p>
     </div>
   );

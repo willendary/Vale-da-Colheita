@@ -263,7 +263,8 @@ test('Horse riding, whistle, Fishing Minigame resolution, Festivals, Daily Bount
   world.inventory.nabo = 2;
   assert.equal(performAction(world, { kind: 'item', id: 'nabo' }, { tx: 7, ty: 4 }).ok, true);
   const summary = advanceDay(world, () => 0.1);
-  assert.equal(summary.totalEarned, Math.round(ITEMS.nabo.sellPrice * 1.35));
+  // v1.0.0: EM ALTA (+35%) + bônus de arranque da cooperativa no ano 1 (+10%).
+  assert.equal(summary.totalEarned, Math.round(ITEMS.nabo.sellPrice * 1.35 * 1.1));
   assert.equal(world.earningsHistory.length, 1);
 });
 

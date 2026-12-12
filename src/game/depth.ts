@@ -489,6 +489,10 @@ export function saleUnitPrice(
   let unitPrice = def.sellPrice * marketMult;
   if (def.category === 'dish') unitPrice *= QUALITY_PRICE_MULT[quality];
   if (def.category === 'artisan' && world.upgrades.artisanWorkshop) unitPrice *= 1.2;
+  // v1.0.0: bônus de arranque da cooperativa no ano 1 (margem inicial apertada).
+  if (world.year === 1 && (def.category === 'crop' || def.category === 'animal')) {
+    unitPrice *= 1.1;
+  }
   if (def.category === 'crop' && (world.skills.lavoura?.level ?? 1) > 1) {
     unitPrice *= 1 + (world.skills.lavoura.level - 1) * 0.04;
   }

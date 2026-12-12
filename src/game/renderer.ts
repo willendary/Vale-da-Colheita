@@ -333,7 +333,7 @@ export class FarmRenderer {
       }
     }
 
-    if (world.settings.particleQuality === 'low') {
+    if (world.settings.particleQuality === 'low' || world.settings.reducedMotion) {
       return;
     }
 
@@ -351,7 +351,7 @@ export class FarmRenderer {
     for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
       if (this.particles[i].active && this.particles[i].kind === 'weather') weatherActive++;
     }
-    const weatherCap = world.settings.visualQuality === 'leve' ? 36 : 72;
+    const weatherCap = world.settings.reducedMotion ? 0 : world.settings.visualQuality === 'leve' ? 36 : 72;
     this.weatherTimer += dt;
     while (this.weatherTimer >= spawnInterval && weatherActive < weatherCap) {
       weatherActive++;

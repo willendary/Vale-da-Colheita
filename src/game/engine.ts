@@ -16,6 +16,7 @@ import {
   ZONE_MAPS,
   isSolidTile,
 } from './data';
+import { growAnimalsOvernight, isBabyAnimal } from './polish';
 import {
   ARTISAN_RECIPES,
   DEFAULT_APPEARANCE,
@@ -3517,7 +3518,14 @@ export function advanceDay(
       animal.hearts = Math.min(10, Number((animal.hearts + 0.25).toFixed(2)));
     }
     if (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep') {
-      if (animal.fedToday) {
+      if (isBabyAnimal(animal)) {
+        // v1.0.0: filhote ainda não produz; cuidado rende afeto.
+        animal.productReady = false;
+        animal.productQuality = undefined;
+        if (animal.fedToday && (animal.pettedToday || animal.talkedToday)) {
+          animal.hearts = Math.min(10, Number((animal.hearts + 0.2).toFixed(2)));
+        }
+      } else if (animal.fedToday) {
         animal.productReady = true;
         // Cuidado completo (ração + carinho/conversa) acelera o afeto.
         if (animal.pettedToday || animal.talkedToday) {
@@ -3542,6 +3550,8 @@ export function advanceDay(
     spriteNotes.push('Nino alimentou e acariciou os animais');
     world.sprites.animalsDaysLeft = Math.max(0, world.sprites.animalsDaysLeft - 1);
   }
+  // v1.0.0: filhotes crescem e, com adultos bem cuidados, pode nascer um.
+  const babyNotes = growAnimalsOvernight(world, rng);
 
   // 5b. Orchard Trees & Beehives regrow!
   for (const tree of world.orchardTrees) {
@@ -3702,7 +3712,10 @@ export function advanceDay(
     fainted,
     newLettersCount: newLetters.length,
     spritesHelpedSummary: spriteNotes.length > 0 ? spriteNotes.join(' · ') : undefined,
-    familyNote: familyNotes.length > 0 ? familyNotes.join(' · ') : undefined,
+    familyNote:
+      [...familyNotes, ...babyNotes].length > 0
+        ? [...familyNotes, ...babyNotes].join(' · ')
+        : undefined,
     surgeItemTomorrow: world.surgeItemToday,
     fortuneTomorrow: world.fortuneToday,
     marketNote,
