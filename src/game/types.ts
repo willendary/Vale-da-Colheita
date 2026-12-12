@@ -539,6 +539,12 @@ export interface StoryProgress {
   spouseId: VillagerId | null;
   spouseGiftClaimedToday?: boolean;
   festivalAttendedSeasonKey?: string | null;
+  /** v0.2.0: chaves `${festivalId}_${ano}` já celebradas (calendário novo). */
+  festivalAttendedKeys?: string[];
+  /** v0.2.0: flags da história (cooperativa, empresa, capítulos do ano 1). */
+  flags?: Record<string, boolean>;
+  /** v0.2.0: páginas do caderno do avô já recuperadas (1..12). */
+  notebookPages?: number[];
 }
 
 export interface WorldState {

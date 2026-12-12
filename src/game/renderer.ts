@@ -1,6 +1,5 @@
 import {
   CROPS,
-  FESTIVAL_DAY,
   ITEMS,
   MAP_COLS,
   MAP_ROWS,
@@ -11,6 +10,7 @@ import {
   ZONE_MAPS,
 } from './data';
 import { getFacingTile, getVillagerLocation } from './engine';
+import { getFestivalOn } from './festivals';
 import type {
   Animal,
   Beehive,
@@ -439,7 +439,7 @@ export class FarmRenderer {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, worldW, worldH);
 
-    // 1b. Golden Beach Sand Shore (rows 4..14) when in Praia Mineral
+    // 1b. Golden Beach Sand Shore (rows 4..14) when in Praia do Rio Claro
     if (zone === 'beach') {
       const sandGrad = ctx.createLinearGradient(0, 4 * RENDER_TILE, 0, 14.5 * RENDER_TILE);
       if (isWinter) {
@@ -1631,7 +1631,7 @@ export class FarmRenderer {
     }
 
     if (zone === 'village') {
-      // 1. Elli's Clinic (cols 3..6, rows 2..4)
+      // 1. Helena's Clinic (cols 3..6, rows 2..4)
       const hx = 3 * RENDER_TILE;
       const hy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.22)';
@@ -1667,7 +1667,7 @@ export class FarmRenderer {
       // Village Quest Board (col 8, row 4)
       drawQuestBoard(8, 4);
 
-      // 2. Jeff's General Store (cols 10..14, rows 2..4, counter at 12,4)
+      // 2. Jorge's General Store (cols 10..14, rows 2..4, counter at 12,4)
       const sx = 10 * RENDER_TILE;
       const sy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.24)';
@@ -1723,7 +1723,7 @@ export class FarmRenderer {
         ctx.fill();
       }
 
-      // 3. Ann's Cozy Village Inn (cols 17..21, rows 2..4)
+      // 3. Ana Clara's Cozy Village Inn (cols 17..21, rows 2..4)
       const ix = 17 * RENDER_TILE;
       const iy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.24)';
@@ -1775,7 +1775,7 @@ export class FarmRenderer {
       ctx.fillStyle = '#5c2f10';
       ctx.fillText('POUSADA', ix + 120, iy + 80.5);
 
-      // 4. Saibara's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
+      // 4. Firmino's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
       const fx = 26 * RENDER_TILE;
       const fy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20,16,10,0.28)';
@@ -1863,7 +1863,7 @@ export class FarmRenderer {
       ctx.arc(fcx, fcy - 4, 12, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6. Mary's Library & Valley Museum (cols 2..5, rows 15..17, counter at 4,17)
+      // 6. Marina's Library & Valley Museum (cols 2..5, rows 15..17, counter at 4,17)
       const lx = 2 * RENDER_TILE;
       const ly = 15 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20, 16, 10, 0.24)';
@@ -2106,7 +2106,7 @@ export class FarmRenderer {
       ctx.fillStyle = '#1d5d73';
       ctx.fillText('ESTUFA', gx + 4 * RENDER_TILE, gy + 24.5);
 
-      // 2. Gotz's Lumber & Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
+      // 2. Otávio's Lumber & Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
       const cx = 23 * RENDER_TILE;
       const cy = 2 * RENDER_TILE;
       ctx.fillStyle = 'rgba(20, 14, 8, 0.28)';
@@ -2180,7 +2180,7 @@ export class FarmRenderer {
     }
 
     if (zone === 'beach') {
-      // Kai's Tropical Beach Shack (cols 22..26, rows 4..6 -> 240x144px)
+      // Caio's Tropical Beach Shack (cols 22..26, rows 4..6 -> 240x144px)
       const kx = 22 * RENDER_TILE;
       const ky = 4 * RENDER_TILE;
       ctx.fillStyle = 'rgba(40, 28, 12, 0.24)';
@@ -2390,7 +2390,7 @@ export class FarmRenderer {
     // 6. Handcrafted Wooden Signposts
     this.drawZoneSignposts(ctx, world.zone, timeSec);
 
-    // 7. Y-Sorted Realistic Illustrated Characters, Animals, Fruit Trees & Harvest Sprites
+    // 7. Y-Sorted Realistic Illustrated Characters, Animals, Fruit Trees & Aprendizes da Cooperativa
     type Drawable = { sortY: number; draw: () => void };
     const actors: Drawable[] = [];
 
@@ -2417,7 +2417,7 @@ export class FarmRenderer {
       });
     }
 
-    // Active Harvest Sprites dancing on the farm when hired!
+    // Active Aprendizes da Cooperativa dancing on the farm when hired!
     if (world.zone === 'farm') {
       const activeSprites: Array<{ x: number; y: number; color: string; label: string }> = [];
       if (world.sprites.waterDaysLeft > 0) {
@@ -2450,7 +2450,7 @@ export class FarmRenderer {
     for (const actor of actors) actor.draw();
 
     // 8. Festival Pennants on Festival Day
-    if (world.zone === 'village' && world.day === FESTIVAL_DAY) {
+    if (world.zone === 'village' && getFestivalOn(world.season, world.day)) {
       this.drawFestivalDecorations(ctx, timeSec);
     }
 
@@ -2720,7 +2720,7 @@ export class FarmRenderer {
       drawRipple(3.6 * RENDER_TILE, 5.1 * RENDER_TILE, 24, 0.8, 'rgba(230,255,252,0.58)');
       drawRipple(4.5 * RENDER_TILE, 6.4 * RENDER_TILE, 20, 2.3, 'rgba(230,255,252,0.52)');
 
-      // Harvest Goddess Shrine gentle emerald aura at (11, 10)
+      // Fonte Cristalina da Guardiã da Nascente gentle emerald aura at (11, 10)
       const glow = 0.35 + Math.sin(timeSec * 3.1) * 0.25;
       ctx.fillStyle = `rgba(92, 245, 190, ${glow})`;
       ctx.beginPath();
@@ -3564,7 +3564,7 @@ export class FarmRenderer {
       ctx.fill();
     }
 
-    // Iconic Harvest Moon Cap (customizable color!)
+    // Boné do fazendeiro (cor personalizável)
     ctx.fillStyle = app.hatColor;
     ctx.beginPath();
     ctx.arc(cx, y - 17.5, 10.5, Math.PI, 0);
@@ -4530,7 +4530,7 @@ export class FarmRenderer {
       }
 
       // Festival Evening Sky Fireworks bursts!
-      if (world.day === FESTIVAL_DAY && world.minutes >= 1020 && world.settings.particleQuality !== 'low') {
+      if (getFestivalOn(world.season, world.day) && world.minutes >= 1020 && world.settings.particleQuality !== 'low') {
         const fwColors = ['#ff5983', '#ffd166', '#64dfdf', '#c77dff'];
         for (let b = 0; b < 3; b++) {
           const cycle = (timeSec * 0.7 + b * 0.37) % 1;

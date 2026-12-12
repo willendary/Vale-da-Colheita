@@ -39,10 +39,8 @@ import {
   CROPS,
   DAYS_PER_SEASON,
   FARM_UPGRADE_COSTS,
-  FESTIVAL_DAY,
   ITEMS,
   SEASON_META,
-  THANKSGIVING_DAY,
   TOOL_TIER_NAMES,
   TOOL_UPGRADE_COSTS,
   VILLAGERS,
@@ -63,7 +61,8 @@ import { GAMEPAD_CONTROLS_GUIDE } from '../game/gamepad';
 import { ACHIEVEMENTS, QUESTS, RECIPES } from '../game/quests';
 import { SECRETS, SEASON_SHOWCASE } from '../game/secrets';
 import type { SaveSlotMeta, SaveSlotNumber } from '../game/storage';
-import { CUTSCENES, GRANDFATHER_DIARY_ENTRIES, STORY_CHAPTERS } from '../game/story';
+import { getFestivalOn, getFestivalsInSeason } from '../game/festivals';
+import { CUTSCENES, GRANDFATHER_DIARY_ENTRIES, STORY_CHAPTERS, getStoryObjective } from '../game/story';
 import type {
   AnimalType,
   DaySummary,
@@ -522,7 +521,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Mapa do Vale Mineral"
+          aria-label="Mapa do Vale do Rio Claro"
           className="hm-wood-panel w-full max-w-2xl max-h-[88vh] rounded-2xl p-4 sm:p-5 flex flex-col gap-3 overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2">
@@ -530,7 +529,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
               <Compass className="w-5 h-5 text-[#9c5a08]" />
               <div>
                 <h2 className="font-pixel text-sm sm:text-base font-bold text-[#3a2314]">
-                  Mapa do Vale Mineral ({ZONE_LIST.length} Regiões Amplas)
+                  Mapa do Vale do Rio Claro ({ZONE_LIST.length} Regiões Amplas)
                 </h2>
                 <p className="text-xs font-bold text-[#7c502b]">
                   Toque em qualquer local para viajar imediatamente ou caminhe pelas trilhas!
@@ -878,7 +877,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                       ? 'Prepare-se: amanhã vai chover! As lavouras serão regadas sozinhas, mas trabalhar na chuva aumenta a fadiga.'
                       : world.tomorrowWeather === 'nevando'
                       ? 'Flocos suaves cobrirão o vale amanhã. Ótimo dia para minerar nos 5 andares da Mina e relaxar na Fonte Termal!'
-                      : 'Amanhã o céu estará limpo sobre o Vale Mineral. Um dia perfeito para cuidar da Fazenda, do Pomar e dos animais!'}
+                      : 'Amanhã o céu estará limpo sobre o Vale do Rio Claro. Um dia perfeito para cuidar da Fazenda, do Pomar e dos animais!'}
                   </p>
                 </div>
 
@@ -1095,17 +1094,30 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
             {houseTab === 'diary' && (
               <div className="space-y-2">
-                {GRANDFATHER_DIARY_ENTRIES.map((entry) => (
-                  <div
-                    key={entry.title}
-                    className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3"
-                  >
-                    <h3 className="font-pixel text-xs font-bold text-[#3a2314]">{entry.title}</h3>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[#4f321c]">
-                      {entry.text}
-                    </p>
-                  </div>
-                ))}
+                <p className="text-xs font-extrabold text-[#6e4621]">
+                  Caderno de campo do avô: {(world.story.notebookPages ?? [1]).length}/12 páginas
+                  recuperadas
+                </p>
+                {GRANDFATHER_DIARY_ENTRIES.map((entry) => {
+                  const unlocked = (world.story.notebookPages ?? [1]).includes(entry.page);
+                  return (
+                    <div
+                      key={entry.title}
+                      className={`rounded-xl border-2 p-3 ${
+                        unlocked
+                          ? 'bg-[#efe0bd] border-[#b38f5c]'
+                          : 'bg-[#e3d5b8] border-[#c9b48a] opacity-80'
+                      }`}
+                    >
+                      <h3 className="font-pixel text-xs font-bold text-[#3a2314]">
+                        {unlocked ? entry.title : `Página ${entry.page} — ainda não recuperada`}
+                      </h3>
+                      <p className="mt-1 text-xs font-semibold leading-relaxed text-[#4f321c]">
+                        {unlocked ? entry.text : `Pista: ${entry.unlockHint}`}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1267,7 +1279,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 </div>
                 {ownedItems.length === 0 ? (
                   <div className="py-10 text-center text-sm font-bold text-[#7c502b]">
-                    Sua mochila está vazia. Visite o Armazém do Jeff na Vila!
+                    Sua mochila está vazia. Visite o Armazém do Jorge na Vila!
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1379,7 +1391,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                             {rank.score} / {rank.nextScore} pts
                           </span>
                           <p className="text-[10px] font-bold text-[#6b4222]">
-                            Museu: {world.museumDonated.length}/12 · Frutas do Poder: {world.player.powerBerriesFound.length}/5
+                            Museu: {world.museumDonated.length}/12 · Frutos da Terra: {world.player.powerBerriesFound.length}/5
                           </p>
                         </div>
                       </div>
@@ -1421,10 +1433,10 @@ export const GameModals: React.FC<GameModalsProps> = ({
                         })}
                       </div>
 
-                      {/* 5 Power Berries */}
+                      {/* 5 Frutos da Terra */}
                       <div className="rounded-xl bg-[#f7ecd2] border-2 border-[#b38f5c] p-3 space-y-2">
                         <h4 className="font-pixel text-xs font-bold text-[#3a2314]">
-                          Frutas do Poder ({world.player.powerBerriesFound.length}/5 · +15 Energia Máx cada)
+                          Frutos da Terra ({world.player.powerBerriesFound.length}/5 · +15 Energia Máx cada)
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           {Object.entries(POWER_BERRY_SOURCES).map(([key, info]) => {
@@ -1722,7 +1734,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 <div className="rounded-xl bg-[#f7ecd2] border-2 border-[#a87842] p-3.5 space-y-1.5">
                   <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#8c5019]">
                     <Sparkles className="w-4 h-4 text-[#d48b1c]" />
-                    <span>Pacto de 3 Anos do Avô · Ano {world.year} de 3</span>
+                    <span>Condição da Cooperativa · Ano {world.year} de 3 · Vale do Rio Claro</span>
                   </div>
                   <h3 className="font-pixel text-sm sm:text-base font-bold text-[#3a2314]">
                     {chapterInfo.title}
@@ -1731,6 +1743,21 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   <p className="text-xs sm:text-sm font-semibold leading-relaxed text-[#3a2314]">
                     {chapterInfo.summary}
                   </p>
+                  <div className="rounded-lg bg-[#fff4d4] border border-[#d99d36] p-2.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#8c5019]">
+                      Objetivo atual
+                    </p>
+                    <p className="text-xs font-extrabold text-[#3a2314]">
+                      {getStoryObjective(world).title}
+                    </p>
+                    <p className="text-xs font-semibold text-[#4f321c]">
+                      {getStoryObjective(world).detail}
+                    </p>
+                    <p className="text-[11px] font-bold text-[#7c502b] mt-1">
+                      Caderno do avô: {(world.story.notebookPages ?? [1]).length}/12 páginas ·
+                      Festivais celebrados: {(world.story.festivalAttendedKeys ?? []).length}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
@@ -1903,8 +1930,9 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   {Array.from({ length: DAYS_PER_SEASON }, (_, idx) => {
                     const d = idx + 1;
                     const isToday = d === world.day;
-                    const isFestival = d === FESTIVAL_DAY;
-                    const isThanks = d === THANKSGIVING_DAY;
+                    const festivalThatDay = getFestivalOn(world.season, d);
+                    const isFestival = Boolean(festivalThatDay);
+                    const isThanks = festivalThatDay?.id === 'dia_da_gratidao';
                     const bday = VILLAGER_LIST.find(
                       (vid) => VILLAGERS[vid].birthdaySeason === world.season && VILLAGERS[vid].birthdayDay === d
                     );
@@ -1926,7 +1954,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                         </div>
                         <div className="text-[9px] font-extrabold text-[#5a3b22] truncate">
                           {isFestival
-                            ? 'Festival'
+                            ? festivalThatDay!.name.replace('Festival ', '').replace('Festa ', '')
                             : bday
                             ? `🎂${VILLAGERS[bday].name}`
                             : isThanks
@@ -1940,11 +1968,22 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   })}
                 </div>
 
-                <div className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3 text-xs leading-relaxed text-[#4f321c]">
+                <div className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3 text-xs leading-relaxed text-[#4f321c] space-y-1.5">
                   <p className="font-extrabold text-[#3a2314]">
-                    Dia {FESTIVAL_DAY}: {seasonMeta.festivalName}
+                    Festas de {seasonMeta.name} na Vila do Rio Claro
                   </p>
-                  <p className="mt-0.5">{seasonMeta.festivalDesc}</p>
+                  {getFestivalsInSeason(world.season).map((f) => (
+                    <p key={f.id} className="mt-0.5">
+                      <strong>
+                        Dia {f.day}: {f.name}
+                      </strong>{' '}
+                      — {f.activity}. {f.offeringHint}
+                    </p>
+                  ))}
+                  <p className="text-[11px] font-bold text-[#7c502b]">
+                    Você recebe uma carta na véspera de cada festa. Participe pelo quadro da praça
+                    no dia da festa.
+                  </p>
                 </div>
 
                 {/* As 4 Estações do Ano Showcase + Quick Season Explorer */}
@@ -2229,7 +2268,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                       Cavalo Relâmpago ({horseCount}/1)
                     </p>
                     <p className="text-[11px] font-semibold text-[#6b4222]">
-                      Cavalgue pelo Vale Mineral com +60% de velocidade! Tecla [H] para montar e [F] para assobiar.
+                      Cavalgue pelo Vale do Rio Claro com +60% de velocidade! Tecla [H] para montar e [F] para assobiar.
                     </p>
                   </div>
                   <button
@@ -2251,7 +2290,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {shopTab === 'forge' && (
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[#6b4222]">
-                  Forja do Saibara · Seus materiais: Cobre ({copperOwned}), Prata ({silverOwned}), Ouro ({goldOreOwned}), Mitril ({mithrilOwned}), Madeira ({woodOwned}).
+                  Forja do Firmino · Seus materiais: Cobre ({copperOwned}), Prata ({silverOwned}), Ouro ({goldOreOwned}), Mitril ({mithrilOwned}), Madeira ({woodOwned}).
                 </p>
                 {(['enxada', 'regador', 'foice'] as const).map((toolId) => {
                   const tier = world.player.toolTiers[toolId];
@@ -2331,7 +2370,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {shopTab === 'upgrades' && (
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[#6b4222]">
-                  Obras permanentes do Carpinteiro Gotz! Madeiras: {woodOwned} · Pedras: {world.inventory.pedra ?? 0}.
+                  Obras permanentes do Carpinteiro Otávio! Madeiras: {woodOwned} · Pedras: {world.inventory.pedra ?? 0}.
                 </p>
 
                 {(Object.keys(FARM_UPGRADE_COSTS) as (keyof FarmUpgrades)[]).map((key) => {
@@ -2456,7 +2495,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
           <div>
             <h2 className="font-pixel text-base font-bold text-[#3a2314]">Dormir até amanhã?</h2>
             <p className="mt-1.5 text-sm font-semibold text-[#5a3b22]">
-              Suas plantações regadas vão crescer, a Mina será renovada, Zack pagará pela Caixa de Envio e sua fazenda será salva offline.
+              Suas plantações regadas vão crescer, a Mina será renovada, Nestor pagará pela Caixa de Envio e sua fazenda será salva offline.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -2503,7 +2542,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
           {summary.fainted && (
             <div className="rounded-xl bg-[#f8d7da] border border-[#c94a5a] p-2.5 text-xs font-extrabold text-[#7a1c28] text-center">
-              Você desmaiou de fadiga e acordou às 10:00 após descansar na Clínica da Elli.
+              Você desmaiou de fadiga e acordou às 10:00 após descansar na Clínica da Helena.
             </div>
           )}
 

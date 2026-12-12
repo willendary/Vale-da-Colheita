@@ -620,7 +620,7 @@ export const TitleEmblem: React.FC = () => (
     viewBox="0 0 440 142"
     className="w-full max-w-[420px] h-auto drop-shadow-[0_10px_22px_rgba(18,12,6,0.52)]"
     role="img"
-    aria-label="Vale da Colheita — Volta à Natureza"
+    aria-label="Vale da Colheita — Raízes do Rio Claro"
   >
     <defs>
       <linearGradient id="woodBorder" x1="0" y1="0" x2="0" y2="1">
@@ -672,7 +672,7 @@ export const TitleEmblem: React.FC = () => (
       fontSize="14.5"
       letterSpacing="3.2"
     >
-      VOLTA À NATUREZA
+      RAÍZES DO RIO CLARO
     </text>
   </svg>
 );

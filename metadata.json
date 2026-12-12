@@ -1,6 +1,8 @@
 {
   "name": "Vale da Colheita",
-  "description": "Jogo completo de fazenda e vida social em pixel art nostálgico inspirado em Harvest Moon: Back to Nature, com estações dinâmicas, animais, vila interativa e suporte offline para dispositivos móveis.",
+  "description": "Jogo de fazenda e vida social no Vale do Rio Claro: herde a Fazenda Sol Nascente, fortaleça a cooperativa, recupere o caderno do avô e celebre as festas das quatro estações. PWA offline para iPhone, tablet e desktop.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

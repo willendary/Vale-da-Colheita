@@ -11,8 +11,11 @@ import type {
   ZoneId,
 } from './types';
 
-// Authentic PS1 Harvest Moon: Back to Nature 30-day seasonal calendar
+// Calendário sazonal próprio: 4 estações de 30 dias no Vale do Rio Claro
 export const DAYS_PER_SEASON = 30;
+// Compatibilidade: o calendário completo de festivais vive em festivals.ts.
+// FESTIVAL_DAY continua sendo o dia do festival principal de cada estação
+// apenas para código legado/testes; a jogabilidade usa getFestivalOn().
 export const FESTIVAL_DAY = 14;
 export const THANKSGIVING_DAY = 25;
 export const TILE_SIZE = 16;
@@ -115,7 +118,7 @@ export const FARM_UPGRADE_COSTS = {
     wood: 30,
     stone: 25,
     name: 'Casa Ampliada (2º Nível)',
-    description: 'Restaura 100% da Fadiga ao dormir e prepara a casa para o casamento com a Pena Azul!',
+    description: 'Restaura 100% da Fadiga ao dormir e prepara a casa para o casamento com a Aliança do Vale!',
   },
 } as const;
 
@@ -154,10 +157,10 @@ export const SEASON_META: Record<
   verao: {
     name: 'Verão',
     short: 'Ver',
-    festivalName: 'Festival dos Fogos',
-    festivalDesc: 'Noite quente de celebração com lanternas e amizade na vila.',
+    festivalName: 'Noite das Lanternas',
+    festivalDesc: 'Lanternas de papel descem o Rio Claro com pedidos escritos à mão.',
     tvTip:
-      'Dica Rural: No Verão visite a Praia Mineral ao sul da Vila! O Kai prepara pratos tropicais e o mar esconde Atum Azul e Lagosta Real.',
+      'Dica Rural: No Verão visite a Praia do Rio Claro ao sul da vila! O Caio prepara pratos tropicais e o mar esconde Atum Azul e Lagosta Real.',
     grassBase: '#4da342',
     grassAlt: '#429438',
     grassAccent: '#71bf54',
@@ -169,7 +172,7 @@ export const SEASON_META: Record<
   outono: {
     name: 'Outono',
     short: 'Out',
-    festivalName: 'Festival da Colheita',
+    festivalName: 'Festa da Colheita',
     festivalDesc: 'Todos celebram os frutos da terra com sopas aromáticas na praça.',
     tvTip:
       'Dica Rural: Batata-Doce é o tesouro do Outono! Guarde ração e cozinhe ensopados antes que a neve do Inverno congele o campo.',
@@ -184,8 +187,8 @@ export const SEASON_META: Record<
   inverno: {
     name: 'Inverno',
     short: 'Inv',
-    festivalName: 'Festival da Neve',
-    festivalDesc: 'Bonecos de neve iluminados aquecem o coração de toda a vila.',
+    festivalName: 'Festa Junina do Vale',
+    festivalDesc: 'Bandeirinhas, quadrilha, fogueira e comidas de milho para espantar o frio.',
     tvTip:
       'Dica Rural: No Inverno a Mina do Vale continua aquecida! Extraia Prata, Ouro e Diamantes, cuide das Ovelhas e pesque no mar.',
     grassBase: '#dce9f2',
@@ -237,7 +240,7 @@ export const TOOL_DEFS: Record<
     name: 'Vara de Pesca',
     shortName: 'Pesca',
     key: '5',
-    hint: 'Pesque no lago da fazenda, no Lago da Montanha ou no pier da Praia Mineral',
+    hint: 'Pesque no lago da fazenda, no Lago da Montanha ou no pier da Praia do Rio Claro',
   },
 };
 
@@ -732,7 +735,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 165,
     staminaRestore: 24,
     fatigueRestore: 10,
-    description: 'Peixe vigoroso pescado no pier da Praia Mineral.',
+    description: 'Peixe vigoroso pescado no pier da Praia do Rio Claro.',
     color: '#2563a6',
     accentColor: '#8cd3ff',
   },
@@ -744,7 +747,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 340,
     staminaRestore: 36,
     fatigueRestore: 18,
-    description: 'Tesouro raro das ondas profundas da Praia Mineral!',
+    description: 'Tesouro raro das ondas profundas da Praia do Rio Claro!',
     color: '#d93d32',
     accentColor: '#ff9b70',
   },
@@ -779,7 +782,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Concha',
     category: 'forage',
     sellPrice: 55,
-    description: 'Encontrada nas areias da Praia Mineral. Guarda o som das ondas.',
+    description: 'Encontrada nas areias da Praia do Rio Claro. Guarda o som das ondas.',
     color: '#f7c5d3',
     accentColor: '#fff0f5',
   },
@@ -789,7 +792,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Estrela',
     category: 'forage',
     sellPrice: 95,
-    description: 'Estrela coral brilhante trazida pela maré da Praia Mineral.',
+    description: 'Estrela coral brilhante trazida pela maré da Praia do Rio Claro.',
     color: '#f2784b',
     accentColor: '#ffd4a3',
   },
@@ -830,7 +833,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Cobre',
     category: 'ore',
     sellPrice: 45,
-    description: 'Extraído na Mina do Vale. Usado por Saibara para forjar ferramentas de Cobre.',
+    description: 'Extraído na Mina do Vale. Usado por Firmino para forjar ferramentas de Cobre.',
     color: '#d4743b',
     accentColor: '#f5b27f',
   },
@@ -884,7 +887,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 120,
     staminaRestore: 42,
     fatigueRestore: 25,
-    description: 'Fofinho e nutritivo. A Ann adora quando sente esse cheirinho!',
+    description: 'Fofinho e nutritivo. A Ana Clara adora quando sente esse cheirinho!',
     color: '#ffd147',
     accentColor: '#e67e22',
   },
@@ -968,7 +971,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 260,
     staminaRestore: 55,
     fatigueRestore: 32,
-    description: 'Fatias frescas de Atum Azul. O prato favorito do Kai!',
+    description: 'Fatias frescas de Atum Azul. O prato favorito do Caio!',
     color: '#e85d68',
     accentColor: '#ffd4d8',
   },
@@ -986,13 +989,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   pena_azul: {
     id: 'pena_azul',
-    name: 'Pena Azul',
-    shortName: 'Pena Azul',
+    name: 'Aliança do Vale',
+    shortName: 'Aliança do Vale',
     category: 'supply',
     buyPrice: 1000,
     sellPrice: 500,
     description:
-      'Símbolo lendário de compromisso no Vale Mineral. Ofereça a alguém com 5 corações!',
+      'Símbolo lendário de compromisso no Vale do Rio Claro. Ofereça a alguém com 5 corações!',
     color: '#3a90e5',
     accentColor: '#b5e3ff',
   },
@@ -1032,7 +1035,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     cropId: 'abobora',
     buyPrice: 180,
     sellPrice: 85,
-    description: 'Cresce em 12 dias no Outono. Rainha do Festival da Colheita!',
+    description: 'Cresce em 12 dias no Outono. Rainha do Festa da Colheita!',
     color: '#e8d7b8',
     accentColor: '#e87822',
   },
@@ -1071,7 +1074,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 290,
     staminaRestore: 28,
     fatigueRestore: 14,
-    description: 'Fruta gigante e geladinha, adorada pelo Kai na Praia Mineral.',
+    description: 'Fruta gigante e geladinha, adorada pelo Caio na Praia do Rio Claro.',
     color: '#2e8b47',
     accentColor: '#f24b5c',
   },
@@ -1110,7 +1113,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 115,
     staminaRestore: 22,
     fatigueRestore: 10,
-    description: 'Colhida das macieiras do Pomar. Favorita do carpinteiro Gotz!',
+    description: 'Colhida das macieiras do Pomar. Favorita do carpinteiro Otávio!',
     color: '#d93838',
     accentColor: '#56a642',
   },
@@ -1259,7 +1262,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Bar. Ouro',
     category: 'artisan',
     sellPrice: 780,
-    description: 'Lingote de ouro maciço do Vale Mineral!',
+    description: 'Lingote de ouro maciço do Vale do Rio Claro!',
     color: '#f2be22',
     accentColor: '#fff3a8',
   },
@@ -1296,7 +1299,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 390,
     staminaRestore: 36,
     fatigueRestore: 16,
-    description: 'Habitante raro e curioso dos recifes da Praia Mineral.',
+    description: 'Habitante raro e curioso dos recifes da Praia do Rio Claro.',
     color: '#e89835',
     accentColor: '#ffe39c',
   },
@@ -1333,7 +1336,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 480,
     staminaRestore: 35,
     fatigueRestore: 22,
-    description: 'Iguaria raríssima escondida no bosque do Pomar! Mary e Ann adoram.',
+    description: 'Iguaria raríssima escondida no bosque do Pomar! Marina e Ana Clara adoram.',
     color: '#3b2d29',
     accentColor: '#8c7264',
   },
@@ -1343,7 +1346,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Fóssil',
     category: 'relic',
     sellPrice: 340,
-    description: 'Concha petrificada de eras antigas. Doe para o Museu da Biblioteca da Mary!',
+    description: 'Concha petrificada de eras antigas. Doe para o Museu da Biblioteca da Marina!',
     color: '#c7b595',
     accentColor: '#6e5e46',
   },
@@ -1353,7 +1356,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Relíquia',
     category: 'relic',
     sellPrice: 520,
-    description: 'Medalhão ancestral dos primeiros fundadores do Vale Mineral. Peça rara do Museu!',
+    description: 'Medalhão ancestral dos primeiros fundadores do Vale do Rio Claro. Peça rara do Museu!',
     color: '#d4a338',
     accentColor: '#56c7a5',
   },
@@ -1453,7 +1456,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     sellPrice: 240,
     staminaRestore: 48,
     fatigueRestore: 52,
-    description: 'Infusão calmante amada pela Mary. Remove quase toda a fadiga!',
+    description: 'Infusão calmante amada pela Marina. Remove quase toda a fadiga!',
     color: '#5ea86b',
     accentColor: '#f5c23b',
   },
@@ -1534,7 +1537,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   popuri: {
     id: 'popuri',
-    name: 'Popuri',
+    name: 'Flora',
     role: 'Criadora de Aves',
     birthdaySeason: 'verao',
     birthdayDay: 3,
@@ -1548,7 +1551,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['ovo', 'ovo_dourado', 'morango', 'vitamina_morango', 'flor_lua'],
     likedItems: ['nabo', 'leite', 'abacaxi', 'omelete_caipira'],
     bio: 'Cheia de energia e apaixonada pelas galinhas e flores da primavera.',
-    scheduleHint: 'Passeia perto da grande Fonte na Praça da Vila Mineral.',
+    scheduleHint: 'Passeia perto da grande Fonte na Praça da Vila do Rio Claro.',
     dialogues: {
       primavera: [
         'Bom dia! A praça ficou enorme com os novos jardins de cerejeira. Como vai a galinha Pipoca?',
@@ -1556,7 +1559,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       ],
       verao: [
         'Ufa, que sol maravilhoso! Meu aniversário é dia 3 de Verão — adoro morangos e vitaminas!',
-        'Já foi até a Praia Mineral lá no sul? A brisa do mar é deliciosa!',
+        'Já foi até a Praia do Rio Claro lá no sul? A brisa do mar é deliciosa!',
       ],
       outono: [
         'As folhas caindo deixam a praça tão nostálgica... Você já testou cozinhar na sua casa?',
@@ -1569,9 +1572,9 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'Feliz Festival das Flores! Olha quantas pétalas dançando na praça!',
-      verao: 'Hoje tem Festival dos Fogos! Vamos celebrar juntos sob as estrelas!',
-      outono: 'Viva o Festival da Colheita! Sua fazenda gigante está ficando maravilhosa!',
-      inverno: 'Feliz Festival da Neve! Fiz um boneco de neve parecido com uma galinha!',
+      verao: 'Hoje tem Noite das Lanternas! Vamos celebrar juntos sob as estrelas!',
+      outono: 'Viva o Festa da Colheita! Sua fazenda gigante está ficando maravilhosa!',
+      inverno: 'Feliz Festa Junina do Vale! Fiz um boneco de neve parecido com uma galinha!',
     },
     rainDialogue:
       'Adoro o barulhinho da chuva! Mas cuidado: trabalhar muito na chuva aumenta sua fadiga mais depressa!',
@@ -1581,7 +1584,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   elli: {
     id: 'elli',
-    name: 'Elli',
+    name: 'Helena',
     role: 'Enfermeira da Vila',
     birthdaySeason: 'primavera',
     birthdayDay: 16,
@@ -1595,7 +1598,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['leite', 'leite_dourado', 'leite_ervas', 'flor_lua', 'erva_azul'],
     likedItems: ['nabo', 'morango', 'tomate', 'cenoura', 'sopa_nabo'],
     bio: 'Gentil e atenciosa, cuida da saúde de todos os moradores na Clínica da Vila.',
-    scheduleHint: 'Fica em frente à Clínica na parte oeste da Vila Mineral.',
+    scheduleHint: 'Fica em frente à Clínica na parte oeste da Vila do Rio Claro.',
     dialogues: {
       primavera: [
         'Olá! Agora que a fazenda tem tantos canteiros, observe sua Energia e Fadiga para não exagerar!',
@@ -1616,9 +1619,9 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'O Festival das Flores renova a alegria de todos nós. Aproveite muito!',
-      verao: 'Que noite linda no Festival dos Fogos! Desejo muita saúde e colheitas prósperas.',
-      outono: 'O Festival da Colheita está delicioso! Obrigada por trazer tanta vida ao vale.',
-      inverno: 'Feliz Festival da Neve! Que o calor da nossa amizade dure o ano inteiro.',
+      verao: 'Que noite linda no Noite das Lanternas! Desejo muita saúde e colheitas prósperas.',
+      outono: 'O Festa da Colheita está delicioso! Obrigada por trazer tanta vida ao vale.',
+      inverno: 'Feliz Festa Junina do Vale! Que o calor da nossa amizade dure o ano inteiro.',
     },
     rainDialogue:
       'Tome cuidado para não pegar friagem na chuva! Uma Erva Revigorante reduz bastante a fadiga.',
@@ -1628,7 +1631,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   karen: {
     id: 'karen',
-    name: 'Karen',
+    name: 'Camila',
     role: 'Aventureira da Vila',
     birthdaySeason: 'outono',
     birthdayDay: 15,
@@ -1664,8 +1667,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     festivalDialogue: {
       primavera: 'Bora comemorar o Festival das Flores! Hoje ninguém trabalha até tarde!',
       verao: 'O reflexo dos fogos no lago hoje vai ser inesquecível!',
-      outono: 'Esse Festival da Colheita está nota dez. Sua fazenda está cada dia mais bonita!',
-      inverno: 'Festival da Neve com vista pro lago gelado... melhor coisa!',
+      outono: 'Esse Festa da Colheita está nota dez. Sua fazenda está cada dia mais bonita!',
+      inverno: 'Festa Junina do Vale com vista pro lago gelado... melhor coisa!',
     },
     rainDialogue:
       'A chuva batendo na água do lago deixa os peixes mais agitados. Ótima hora para pescar!',
@@ -1675,7 +1678,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   jeff: {
     id: 'jeff',
-    name: 'Jeff',
+    name: 'Jorge',
     role: 'Dono do Armazém',
     birthdaySeason: 'inverno',
     birthdayDay: 29,
@@ -1689,7 +1692,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     lovedItems: ['tomate', 'cenoura', 'abacaxi', 'ensopado_outono'],
     likedItems: ['nabo', 'batata', 'milho', 'inhame', 'sopa_nabo'],
     bio: 'Administra o Armazém da Vila com sementes, ração, animais e reformas para sua casa.',
-    scheduleHint: 'No Armazém da Vila Mineral de Segunda a Sábado, das 09:00 às 17:00.',
+    scheduleHint: 'No Armazém da Vila do Rio Claro de Segunda a Sábado, das 09:00 às 17:00.',
     dialogues: {
       primavera: [
         'Bem-vindo ao Armazém! Agora também ofereço reformas da Cozinha Completa e Mochila de Couro!',
@@ -1710,9 +1713,9 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'Que belo Festival das Flores! Boas plantações nesta nova estação!',
-      verao: 'Feliz Festival dos Fogos! O movimento na vila está maravilhoso!',
-      outono: 'Feliz Festival da Colheita! Seus produtos são os mais frescos do vale!',
-      inverno: 'Feliz Festival da Neve! Obrigado por apoiar o Armazém o ano todo!',
+      verao: 'Feliz Noite das Lanternas! O movimento na vila está maravilhoso!',
+      outono: 'Feliz Festa da Colheita! Seus produtos são os mais frescos do vale!',
+      inverno: 'Feliz Festa Junina do Vale! Obrigado por apoiar o Armazém o ano todo!',
     },
     rainDialogue:
       'Dia de chuva é ótimo para passar no Armazém e planejar as próximas safras.',
@@ -1722,7 +1725,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   zack: {
     id: 'zack',
-    name: 'Zack',
+    name: 'Nestor',
     role: 'Coletor da Caixa de Envio',
     birthdaySeason: 'verao',
     birthdayDay: 29,
@@ -1744,7 +1747,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       ],
       verao: [
         'Verão pesado de trabalho, mas ver o ouro entrar no Resumo do Dia compensa tudo!',
-        'Ouvi dizer que a Lagosta Real da Praia Mineral vale mais de 300 G!',
+        'Ouvi dizer que a Lagosta Real da Praia do Rio Claro vale mais de 300 G!',
       ],
       outono: [
         'A caixa de envio anda cheia neste outono! Excelente trabalho na lavoura.',
@@ -1757,9 +1760,9 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'Grande Festival das Flores! Que venha um ano repleto de fartura!',
-      verao: 'Belo Festival dos Fogos! Vamos brindar ao trabalho bem feito!',
-      outono: 'Festival da Colheita! Ninguém trabalhou mais duro que você!',
-      inverno: 'Feliz Festival da Neve! O inverno passa rápido quando a vila está unida!',
+      verao: 'Belo Noite das Lanternas! Vamos brindar ao trabalho bem feito!',
+      outono: 'Festa da Colheita! Ninguém trabalhou mais duro que você!',
+      inverno: 'Feliz Festa Junina do Vale! O inverno passa rápido quando a vila está unida!',
     },
     rainDialogue: 'Chuva não me impede de recolher sua Caixa de Envio! Pode mandar ver.',
     loveGiftReply: 'Eita, maravilha!! Disso eu gosto demais! Valeu de coração!',
@@ -1768,7 +1771,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   saibara: {
     id: 'saibara',
-    name: 'Saibara',
+    name: 'Firmino',
     role: 'Mestre Ferreiro',
     birthdaySeason: 'primavera',
     birthdayDay: 11,
@@ -1781,8 +1784,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     y: 5.5,
     lovedItems: ['minerio_ouro', 'diamante', 'minerio_prata', 'nabo'],
     likedItems: ['minerio_cobre', 'pedra', 'sopa_nabo', 'leite'],
-    bio: 'Artesão veterano da Vila Mineral. Forja ferramentas de Cobre, Prata e Ouro com minérios da Mina!',
-    scheduleHint: 'Em frente à Forja do Saibara no canto leste da Vila Mineral.',
+    bio: 'Artesão veterano da Vila do Rio Claro. Forja ferramentas de Cobre, Prata e Ouro com minérios da Mina!',
+    scheduleHint: 'Em frente à Forja do Firmino no canto leste da Vila do Rio Claro.',
     dialogues: {
       primavera: [
         'Hmph! Uma boa ferramenta é o coração do fazendeiro. Entre na Mina do Vale ao norte do lago para conseguir Minério de Cobre!',
@@ -1805,7 +1808,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       primavera: 'Hmph, até um velho ferreiro sorri no Festival das Flores!',
       verao: 'Os fogos de artifício lembram as faíscas da minha bigorna!',
       outono: 'Colheita honesta merece respeito. Parabéns pelo trabalho!',
-      inverno: 'Belo Festival da Neve. Mantenha o fogo do coração aceso!',
+      inverno: 'Belo Festa Junina do Vale. Mantenha o fogo do coração aceso!',
     },
     rainDialogue: 'A chuva esfria o telhado da forja. Bom dia para minerar na caverna seca!',
     loveGiftReply: 'Ho-ho! Excelente qualidade! Você tem bom olho, jovem fazendeiro!',
@@ -1814,8 +1817,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   kai: {
     id: 'kai',
-    name: 'Kai',
-    role: 'Chef da Praia Mineral',
+    name: 'Caio',
+    role: 'Chef da Praia do Rio Claro',
     birthdaySeason: 'verao',
     birthdayDay: 22,
     hairColor: '#3b2416',
@@ -1827,11 +1830,11 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     y: 7.5,
     lovedItems: ['abacaxi', 'torta_abacaxi', 'milho', 'atum_azul', 'sashimi_fresco'],
     likedItems: ['tomate', 'lagosta_real', 'peixe_grelhado', 'estrela_mar'],
-    bio: 'Alegre, descontraído e apaixonado pelo mar. Administra a barraca à beira da Praia Mineral.',
-    scheduleHint: 'Sempre junto à sua barraca de praia na Praia Mineral (sul da Vila).',
+    bio: 'Alegre, descontraído e apaixonado pelo mar. Administra a barraca à beira da Praia do Rio Claro.',
+    scheduleHint: 'Sempre junto à sua barraca de praia na Praia do Rio Claro (sul da Vila).',
     dialogues: {
       primavera: [
-        'E aí, parceiro! Que bom ver gente nova na Praia Mineral! Experimenta pescar lá na ponta do pier de madeira!',
+        'E aí, parceiro! Que bom ver gente nova na Praia do Rio Claro! Experimenta pescar lá na ponta do pier de madeira!',
         'As marés trazem Conchas e Estrelas-do-Mar fresquinhas na areia toda manhã!',
       ],
       verao: [
@@ -1849,8 +1852,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'Festival das Flores! Até trouxe umas conchas pra decorar a praça!',
-      verao: 'Festival dos Fogos é a minha noite favorita! Vamos aproveitar!',
-      outono: 'Comida boa no Festival da Colheita é comigo mesmo!',
+      verao: 'Noite das Lanternas é a minha noite favorita! Vamos aproveitar!',
+      outono: 'Comida boa no Festa da Colheita é comigo mesmo!',
       inverno: 'Brrr, mas a festa de inverno da vila aquece qualquer um!',
     },
     rainDialogue: 'Chuva no mar deixa o peixe grande encostar bem perto do pier! Aproveita!',
@@ -1860,7 +1863,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   ann: {
     id: 'ann',
-    name: 'Ann',
+    name: 'Ana Clara',
     role: 'Cozinheira da Pousada',
     birthdaySeason: 'verao',
     birthdayDay: 17,
@@ -1873,8 +1876,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     y: 6.2,
     lovedItems: ['omelete_caipira', 'torta_abacaxi', 'banquete_vale', 'morango', 'ovo_dourado'],
     likedItems: ['ovo', 'leite', 'batata_assada', 'ensopado_outono', 'vitamina_morango'],
-    bio: 'Animada, determinada e apaixonada por culinária caseira na Pousada da Vila Mineral.',
-    scheduleHint: 'Em frente à Pousada da Vila Mineral, entre o Armazém e a Forja.',
+    bio: 'Animada, determinada e apaixonada por culinária caseira na Pousada da Vila do Rio Claro.',
+    scheduleHint: 'Em frente à Pousada da Vila do Rio Claro, entre o Armazém e a Forja.',
     dialogues: {
       primavera: [
         'Oi!! Você já entrou na sua casa para usar a Cozinha? Mesmo antes de reformar, já dá para fazer Sopa de Nabo e Omelete!',
@@ -1895,9 +1898,9 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     },
     festivalDialogue: {
       primavera: 'Feliz Festival das Flores! Preparei vários docinhos para a praça!',
-      verao: 'Que noite vibrante no Festival dos Fogos! Vamos festejar!',
-      outono: 'O Festival da Colheita é o meu favorito — comida boa por toda parte!',
-      inverno: 'Feliz Festival da Neve! Chocolate quente e sopas para todo mundo!',
+      verao: 'Que noite vibrante no Noite das Lanternas! Vamos festejar!',
+      outono: 'O Festa da Colheita é o meu favorito — comida boa por toda parte!',
+      inverno: 'Feliz Festa Junina do Vale! Chocolate quente e sopas para todo mundo!',
     },
     rainDialogue: 'Dia chuvoso combina demais com cozinha quentinha e música animada!',
     loveGiftReply: 'UAU, QUE DELÍCIA!! Você sabe exatamente como conquistar meu estômago e meu coração!',
@@ -1906,7 +1909,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   gotz: {
     id: 'gotz',
-    name: 'Gotz',
+    name: 'Otávio',
     role: 'Carpinteiro das Colinas',
     birthdaySeason: 'outono',
     birthdayDay: 2,
@@ -1942,8 +1945,8 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     festivalDialogue: {
       primavera: 'Belo Festival das Flores! As cerejeiras do Pomar também estão lindas!',
       verao: 'Os fogos iluminando o mar são uma obra de arte da natureza!',
-      outono: 'Festival da Colheita! Vamos celebrar a fartura do nosso vale!',
-      inverno: 'Feliz Festival da Neve! Que o telhado da sua fazenda esteja sempre quentinho!',
+      outono: 'Festa da Colheita! Vamos celebrar a fartura do nosso vale!',
+      inverno: 'Feliz Festa Junina do Vale! Que o telhado da sua fazenda esteja sempre quentinho!',
     },
     rainDialogue: 'A chuva nutre as árvores frutíferas e faz nascer cogumelos no bosque!',
     loveGiftReply: 'Uau!! Isso sim é presente de respeito! Muito obrigado, amigo!',
@@ -1952,7 +1955,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
   },
   mary: {
     id: 'mary',
-    name: 'Mary',
+    name: 'Marina',
     role: 'Bibliotecária & Curadora',
     birthdaySeason: 'inverno',
     birthdayDay: 20,
@@ -1965,12 +1968,12 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
     y: 16,
     lovedItems: ['cha_mel', 'cogumelo', 'trufa_negra', 'flor_lua', 'fossil_antigo', 'reliquia_vale'],
     likedItems: ['erva_azul', 'mel_floral', 'quartzo_rosa', 'ametista', 'flor_neve'],
-    bio: 'Apaixonada por livros, botânica e história do Vale Mineral. Cuida da Biblioteca e do Museu de Relíquias!',
-    scheduleHint: 'Organiza livros e peças raras na Biblioteca no sudoeste da Vila Mineral.',
+    bio: 'Apaixonada por livros, botânica e história do Vale do Rio Claro. Cuida da Biblioteca e do Museu de Relíquias!',
+    scheduleHint: 'Organiza livros e peças raras na Biblioteca no sudoeste da Vila do Rio Claro.',
     dialogues: {
       primavera: [
         'Olá! A Biblioteca agora abriga o Museu do Vale! Traga fósseis, gemas e peixes lendários para nossa exposição.',
-        'Li no diário antigo que existem 5 Frutas do Poder escondidas por todo o vale!',
+        'Li no diário antigo que existem 5 Frutos da Terra escondidos por todo o vale!',
       ],
       verao: [
         'Você já desceu até o Andar 5 da Mina do Vale? Dizem que lá brilha o lendário minério de Mitril!',
@@ -1989,7 +1992,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
       primavera: 'As pétalas da Primavera lembram páginas de poesia voando na praça!',
       verao: 'Os fogos no céu são inesquecíveis... vou escrever um conto sobre esta noite!',
       outono: 'A história das colheitas do vale merece um capítulo inteiro na Biblioteca!',
-      inverno: 'Feliz Festival da Neve! Que o novo ano traga grandes descobertas!',
+      inverno: 'Feliz Festa Junina do Vale! Que o novo ano traga grandes descobertas!',
     },
     rainDialogue: 'O som da chuva na janela da Biblioteca é perfeito para catalogar fósseis!',
     loveGiftReply: 'Nossa!! Que maravilha incrível!! Vou guardar isto como um verdadeiro tesouro!',
@@ -2173,11 +2176,11 @@ function buildFarmMap(): ZoneMap {
   grid[0][28] = 'portal_lake';
   grid[0][29] = 'portal_lake';
 
-  // East Exit to Vila Mineral
+  // East Exit to Vila do Rio Claro
   grid[5][31] = 'portal_village';
   grid[6][31] = 'portal_village';
 
-  // South Exit to Praia Mineral
+  // South Exit to Praia do Rio Claro
   grid[21][20] = 'portal_beach';
   grid[21][21] = 'portal_beach';
 
@@ -2240,7 +2243,7 @@ function buildVillageMap(): ZoneMap {
   grid[0][23] = 'portal_lake';
   grid[0][24] = 'portal_lake';
 
-  // South Portal to Praia Mineral
+  // South Portal to Praia do Rio Claro
   grid[21][15] = 'portal_beach';
   grid[21][16] = 'portal_beach';
 
@@ -2269,7 +2272,7 @@ function buildVillageMap(): ZoneMap {
     grid[7][x] = 'path';
   }
 
-  // 1. Elli's Clinic (cols 3..6, rows 2..4)
+  // 1. Helena's Clinic (cols 3..6, rows 2..4)
   for (let y = 2; y <= 4; y++) {
     for (let x = 3; x <= 6; x++) grid[y][x] = 'house_wall';
   }
@@ -2277,18 +2280,18 @@ function buildVillageMap(): ZoneMap {
   // Village Quest Board right beside main square at (8, 4)
   grid[4][8] = 'quest_board';
 
-  // 2. Jeff's General Store (cols 10..14, rows 2..4, counter at 12,4)
+  // 2. Jorge's General Store (cols 10..14, rows 2..4, counter at 12,4)
   for (let y = 2; y <= 4; y++) {
     for (let x = 10; x <= 14; x++) grid[y][x] = 'shop_wall';
   }
   grid[4][12] = 'shop_counter';
 
-  // 3. Ann's Cozy Village Inn (cols 17..21, rows 2..4)
+  // 3. Ana Clara's Cozy Village Inn (cols 17..21, rows 2..4)
   for (let y = 2; y <= 4; y++) {
     for (let x = 17; x <= 21; x++) grid[y][x] = 'inn_wall';
   }
 
-  // 4. Saibara's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
+  // 4. Firmino's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
   for (let y = 2; y <= 4; y++) {
     for (let x = 26; x <= 29; x++) grid[y][x] = 'forge_wall';
   }
@@ -2300,7 +2303,7 @@ function buildVillageMap(): ZoneMap {
   grid[12][15] = 'fountain';
   grid[12][16] = 'fountain';
 
-  // 5. Mary's Village Library & Museum (cols 2..5, rows 15..17, counter at 4,17)
+  // 5. Marina's Village Library & Museum (cols 2..5, rows 15..17, counter at 4,17)
   for (let y = 15; y <= 17; y++) {
     for (let x = 2; x <= 5; x++) grid[y][x] = 'library_wall';
   }
@@ -2318,10 +2321,10 @@ function buildVillageMap(): ZoneMap {
 
   return {
     id: 'village',
-    name: 'Vila Mineral',
+    name: 'Vila do Rio Claro',
     shortName: 'Vila',
     subtitle: 'Armazém · Forja · Pousada · Missões',
-    description: 'Coração acolhedor da comunidade com o Armazém do Jeff, Forja do Saibara, Pousada da Ann, Clínica e Quadro de Missões.',
+    description: 'Coração acolhedor da comunidade com o Armazém do Jorge, Forja do Firmino, Pousada da Ana Clara, Clínica e Quadro de Missões.',
     tiles: grid,
   };
 }
@@ -2375,7 +2378,7 @@ function buildLakeMap(): ZoneMap {
   grid[10][15] = 'path';
   grid[10][16] = 'path';
 
-  // Harvest Goddess Shrine at (11, 10) right on the lakeside
+  // Fonte Cristalina da Guardiã da Nascente at (11, 10) right on the lakeside
   grid[10][11] = 'goddess_shrine';
 
   // Large Steaming Mountain Hot Spring (cols 3..6, rows 4..7)
@@ -2397,7 +2400,7 @@ function buildLakeMap(): ZoneMap {
     grid[12][x] = 'path';
   }
 
-  // Harvest Sprites Magical Hut (cols 2..4, rows 16..18)
+  // Casa dos Aprendizes da Cooperativa (cols 2..4, rows 16..18)
   for (let y = 16; y <= 18; y++) {
     for (let x = 2; x <= 4; x++) grid[y][x] = 'sprite_hut';
   }
@@ -2498,7 +2501,7 @@ function buildBeachMap(): ZoneMap {
     grid[y][16] = 'path';
   }
 
-  // Kai's Tropical Beach Shack (cols 22..26, rows 4..6)
+  // Caio's Tropical Beach Shack (cols 22..26, rows 4..6)
   for (let y = 4; y <= 6; y++) {
     for (let x = 22; x <= 26; x++) {
       grid[y][x] = 'beach_shack';
@@ -2525,10 +2528,10 @@ function buildBeachMap(): ZoneMap {
 
   return {
     id: 'beach',
-    name: 'Praia Mineral',
+    name: 'Praia do Rio Claro',
     shortName: 'Praia',
-    subtitle: 'Pesca Oceânica · Conchas · Barraca do Kai',
-    description: 'Praia ensolarada de areias douradas, ondas calmas, pier de pesca marinha, conchas raras e a barraca do Kai.',
+    subtitle: 'Pesca Oceânica · Conchas · Barraca do Caio',
+    description: 'Praia ensolarada de areias douradas, ondas calmas, pier de pesca marinha, conchas raras e a barraca do Caio.',
     tiles: grid,
   };
 }
@@ -2579,7 +2582,7 @@ function buildOrchardMap(): ZoneMap {
   grid[8][7] = 'path';
   grid[8][8] = 'path';
 
-  // Gotz's Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
+  // Otávio's Carpenter Cabin (cols 23..27, rows 2..5, counter at 25,5)
   for (let y = 2; y <= 5; y++) {
     for (let x = 23; x <= 27; x++) grid[y][x] = 'carpenter_wall';
   }
@@ -2602,8 +2605,8 @@ function buildOrchardMap(): ZoneMap {
     id: 'orchard',
     name: 'Pomar & Estufa',
     shortName: 'Pomar',
-    subtitle: 'Árvores Frutíferas · Estufa · Apiário · Gotz',
-    description: 'Colinas perfumadas com macieiras, pessegueiros, laranjeiras, colmeias de mel, cogumelos raros, a Estufa de Cristal e a Cabana do Carpinteiro Gotz.',
+    subtitle: 'Árvores Frutíferas · Estufa · Apiário · Otávio',
+    description: 'Colinas perfumadas com macieiras, pessegueiros, laranjeiras, colmeias de mel, cogumelos raros, a Estufa de Cristal e a Cabana do Carpinteiro Otávio.',
     tiles: grid,
   };
 }

@@ -225,7 +225,7 @@ const IllustratedBackdrop: React.FC<{ kind: CutsceneBackdrop }> = ({ kind }) => 
           <path d="M0 268 Q120 248 240 268 T480 268 T720 268 L800 268" fill="none" stroke="#ffffff" strokeWidth="6" opacity="0.85" />
           {/* Wooden Ocean Pier */}
           <rect x="330" y="215" width="140" height="82" fill="#b37840" stroke="#663c18" strokeWidth="3" />
-          {/* Kai's Beach Shack */}
+          {/* Caio's Beach Shack */}
           <rect x="545" y="180" width="165" height="90" rx="5" fill="#e6be85" stroke="#6e421e" strokeWidth="3" />
           <polygon points="525,184 628,136 730,184" fill="#7c44a8" stroke="#421d61" strokeWidth="3" />
           <rect x="558" y="182" width="24" height="18" fill="#ffd25a" />

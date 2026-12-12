@@ -12,8 +12,8 @@ import { GameModals, type ActiveModal } from './components/GameModals';
 import { OfflineBanner } from './components/PWAInstallButton';
 import { TitleScreen } from './components/TitleScreen';
 import { farmAudio, type SceneInterior } from './game/audio';
+import { getFestivalOn } from './game/festivals';
 import {
-  FESTIVAL_DAY,
   ITEMS,
   SEASON_META,
   TOOL_DEFS,
@@ -78,7 +78,7 @@ import {
   type SaveSlotMeta,
   type SaveSlotNumber,
 } from './game/storage';
-import { CUTSCENES, getSeasonCutsceneId } from './game/story';
+import { CUTSCENES, getSeasonCutsceneId, getStoryCutsceneForMorning } from './game/story';
 import type {
   AnimalType,
   CutsceneDef,
@@ -125,7 +125,7 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
   if (tile === 'well') return 'Encher';
   if (tile === 'goddess_shrine') return 'Fonte';
   if (tile === 'shipping_bin') return 'Enviar';
-  if (tile === 'fountain' && world.zone === 'village' && world.day === FESTIVAL_DAY) return 'Festival';
+  if (tile === 'fountain' && world.zone === 'village' && Boolean(getFestivalOn(world.season, world.day))) return 'Festival';
 
   for (const vid of VILLAGER_LIST) {
     const loc = getVillagerLocation(world, vid);
@@ -242,7 +242,7 @@ function syncAudioFromWorld(
     zone: world.zone,
     weather: world.weather,
     minutes: world.minutes,
-    isFestival: world.day === FESTIVAL_DAY,
+    isFestival: Boolean(getFestivalOn(world.season, world.day)),
     interior: deriveSceneInterior(modal, cutscene),
     hasAnimals: world.animals.length > 0,
     jukeboxOverride: world.settings.jukeboxTrack,
@@ -1194,7 +1194,7 @@ export default function App() {
           world.player.isMoving = false;
         }
 
-        // Configurable Harvest Moon clock pace (relaxed / classic / brisk)
+        // Ritmo de relógio configurável (relaxed / classic / brisk)
         const secPerTenMins = CLOCK_PACE_SECONDS[world.settings.clockPace] ?? 6.0;
         clockAccumRef.current += dt;
         if (clockAccumRef.current >= secPerTenMins) {
@@ -1491,6 +1491,11 @@ export default function App() {
                 : null;
             if (seasonCs && !worldRef.current.story.seenCutscenes.includes(seasonCs)) {
               playCutsceneById(seasonCs);
+              return;
+            }
+            const storyCs = getStoryCutsceneForMorning(worldRef.current);
+            if (storyCs) {
+              playCutsceneById(storyCs);
               return;
             }
           }

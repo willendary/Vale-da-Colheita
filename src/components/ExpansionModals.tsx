@@ -8,7 +8,8 @@ import {
   Trees,
   X,
 } from 'lucide-react';
-import { FESTIVAL_DAY, ITEMS, SEASON_META } from '../game/data';
+import { ITEMS, SEASON_META } from '../game/data';
+import { festivalKey, getFestivalOn, getFestivalsInSeason, getNextFestival } from '../game/festivals';
 import {
   ARTISAN_RECIPES,
   MUSEUM_DONATABLE_ITEMS,
@@ -238,7 +239,7 @@ export const MuseumModal: React.FC<{
 
   return (
     <ModalShell
-      title="Biblioteca & Museu do Vale (Mary)"
+      title="Biblioteca & Museu do Vale (Marina)"
       subtitle={`Acervo Histórico: ${donatedCount}/${total} peças (${pct}%)`}
       icon={<Landmark className="w-5 h-5" />}
       onClose={onClose}
@@ -249,7 +250,7 @@ export const MuseumModal: React.FC<{
           <SpeakerPortrait speakerId="mary" mood="happy" className="w-14 h-14" />
           <div className="flex-1 min-w-0">
             <p className="text-xs sm:text-sm font-bold text-[#3b295c] leading-snug">
-              “Cada gema, relíquia antiga ou peixe lendário doado preserva a história do Vale Mineral — e recompensa você em ouro e prestígio!”
+              “Cada gema, relíquia antiga ou peixe lendário doado preserva a história do Vale do Rio Claro — e recompensa você em ouro e prestígio!”
             </p>
             <div className="mt-2 h-2.5 w-full rounded-full bg-[#dcd0ed] overflow-hidden border border-[#7c62ab]">
               <div
@@ -329,59 +330,90 @@ export const FestivalModal: React.FC<{
   onClose: () => void;
 }> = ({ world, onAttend, onClose }) => {
   const seasonMeta = SEASON_META[world.season];
-  const seasonKey = `${world.season}_${world.year}`;
-  const alreadyAttended = world.story.festivalAttendedSeasonKey === seasonKey;
-  const isFestivalToday = world.day === FESTIVAL_DAY;
+  const festival = getFestivalOn(world.season, world.day);
+  const next = getNextFestival(world.season, world.day);
+  const shown = festival ?? next?.festival ?? null;
+  const alreadyAttended = shown
+    ? (world.story.festivalAttendedKeys ?? []).includes(festivalKey(shown, world.year))
+    : false;
+  const isFestivalToday = Boolean(festival);
 
   const offeringCandidates = (Object.keys(world.inventory) as ItemId[]).filter((id) => {
     const qty = world.inventory[id] ?? 0;
     if (qty <= 0) return false;
     const cat = ITEMS[id].category;
-    return cat === 'crop' || cat === 'fruit' || cat === 'artisan' || cat === 'dish' || cat === 'animal';
+    return ['crop', 'fruit', 'artisan', 'dish', 'animal', 'fish', 'seed', 'forage'].includes(cat);
   });
 
   const [selectedOffering, setSelectedOffering] = useState<ItemId | ''>(
-    offeringCandidates[0] ?? ''
+    offeringCandidates.find(
+      (id) => shown && shown.preferredCategories.includes(ITEMS[id].category)
+    ) ??
+      offeringCandidates[0] ??
+      ''
   );
+
+  if (!shown) return null;
 
   return (
     <ModalShell
-      title={`${seasonMeta.festivalName}`}
-      subtitle={`${seasonMeta.name}, Dia ${FESTIVAL_DAY} · Praça da Vila Mineral`}
+      title={shown.name}
+      subtitle={`${seasonMeta.name}, Dia ${shown.day} · Praça da Vila do Rio Claro`}
       icon={<PartyPopper className="w-5 h-5" />}
       onClose={onClose}
       testId="festival-modal"
     >
       <div className="flex flex-col gap-3.5">
         <div className="rounded-xl bg-[#fff4d4] border-2 border-[#d99d36] p-3.5 flex items-center gap-3">
-          <SpeakerPortrait speakerId="thomas" mood="happy" className="w-16 h-16" />
+          <SpeakerPortrait speakerId={shown.hostId} mood="happy" className="w-16 h-16" />
           <div className="flex-1 min-w-0">
-            <h3 className="font-pixel text-xs font-bold text-[#5c3012]">Prefeito Thomas</h3>
+            <h3 className="font-pixel text-xs font-bold text-[#5c3012]">{shown.hostName}</h3>
             <p className="text-xs sm:text-sm font-bold text-[#3f2410] mt-1 leading-snug">
               {alreadyAttended
-                ? '“O festival desta estação já foi celebrado com muita alegria! Até a próxima estação!”'
+                ? `“${shown.name} já foi celebrado neste ano! A próxima festa do vale já está no calendário.”`
                 : !isFestivalToday
-                ? `“Nosso grande festival acontece no Dia ${FESTIVAL_DAY} desta estação. Prepare seu melhor produto para competir!”`
-                : '“Bem-vindo ao Festival Sazonal! Apresente uma colheita, fruta, prato ou produto artesanal da fazenda para encantar os jurados e toda a vila!”'}
+                ? `“${shown.name} acontece no Dia ${shown.day} de ${seasonMeta.name}. ${shown.offeringHint}”`
+                : shown.hostLine}
+            </p>
+            <p className="text-[11px] font-bold text-[#8a5b24] mt-1">
+              {shown.description} Atividade: {shown.activity}.
             </p>
           </div>
+        </div>
+
+        <div className="rounded-xl bg-[#f7ebd1] border border-[#cfb17e] p-2.5 text-xs font-bold text-[#6e4621]">
+          <p className="font-extrabold uppercase tracking-wider text-[10px] mb-1">
+            Calendário de {seasonMeta.name}
+          </p>
+          {getFestivalsInSeason(world.season).map((f) => (
+            <p key={f.id}>
+              Dia {f.day}: {f.name}
+              {(world.story.festivalAttendedKeys ?? []).includes(festivalKey(f, world.year))
+                ? ' ✓ celebrado'
+                : f.day === world.day
+                ? ' · hoje!'
+                : ''}
+            </p>
+          ))}
         </div>
 
         {isFestivalToday && !alreadyAttended && (
           <>
             <div className="flex flex-col gap-2">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#6e4621]">
-                Escolha seu Item para o Concurso (Opcional — itens valiosos garantem o 1º lugar!)
+                Escolha sua oferenda (opcional) — {shown.offeringHint}
               </p>
               {offeringCandidates.length === 0 ? (
                 <p className="text-xs font-bold text-[#7d5836] bg-[#f7ebd1] rounded-xl p-3 border border-[#cfb17e]">
-                  Você não tem colheitas ou pratos na mochila agora, mas ainda pode participar da festa e ganhar amizade com todos os moradores!
+                  Você não tem produtos na mochila agora, mas ainda pode participar da festa e
+                  ganhar amizade com todos os moradores!
                 </p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
                   {offeringCandidates.map((id) => {
                     const def = ITEMS[id];
                     const selected = selectedOffering === id;
+                    const preferred = shown.preferredCategories.includes(def.category);
                     return (
                       <button
                         key={id}
@@ -397,6 +429,7 @@ export const FestivalModal: React.FC<{
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-[#3f200b] truncate">
                             {def.name}
+                            {preferred ? ' ★' : ''}
                           </p>
                           <p className="text-[10px] font-bold text-[#8a5b24]">
                             {def.sellPrice} G · x{world.inventory[id]}
@@ -412,7 +445,11 @@ export const FestivalModal: React.FC<{
             <div className="rounded-xl bg-[#eef7e8] border border-[#72b86d] p-2.5 text-xs font-bold text-[#255e28] flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#d48b11] shrink-0" />
               <span>
-                Recompensas: +Amizade com TODOS os 10 moradores, prêmio em ouro e a Fruta do Poder do Festival na sua primeira vitória!
+                Recompensas: +{shown.friendshipReward} Amizade com todos os 10 moradores,{' '}
+                {shown.baseRewardGold} G de prêmio
+                {shown.grantsPowerBerry
+                  ? ' e um Fruto da Terra na sua primeira vitória em festival principal!'
+                  : '!'}
               </span>
             </div>
 
@@ -422,7 +459,7 @@ export const FestivalModal: React.FC<{
               className="hm-btn-green min-h-[46px] rounded-xl font-pixel text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <PartyPopper className="w-4 h-4" />
-              <span>Celebrar o {seasonMeta.festivalName}!</span>
+              <span>Celebrar {shown.name}!</span>
             </button>
           </>
         )}

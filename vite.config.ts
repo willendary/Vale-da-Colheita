@@ -23,7 +23,7 @@ export default defineConfig(() => {
               includeAssets: ['icon.svg', 'apple-touch-icon.png'],
               manifest: {
                 id: '.',
-                name: 'Vale da Colheita — Volta à Natureza',
+                name: 'Vale da Colheita — Raízes do Rio Claro',
                 short_name: 'Colheita',
                 description:
                   'Jogo de fazenda e vida social em 2D ilustrado com estações dinâmicas, animais, controle e suporte offline.',

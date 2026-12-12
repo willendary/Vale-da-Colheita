@@ -132,7 +132,7 @@ export const MUSEUM_DONATABLE_ITEMS: Array<{
   rewardGold: number;
   lore: string;
 }> = [
-  { itemId: 'fossil_antigo', category: 'Relíquia', rewardGold: 420, lore: 'Concha jurássica preservada nas camadas do Vale Mineral.' },
+  { itemId: 'fossil_antigo', category: 'Relíquia', rewardGold: 420, lore: 'Concha jurássica preservada nas camadas do Vale do Rio Claro.' },
   { itemId: 'reliquia_vale', category: 'Relíquia', rewardGold: 620, lore: 'Medalhão original da fundação da vila há 200 anos.' },
   { itemId: 'quartzo_rosa', category: 'Gema', rewardGold: 340, lore: 'Cristal mineral rosado de brilho suave encontrado nas rochas da serra.' },
   { itemId: 'ametista', category: 'Gema', rewardGold: 450, lore: 'Geodo violeta formado nas profundezas do Andar 4.' },
@@ -140,7 +140,7 @@ export const MUSEUM_DONATABLE_ITEMS: Array<{
   { itemId: 'diamante', category: 'Gema', rewardGold: 750, lore: 'A joia mais rara e brilhante da Câmara de Cristal.' },
   { itemId: 'minerio_mitril', category: 'Gema', rewardGold: 580, lore: 'Metal lendário forjado apenas pelos maiores ferreiros.' },
   { itemId: 'truta_dourada', category: 'Peixe Lendário', rewardGold: 360, lore: 'Espécime dourado raro das águas cristalinas do lago.' },
-  { itemId: 'lagosta_real', category: 'Peixe Lendário', rewardGold: 480, lore: 'Crustáceo majestoso dos recifes da Praia Mineral.' },
+  { itemId: 'lagosta_real', category: 'Peixe Lendário', rewardGold: 480, lore: 'Crustáceo majestoso dos recifes da Praia do Rio Claro.' },
   { itemId: 'polvo_dourado', category: 'Peixe Lendário', rewardGold: 520, lore: 'Polvo reluzente que raramente se aproxima do píer.' },
   { itemId: 'peixe_lua', category: 'Peixe Lendário', rewardGold: 900, lore: 'Lenda viva do mar do vale — brilha sob o luar!' },
   { itemId: 'trufa_negra', category: 'Relíquia', rewardGold: 560, lore: 'A trufa aromática mais cobiçada das colinas.' },
@@ -217,10 +217,10 @@ export const SPRITE_CONTRACTS: Array<{
 
 export const POWER_BERRY_SOURCES: Record<string, { title: string; hint: string }> = {
   mine_deep: { title: 'Fruta das Profundezas', hint: 'Encontrada minerando no Andar 4 ou 5 da Mina do Vale.' },
-  ocean_catch: { title: 'Fruta das Marés', hint: 'Pescada no oceano da Praia Mineral.' },
+  ocean_catch: { title: 'Fruta das Marés', hint: 'Pescada no oceano da Praia do Rio Claro.' },
   goddess_gift: { title: 'Prêmio da Fonte', hint: 'Presenteada pela botânica Clara após 3 amostras na Fonte Cristalina.' },
   orchard_harvest: { title: 'Fruta do Pomar', hint: 'Encontrada colhendo frutas ou trufas no Pomar das Colinas.' },
-  festival_champ: { title: 'Troféu do Festival', hint: 'Recebida ao vencer seu primeiro Festival Sazonal!' },
+  festival_champ: { title: 'Troféu do Festival', hint: 'Recebido ao vencer seu primeiro festival principal do vale!' },
 };
 
 export function createInitialOrchardTrees(): OrchardTree[] {
@@ -277,7 +277,7 @@ export function getFarmerRank(world: WorldState): {
     { min: 250, title: 'Semeador do Vale', next: 600 },
     { min: 600, title: 'Guardião da Colheita', next: 1100 },
     { min: 1100, title: 'Mestre Artesão', next: 1700 },
-    { min: 1700, title: 'Herói do Vale Mineral', next: 2400 },
+    { min: 1700, title: 'Herói do Vale do Rio Claro', next: 2400 },
     { min: 2400, title: 'Lenda Eterna da Natureza', next: 3000 },
   ];
   let current = ranks[0];

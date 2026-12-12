@@ -1,0 +1,48 @@
+# Vale da Colheita — Raízes do Rio Claro
+
+Jogo de fazenda e vida social em 2D, jogável no navegador, no iPhone
+(PWA), no tablet e no desktop.
+
+**Jogue agora:** https://willendary.github.io/Vale-da-Colheita/
+
+No iPhone: abra o link no Safari → Compartilhar → **Adicionar à Tela de
+Início**. O jogo instala como app, funciona offline e atualiza sozinho a
+cada nova versão publicada.
+
+## A história
+
+Você herda a **Fazenda Sol Nascente**, no **Vale do Rio Claro**, com uma
+condição registrada pela cooperativa da vila: em 3 anos, a fazenda precisa
+voltar a produzir e a vila a ter vida — senão a terra é vendida para a
+**AgroVale**, empresa de monocultura que já comprou as fazendas vizinhas.
+
+Recupere as 12 páginas do **caderno de campo do avô**, reabra a banca da
+cooperativa, traga de volta o **banco de sementes crioulas**, faça amizade
+com os 10 moradores e celebre as **12 festas do calendário do vale** —
+incluindo a Festa Junina no inverno.
+
+## O que tem no jogo
+
+- 4 estações de 30 dias, clima, relógio e ritmo configurável
+- Lavoura com 13 culturas, pomar, estufa, colmeias e oficina artesanal
+- Galinha, vaca, ovelha, cavalo montável e cachorro
+- Mina de 5 andares, pesca com minigame, 20 receitas de culinária
+- 10 moradores com amizade, presentes, aniversários e casamento
+- 12 festivais por ano, 30 missões, 30 conquistas, museu e segredos
+- Toque-para-andar no celular/tablet, D-pad virtual e controle físico
+- Save em 3 slots, com exportar/importar para jogar em mais de um aparelho
+
+## Desenvolvimento
+
+```bash
+npm install
+npm run dev     # desenvolvimento
+npm test        # testes
+npm run lint    # typecheck
+npm run build   # build web (use VITE_BASE_PATH=/Vale-da-Colheita/ para o Pages)
+npm run build:android
+```
+
+O deploy do GitHub Pages é automático a cada push na `main`
+(`.github/workflows/deploy-pages.yml`), e o APK Android é compilado pelo
+workflow `Build Android APK`.

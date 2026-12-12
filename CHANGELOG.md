@@ -1,5 +1,44 @@
 # Changelog — Vale da Colheita
 
+## [0.2.0] - 2026-12-12
+
+### Identidade brasileira própria
+- O jogo agora se passa no **Vale do Rio Claro**, com a **Vila do Rio Claro**
+  e a **Praia do Rio Claro**, e o subtítulo vira **Raízes do Rio Claro**.
+- Moradores renomeados: Flora, Helena, Camila, Jorge, Nestor, Firmino,
+  Caio, Ana Clara, Otávio, Marina e o Prefeito Heitor.
+- A Pena Azul vira **Aliança do Vale** e as Frutas do Poder viram
+  **Frutos da Terra**. Os IDs internos não mudaram: **seu save continua
+  funcionando** (amizades, cônjuge e inventário preservados).
+
+### História do ano 1
+- Novo conflito central: a **AgroVale**, empresa de monocultura que comprou
+  as fazendas vizinhas, quer comprar a Fazenda Sol Nascente. A condição
+  registrada pela cooperativa dá 3 anos para a fazenda voltar a produzir.
+- **Caderno de campo do avô com 12 páginas** desbloqueáveis (diário da casa),
+  contando a fundação da cooperativa, o banco de sementes crioulas e a
+  grande seca — com pistas das páginas futuras.
+- Novas cenas: a proposta da AgroVale, a reabertura da banca da cooperativa
+  e o banco de sementes crioulas. Objetivo atual da história visível na
+  aba História do diário, com progresso do caderno e dos festivais.
+- Cartas novas: proposta da AgroVale, reabertura da cooperativa e aviso
+  das páginas recuperadas.
+
+### Calendário de festivais de verdade
+- **12 festas por ano, 3 por estação**, cada uma com atividade, anfitrião,
+  oferenda valorizada e recompensa próprios: Festa da Semente Crioula,
+  Festival das Flores, Feira da Cooperativa, Festa do Rio Claro, Noite das
+  Lanternas, Feira de Verão, Festa da Colheita, Concurso de Sopas, Dia da
+  Gratidão, **Festa Junina do Vale** (inverno, Dia 9), Festival da Geada e
+  Noite das Histórias.
+- Carta de anúncio na véspera de cada festa, calendário completo na aba
+  Calendário e oferendas preferidas marcadas com ★ no modal da festa.
+
+### Notas
+- Save compatível com a v0.1.2: campos novos da história são criados na
+  migração sem apagar progresso. Toque-para-andar, D-pad e controle físico
+  seguem como antes.
+
 ## [0.1.2] - 2026-12-12
 
 ### Adicionado

@@ -376,7 +376,7 @@ export const SOUNDTRACK_LIST: SongDef[] = [
   // 6. VILA MINERAL — Praça da Vila (Acordeão, Cordas Pizzicato, Contrabaixo & Pandeiro)
   {
     id: 'village',
-    title: 'Praça da Vila Mineral',
+    title: 'Praça da Vila do Rio Claro',
     subtitle: 'Vila · Acordeão, Pizzicato & Pandeiro',
     bpm: 124,
     swing: 0.04,
@@ -525,7 +525,7 @@ export const SOUNDTRACK_LIST: SongDef[] = [
   // 9. PRAIA MINERAL — Ondas da Praia (Clarinete, Violão Dedilhado, Contrabaixo & Marimba)
   {
     id: 'beach',
-    title: 'Ondas da Praia Mineral',
+    title: 'Ondas da Praia do Rio Claro',
     subtitle: 'Praia · Clarinete, Violão & Marimba',
     bpm: 124,
     swing: 0.06,

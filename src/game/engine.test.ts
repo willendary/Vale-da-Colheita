@@ -139,7 +139,7 @@ test('30-day calendar wilts outdoor crops on rollover while Crystal Greenhouse p
   assert.equal(world.greenhousePlots[ghPlotKey].growthDays, 1);
 });
 
-test('Orchard fruit trees, beehives, Artisan Workshop, Harvest Sprites, and Museum donations', () => {
+test('Orchard fruit trees, beehives, Artisan Workshop, Aprendizes da Cooperativa, and Museum donations', () => {
   const world = createInitialWorldState();
   const orch = travelToZone(world, 'orchard');
   assert.equal(orch.triggeredCutsceneId, 'orchard_discovery');
@@ -183,7 +183,7 @@ test('Orchard fruit trees, beehives, Artisan Workshop, Harvest Sprites, and Muse
   assert.equal(donateToMuseum(world, 'diamante').ok, false);
 });
 
-test('5-Floor Deep Mine, Mithril Tier 4 forging, and Power Berry reward on Floor 5', () => {
+test('5-Floor Deep Mine, Mitril Tier 4 forging, and Fruto da Terra reward on Floor 5', () => {
   const world = createInitialWorldState();
   const mineRes = travelToZone(world, 'mine');
   assert.equal(mineRes.triggeredCutsceneId, 'mine_discovery');
@@ -328,4 +328,74 @@ test('stamina/fatigue fainting, shop hours, cooking, upgrades, quests, facing in
   assert.equal(Object.keys(migrated.greenhousePlots).length, 24);
   assert.equal(migrated.orchardTrees.length, 6);
   assert.equal(migrated.dailyBounties.length, 2);
+});
+
+test('v0.2.0: identidade brasileira, calendário de festivais, caderno e migração de save', async () => {
+  const { FESTIVALS, getFestivalOn, getFestivalsInSeason } = await import('./festivals');
+  const { VILLAGERS } = await import('./data');
+  const { GRANDFATHER_DIARY_ENTRIES, getStoryObjective, syncStoryProgress } = await import(
+    './story'
+  );
+
+  // Renomes exibidos, IDs internos estáveis (save compatível)
+  assert.equal(VILLAGERS.popuri.name, 'Flora');
+  assert.equal(VILLAGERS.elli.name, 'Helena');
+  assert.equal(VILLAGERS.karen.name, 'Camila');
+  assert.equal(VILLAGERS.jeff.name, 'Jorge');
+  assert.equal(VILLAGERS.zack.name, 'Nestor');
+  assert.equal(VILLAGERS.saibara.name, 'Firmino');
+  assert.equal(VILLAGERS.kai.name, 'Caio');
+  assert.equal(VILLAGERS.ann.name, 'Ana Clara');
+  assert.equal(VILLAGERS.gotz.name, 'Otávio');
+  assert.equal(VILLAGERS.mary.name, 'Marina');
+  assert.equal(ITEMS.pena_azul.name, 'Aliança do Vale');
+
+  // Calendário: 12 festas, 3 por estação, dias distintos dentro da estação
+  assert.equal(FESTIVALS.length, 12);
+  for (const season of ['primavera', 'verao', 'outono', 'inverno'] as const) {
+    const inSeason = getFestivalsInSeason(season);
+    assert.equal(inSeason.length, 3);
+    assert.equal(new Set(inSeason.map((f) => f.day)).size, 3);
+  }
+  assert.equal(getFestivalOn('inverno', 9)?.name, 'Festa Junina do Vale');
+  assert.equal(getFestivalOn('primavera', 1), null);
+
+  // Participar fora de dia de festa falha; na festa, oferenda preferida rende mais
+  const world = createInitialWorldState();
+  assert.equal(participateInFestival(world).ok, false);
+  world.season = 'inverno';
+  world.day = 9;
+  world.inventory.milho = 1;
+  const junina = participateInFestival(world, 'milho');
+  assert.equal(junina.ok, true);
+  assert.ok(junina.rewardGold > 500);
+  assert.equal(participateInFestival(world).ok, false); // já celebrou neste ano
+
+  // História ano 1: flags e páginas do caderno
+  const story = createInitialWorldState();
+  story.day = 12;
+  story.totalHarvested = 30;
+  syncStoryProgress(story);
+  assert.equal(story.story.flags?.empresa_ofereceu_compra, true);
+  assert.equal(story.story.flags?.cooperativa_reaberta, true);
+  assert.ok((story.story.notebookPages ?? []).includes(2));
+  assert.equal(GRANDFATHER_DIARY_ENTRIES.length, 12);
+  assert.ok(getStoryObjective(story).title.length > 0);
+
+  // Save antigo (sem campos v0.2) migra sem perder amizade/cônjuge/inventário
+  const legacy = JSON.parse(serializeWorld(createInitialWorldState()));
+  legacy.villagers.popuri.friendship = 520;
+  legacy.story.spouseId = 'popuri';
+  legacy.story.festivalAttendedSeasonKey = 'primavera_1';
+  delete legacy.story.flags;
+  delete legacy.story.notebookPages;
+  delete legacy.story.festivalAttendedKeys;
+  legacy.inventory.pena_azul = 1;
+  const migrated = deserializeWorld(JSON.stringify(legacy));
+  assert.ok(migrated);
+  assert.equal(migrated.villagers.popuri.friendship, 520);
+  assert.equal(migrated.story.spouseId, 'popuri');
+  assert.equal(migrated.inventory.pena_azul, 1);
+  assert.deepEqual(migrated.story.notebookPages, [1]);
+  assert.deepEqual(migrated.story.festivalAttendedKeys, []);
 });

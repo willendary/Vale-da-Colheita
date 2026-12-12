@@ -4,7 +4,6 @@ import {
   DAYS_PER_SEASON,
   DEFAULT_SETTINGS,
   FARM_UPGRADE_COSTS,
-  FESTIVAL_DAY,
   ITEMS,
   MAP_COLS,
   MAP_ROWS,
@@ -35,7 +34,8 @@ import {
 } from './expansion';
 import { QUESTS, RECIPES } from './quests';
 import { unlockSecret } from './secrets';
-import { computeStoryChapter, createMilestoneLetters, createStarterMailbox } from './story';
+import { festivalKey, getFestivalOn, getNextFestival } from './festivals';
+import { computeStoryChapter, createMilestoneLetters, createStarterMailbox, syncStoryProgress } from './story';
 import type {
   ActionFeedback,
   Animal,
@@ -526,6 +526,9 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
       spouseId: null,
       spouseGiftClaimedToday: false,
       festivalAttendedSeasonKey: null,
+      festivalAttendedKeys: [],
+      flags: {},
+      notebookPages: [1],
     },
     discoveredSecrets: [],
     visitedSeasons: ['primavera'],
@@ -724,7 +727,7 @@ export function changeMineFloor(
     floor: nextFloor,
     powerBerryFound,
     message: powerBerryFound
-      ? `Alcançou o Andar 5 (Mitril) e descobriu uma Fruta do Poder! (+15 EN Máx!)${secretMsg}`
+      ? `Alcançou o Andar 5 (Mitril) e descobriu um Fruto da Terra! (+15 EN Máx!)${secretMsg}`
       : `Desceu ao Andar ${nextFloor} da Mina do Vale! Veios mais raros apareceram!${secretMsg}`,
   };
 }
@@ -969,7 +972,7 @@ export function donateToMuseum(
   return {
     ok: true,
     rewardGold: entry.rewardGold,
-    message: `Doou ${ITEMS[itemId].name} ao Museu! Mary agradeceu (+25 Amizade, +${entry.rewardGold} G)!`,
+    message: `Doou ${ITEMS[itemId].name} ao Museu! Marina agradeceu (+25 Amizade, +${entry.rewardGold} G)!`,
   };
 }
 
@@ -1007,43 +1010,57 @@ export function participateInFestival(
   world: WorldState,
   offeringItemId?: ItemId
 ): { ok: boolean; message: string; rewardGold: number; powerBerryFound: boolean } {
-  if (world.day !== FESTIVAL_DAY) {
+  const festival = getFestivalOn(world.season, world.day);
+  if (!festival) {
+    const next = getNextFestival(world.season, world.day);
     return {
       ok: false,
-      message: `Os festivais acontecem no Dia ${FESTIVAL_DAY} de cada estação!`,
+      message: next
+        ? `Hoje não tem festa na praça. A próxima é ${next.festival.name}, em ${next.daysUntil} dia(s) (Dia ${next.festival.day}).`
+        : 'Hoje não tem festa na praça.',
       rewardGold: 0,
       powerBerryFound: false,
     };
   }
-  const key = getSeasonKey(world);
-  if (world.story.festivalAttendedSeasonKey === key) {
+  const key = festivalKey(festival, world.year);
+  world.story.festivalAttendedKeys = world.story.festivalAttendedKeys ?? [];
+  if (world.story.festivalAttendedKeys.includes(key)) {
     return {
       ok: false,
-      message: 'Você já celebrou o Festival desta estação! Aproveite a música na praça!',
+      message: `Você já celebrou ${festival.name} neste ano! Aproveite a música na praça!`,
       rewardGold: 0,
       powerBerryFound: false,
     };
   }
   let bonusGold = 0;
+  let preferred = false;
   if (offeringItemId && removeInventory(world, offeringItemId, 1)) {
-    bonusGold = Math.round(ITEMS[offeringItemId].sellPrice * 2.5);
+    preferred = festival.preferredCategories.includes(ITEMS[offeringItemId].category);
+    bonusGold = Math.round(ITEMS[offeringItemId].sellPrice * (preferred ? 5 : 2.5));
   }
-  const rewardGold = 450 + bonusGold;
-  world.story.festivalAttendedSeasonKey = key;
+  const rewardGold = festival.baseRewardGold + bonusGold;
+  world.story.festivalAttendedKeys.push(key);
+  world.story.festivalAttendedSeasonKey = getSeasonKey(world);
   world.gold += rewardGold;
   world.totalEarnedAllTime += rewardGold;
   world.stats.totalFestivalsWon += 1;
   for (const vid of VILLAGER_LIST) {
-    world.villagers[vid].friendship = Math.min(600, world.villagers[vid].friendship + 15);
+    world.villagers[vid].friendship = Math.min(
+      600,
+      world.villagers[vid].friendship + festival.friendshipReward
+    );
   }
-  const pb = awardPowerBerry(world, 'festival_champ');
+  const pb = festival.grantsPowerBerry
+    ? awardPowerBerry(world, 'festival_champ')
+    : { awarded: false };
+  syncStoryProgress(world);
   return {
     ok: true,
     rewardGold,
     powerBerryFound: pb.awarded,
     message: pb.awarded
-      ? `Campeão do ${SEASON_META[world.season].festivalName}! +${rewardGold} G, +15 Amizade geral e Fruta do Poder (+15 EN Máx)!`
-      : `Celebrou o ${SEASON_META[world.season].festivalName}! +${rewardGold} G e +15 Amizade com todos os moradores!`,
+      ? `Campeão de ${festival.name}! +${rewardGold} G, +${festival.friendshipReward} Amizade geral e um Fruto da Terra (+15 EN Máx)!`
+      : `Celebrou ${festival.name}! +${rewardGold} G${preferred ? ' (oferenda perfeita para a festa!)' : ''} e +${festival.friendshipReward} Amizade com todos os moradores!`,
   };
 }
 
@@ -1159,7 +1176,7 @@ export function getVillagerDialogue(world: WorldState, villagerId: VillagerId): 
   if (world.season === def.birthdaySeason && world.day === def.birthdayDay) {
     return `${greeting}Hoje é o meu aniversário! Fico tão feliz que você veio conversar comigo neste dia especial!`;
   }
-  if (world.day === FESTIVAL_DAY) {
+  if (getFestivalOn(world.season, world.day)) {
     return def.festivalDialogue[world.season];
   }
   if (world.weather === 'chuvoso') {
@@ -1176,7 +1193,7 @@ export function talkToVillager(
   const state = world.villagers[villagerId];
   let gained = 0;
   if (!state.talkedToday) {
-    gained = world.day === FESTIVAL_DAY ? 10 : 4;
+    gained = getFestivalOn(world.season, world.day) ? 10 : 4;
     state.friendship = Math.min(600, state.friendship + gained);
     state.talkedToday = true;
   }
@@ -1219,13 +1236,13 @@ export function giftToVillager(
     if (state.friendship < 500) {
       return {
         ok: false,
-        text: `${def.name} sorri encabulado(a): “A Pena Azul é linda, mas ainda precisamos nos conhecer melhor (5 corações)!”`,
+        text: `${def.name} sorri encabulado(a): “A Aliança do Vale é linda, mas ainda precisamos nos conhecer melhor (5 corações)!”`,
         reaction: 'neutral',
         gainedFriendship: 0,
       };
     }
     if (!removeInventory(world, 'pena_azul', 1)) {
-      return { ok: false, text: 'Você não possui a Pena Azul.', reaction: 'neutral', gainedFriendship: 0 };
+      return { ok: false, text: 'Você não possui a Aliança do Vale.', reaction: 'neutral', gainedFriendship: 0 };
     }
     world.story.blueFeatherGivenTo = villagerId;
     world.story.spouseId = villagerId;
@@ -1233,7 +1250,7 @@ export function giftToVillager(
     world.stats.totalGiftsGiven += 1;
     return {
       ok: true,
-      text: `“Você... está me dando a Pena Azul?! Sim!! Aceito construir uma vida linda ao seu lado aqui no Vale Mineral!”`,
+      text: `“Você... está me dando a Aliança do Vale?! Sim!! Aceito construir uma vida linda ao seu lado aqui no Vale do Rio Claro!”`,
       reaction: 'love',
       gainedFriendship: 100,
       triggeredCutsceneId: 'blue_feather_proposal',
@@ -1541,7 +1558,7 @@ export function upgradeTool(
   world.story.chapter = computeStoryChapter(world);
   return {
     ok: true,
-    message: `Saibara forjou ${tool === 'enxada' ? 'Enxada' : tool === 'regador' ? 'Regador' : 'Foice'} de ${TOOL_TIER_NAMES[nextTier]}! Alcance: ${req.reach} canteiros!`,
+    message: `Firmino forjou ${tool === 'enxada' ? 'Enxada' : tool === 'regador' ? 'Regador' : 'Foice'} de ${TOOL_TIER_NAMES[nextTier]}! Alcance: ${req.reach} canteiros!`,
   };
 }
 
@@ -1673,7 +1690,7 @@ export function describeFacingTarget(world: WorldState): string | null {
     const gPlot = world.greenhousePlots[plotKey(tx, ty)];
     if (gPlot) {
       if (!world.upgrades.greenhouse) {
-        return 'Estufa de Cristal (Trancada) · Restaure com Gotz ou no Armazém!';
+        return 'Estufa de Cristal (Trancada) · Restaure com Otávio ou no Armazém!';
       }
       if (gPlot.cropId) {
         const crop = CROPS[gPlot.cropId];
@@ -1736,10 +1753,10 @@ export function describeFacingTarget(world: WorldState): string | null {
   if (tile === 'shipping_bin') return 'Caixa de Envio · Deposite itens para vender à noite';
   if (tile === 'well') return 'Poço da Fazenda · Encha o Regador [3]';
   if (tile === 'quest_board' || tile === 'farm_board') return 'Quadro de Missões · 30 Missões e Pedidos Diários';
-  if (tile === 'shop_counter') return 'Armazém do Jeff · Seg–Sáb 09:00–17:00';
-  if (tile === 'forge_counter') return 'Forja do Saibara · Melhore ferramentas até Mitril';
-  if (tile === 'museum_counter') return `Biblioteca & Museu da Mary · Acervo ${world.museumDonated.length}/12`;
-  if (tile === 'carpenter_counter') return 'Carpintaria do Gotz · Obras, Estufa, Oficina e Estábulo';
+  if (tile === 'shop_counter') return 'Armazém do Jorge · Seg–Sáb 09:00–17:00';
+  if (tile === 'forge_counter') return 'Forja do Firmino · Melhore ferramentas até Mitril';
+  if (tile === 'museum_counter') return `Biblioteca & Museu da Marina · Acervo ${world.museumDonated.length}/12`;
+  if (tile === 'carpenter_counter') return 'Carpintaria do Otávio · Obras, Estufa, Oficina e Estábulo';
   if (tile === 'sprite_hut') return 'Casa dos Aprendizes · Contrate ajuda rural na fazenda!';
   if (tile === 'mine_ladder') return `Escada da Mina (Andar ${world.mineFloor}/5) · Interaja para descer mais fundo!`;
   if (tile === 'hotspring') return 'Fonte Termal · Restaura +35 EN e reduz Fadiga';
@@ -1785,12 +1802,13 @@ export function performAction(
     };
   }
 
-  // 1c. Quest Board (or Festival Board on Day 14 in Village!)
+  // 1c. Quadro de missões (ou quadro da festa em dia de festival na vila)
   if (tile === 'quest_board' || tile === 'farm_board') {
+    const todayFestival = getFestivalOn(world.season, world.day);
     if (
       tile === 'quest_board' &&
-      world.day === FESTIVAL_DAY &&
-      world.story.festivalAttendedSeasonKey !== getSeasonKey(world)
+      todayFestival &&
+      !(world.story.festivalAttendedKeys ?? []).includes(festivalKey(todayFestival, world.year))
     ) {
       return {
         ok: true,
@@ -1814,7 +1832,7 @@ export function performAction(
     };
   }
 
-  // 1e. Gotz Carpenter Counter
+  // 1e. Otávio Carpenter Counter
   if (tile === 'carpenter_counter') {
     return {
       ok: true,
@@ -1823,7 +1841,7 @@ export function performAction(
     };
   }
 
-  // 1f. Harvest Sprites Forest Hut
+  // 1f. Aprendizes da Cooperativa Forest Hut
   if (tile === 'sprite_hut') {
     world.sprites.met = true;
     const teaTrigger =
@@ -2034,7 +2052,7 @@ export function performAction(
         type: 'dialogue',
         villagerId: nearbyVillager,
         text: talk.text,
-        mood: world.day === FESTIVAL_DAY || world.story.spouseId === nearbyVillager ? 'happy' : 'neutral',
+        mood: getFestivalOn(world.season, world.day) || world.story.spouseId === nearbyVillager ? 'happy' : 'neutral',
       },
     };
   }
@@ -2370,7 +2388,7 @@ export function performAction(
       if (isGreenhouse && !world.upgrades.greenhouse) {
         return {
           ok: false,
-          message: 'A Estufa de Cristal precisa ser restaurada! Fale com Gotz no Pomar ou abra o Armazém.',
+          message: 'A Estufa de Cristal precisa ser restaurada! Fale com Otávio no Pomar ou abra o Armazém.',
           sound: 'error',
         };
       }
@@ -2753,7 +2771,7 @@ export function advanceDay(
     }
   }
 
-  // 4b. Harvest Sprites overnight work!
+  // 4b. Aprendizes da Cooperativa overnight work!
   const spriteNotes: string[] = [];
   if (world.sprites.waterDaysLeft > 0) {
     spriteNotes.push('Beto regou toda a lavoura');
@@ -2853,12 +2871,14 @@ export function advanceDay(
   world.story.totalDaysPlayed += 1;
   if (fainted) world.story.faintedCount += 1;
   world.story.chapter = computeStoryChapter(world);
+  syncStoryProgress(world);
   const newLetters = createMilestoneLetters(world);
   if (newLetters.length > 0) {
     world.mailbox = [...newLetters, ...world.mailbox];
   }
 
-  const isFestivalTomorrow = nextDay === FESTIVAL_DAY;
+  const festivalTomorrow = getFestivalOn(nextSeason, nextDay);
+  const isFestivalTomorrow = Boolean(festivalTomorrow);
   const summary: DaySummary = {
     completedDay,
     completedSeason,
@@ -2872,7 +2892,7 @@ export function advanceDay(
     cropsGrown,
     cropsWilted,
     isFestivalTomorrow,
-    festivalName: isFestivalTomorrow ? SEASON_META[nextSeason].festivalName : undefined,
+    festivalName: festivalTomorrow ? festivalTomorrow.name : undefined,
     fainted,
     newLettersCount: newLetters.length,
     spritesHelpedSummary: spriteNotes.length > 0 ? spriteNotes.join(' · ') : undefined,
@@ -2889,6 +2909,32 @@ export function serializeWorld(world: WorldState): string {
     savedAt: new Date().toISOString(),
   };
   return JSON.stringify(stamped);
+}
+
+/**
+ * Migração de save v0.2.0: IDs internos de moradores/itens não mudaram
+ * (só os nomes exibidos), então amizades, cônjuge e inventário seguem
+ * válidos. Aqui só garantimos os campos novos da história e convertemos
+ * o festival antigo (um por estação) para o calendário novo sem bloquear
+ * as festas restantes da estação.
+ */
+export function migrateStoryProgress(
+  base: WorldState['story'],
+  parsed: Partial<WorldState['story']> | undefined
+): WorldState['story'] {
+  const story: WorldState['story'] = {
+    ...base,
+    ...(parsed ?? {}),
+    flags: { ...(parsed?.flags ?? {}) },
+    notebookPages: Array.isArray(parsed?.notebookPages)
+      ? [...new Set(parsed.notebookPages.filter((n) => n >= 1 && n <= 12))]
+      : [1],
+    festivalAttendedKeys: Array.isArray(parsed?.festivalAttendedKeys)
+      ? [...parsed.festivalAttendedKeys]
+      : [],
+  };
+  if (!story.notebookPages || story.notebookPages.length === 0) story.notebookPages = [1];
+  return story;
 }
 
 export function deserializeWorld(raw: string): WorldState | null {
@@ -3009,10 +3055,8 @@ export function deserializeWorld(raw: string): WorldState | null {
             : base.stats.discoveredItems,
       },
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-      story: {
-        ...base.story,
-        ...(parsed.story ?? {}),
-      },
+      story: migrateStoryProgress(base.story, parsed.story),
+
       discoveredSecrets: Array.isArray(parsed.discoveredSecrets) ? parsed.discoveredSecrets : [],
       visitedSeasons:
         Array.isArray(parsed.visitedSeasons) && parsed.visitedSeasons.length > 0
