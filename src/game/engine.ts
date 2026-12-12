@@ -42,6 +42,18 @@ import {
   type VillagerRoutineLocation,
 } from './routines';
 import { computeStoryChapter, createMilestoneLetters, createStarterMailbox, syncStoryProgress } from './story';
+import {
+  FURNITURE_LABELS,
+  INTERIORS,
+  canWalkInterior,
+  getInteriorEntryStatus,
+  getVillagerInteriorPlacement,
+  interiorCols,
+  interiorForOutdoorDoor,
+  interiorRows,
+  interiorTileAt,
+  isInteriorId,
+} from './interiors';
 import type {
   ActionFeedback,
   Animal,
@@ -52,6 +64,7 @@ import type {
   FarmUpgrades,
   GroundItem,
   HotbarEntry,
+  InteriorId,
   ItemId,
   MineNode,
   Season,
@@ -446,6 +459,8 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
     totalEarnedAllTime: 0,
     totalHarvested: 0,
     zone: 'farm',
+    interior: null,
+    interiorReturn: null,
     mineFloor: 1,
     player: {
       x: 5,
@@ -594,7 +609,60 @@ export function canWalkTo(zone: ZoneId, x: number, y: number, world?: WorldState
   return true;
 }
 
+/** Colisão do jogador: grade do interior quando dentro de um prédio (v0.3.1). */
+export function canWalkPlayer(world: WorldState, x: number, y: number): boolean {
+  if (world.interior) {
+    return canWalkInterior(INTERIORS[world.interior], x, y);
+  }
+  return canWalkTo(world.zone, x, y, world);
+}
+
+/** Entra num interior caminhável respeitando horário/folga (v0.3.1). */
+export function enterInterior(
+  world: WorldState,
+  interiorId: InteriorId
+): { ok: boolean; message: string } {
+  const def = INTERIORS[interiorId];
+  const status = getInteriorEntryStatus(def, world.day, world.minutes, world.weather);
+  if (!status.open) {
+    return { ok: false, message: status.reason ?? `${def.name} está fechada agora.` };
+  }
+  world.interior = interiorId;
+  world.interiorReturn = { ...def.exitSpawn, zone: def.zone };
+  world.zone = def.zone;
+  world.player.x = def.entry.x;
+  world.player.y = def.entry.y;
+  world.player.dir = def.entry.dir;
+  world.player.ridingHorse = false;
+  world.player.isMoving = false;
+  return { ok: true, message: `${def.name} · ${def.subtitle}` };
+}
+
+/** Sai do interior de volta para a frente da porta. */
+export function exitInterior(world: WorldState): { ok: boolean; message: string } {
+  if (!world.interior) return { ok: false, message: 'Você já está ao ar livre.' };
+  const def = INTERIORS[world.interior];
+  const ret = world.interiorReturn ?? { ...def.exitSpawn, zone: def.zone };
+  world.interior = null;
+  world.interiorReturn = null;
+  world.zone = ret.zone;
+  world.player.x = ret.x;
+  world.player.y = ret.y;
+  world.player.dir = ret.dir;
+  world.player.isMoving = false;
+  return { ok: true, message: `Você saiu de ${def.name}.` };
+}
+
+/** true quando o jogador pisa no tapete da porta de saída. */
+export function checkInteriorExit(world: WorldState): boolean {
+  if (!world.interior) return false;
+  const def = INTERIORS[world.interior];
+  const ch = interiorTileAt(def, Math.round(world.player.x), Math.round(world.player.y));
+  return ch === 'D';
+}
+
 export function checkZonePortal(world: WorldState): ZoneTransition | null {
+  if (world.interior) return null;
   const tx = Math.round(world.player.x);
   const ty = Math.round(world.player.y);
   const tile = getTileAt(world.zone, tx, ty);
@@ -638,6 +706,8 @@ export function travelToZone(
   dir: Direction = 'down'
 ): { triggeredCutsceneId?: string } {
   world.zone = targetZone;
+  world.interior = null;
+  world.interiorReturn = null;
   if (targetZone === 'mine') {
     world.player.ridingHorse = false;
   }
@@ -1625,25 +1695,37 @@ export function getVillagerLocation(
 ): VillagerRoutineLocation {
   if (world.story.spouseId === vid && world.minutes < 660) {
     // Married spouse greets you by the farmhouse porch every morning!
-    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'na varanda da Casa da Fazenda', moving: false };
+    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'na varanda da Casa da Fazenda', moving: false, interior: null };
   }
-  if (world.story.spouseId === vid && world.minutes >= 1140) {
-    // ...and comes home to the farm in the evening (v0.3.0 routine).
-    return { zone: 'farm', x: 6.5, y: 5.2, activity: 'em casa, na Fazenda, esperando você', moving: false };
-  }
-  return getVillagerRoutineLocation(vid, {
+  const ctx = {
     day: world.day,
     minutes: world.minutes,
     weather: world.weather,
     season: world.season,
     isFestivalDay: Boolean(getFestivalOn(world.season, world.day)),
-  });
+    spouseId: world.story.spouseId,
+  };
+  // v0.3.1: lojista atrás do balcão, hóspedes na pousada, cônjuge em casa à
+  // noite — quem está dentro de um prédio some da rua e aparece lá dentro.
+  const placement = getVillagerInteriorPlacement(vid, ctx);
+  if (placement) {
+    return {
+      zone: INTERIORS[placement.interior].zone,
+      x: placement.x,
+      y: placement.y,
+      activity: placement.activity,
+      moving: false,
+      interior: placement.interior,
+    };
+  }
+  return { ...getVillagerRoutineLocation(vid, ctx), interior: null };
 }
 
 function findNearbyVillager(world: WorldState, tx: number, ty: number): VillagerId | null {
   for (const vid of VILLAGER_LIST) {
     const pos = getVillagerLocation(world, vid);
-    if (pos.zone !== world.zone) continue;
+    if ((pos.interior ?? null) !== (world.interior ?? null)) continue;
+    if (!world.interior && pos.zone !== world.zone) continue;
     const dist = Math.hypot(pos.x - tx, pos.y - ty);
     const distPlayer = Math.hypot(pos.x - world.player.x, pos.y - world.player.y);
     if (dist <= 1.35 || distPlayer <= 1.55) {
@@ -1675,6 +1757,22 @@ export function describeFacingTarget(world: WorldState): string | null {
   const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
   const tile = getTileAt(world.zone, tx, ty);
 
+  if (world.interior) {
+    const def = INTERIORS[world.interior];
+    const vIn = findNearbyVillager(world, tx, ty);
+    if (vIn) {
+      const vDef = VILLAGERS[vIn];
+      const st = world.villagers[vIn];
+      const spouseTag = world.story.spouseId === vIn ? ' · ♥ Cônjuge' : '';
+      const loc = getVillagerLocation(world, vIn);
+      return `${vDef.name} (${vDef.role})${spouseTag} · Amizade ${st.friendship}/600 · ${loc.activity}`;
+    }
+    const ch = interiorTileAt(def, tx, ty);
+    if (ch === 'C') return `${def.name} · Balcão de atendimento · Interaja para falar/comprar`;
+    if (FURNITURE_LABELS[ch]) return `${def.name} · ${FURNITURE_LABELS[ch]}`;
+    return `${def.name} · ${def.subtitle}`;
+  }
+
   const v = findNearbyVillager(world, tx, ty);
   if (v) {
     const def = VILLAGERS[v];
@@ -1682,6 +1780,13 @@ export function describeFacingTarget(world: WorldState): string | null {
     const spouseTag = world.story.spouseId === v ? ' · ♥ Cônjuge' : '';
     const loc = getVillagerLocation(world, v);
     return `${def.name} (${def.role})${spouseTag} · Amizade ${st.friendship}/600 · ${loc.activity}`;
+  }
+
+  const doorInterior = interiorForOutdoorDoor(world.zone, tile, tx, ty);
+  if (doorInterior) {
+    const def = INTERIORS[doorInterior];
+    const status = getInteriorEntryStatus(def, world.day, world.minutes, world.weather);
+    return `${def.name} · ${status.open ? 'Entrar' : 'Fechado agora'} · ${status.label}`;
   }
 
   const a = findNearbyAnimal(world, tx, ty);
@@ -1786,6 +1891,217 @@ export function describeFacingTarget(world: WorldState): string | null {
   return null;
 }
 
+
+/** Conversa/presente com um morador (vale na rua e dentro dos interiores). */
+function interactWithVillager(
+  world: WorldState,
+  nearbyVillager: VillagerId,
+  activeEntry: HotbarEntry
+): ActionFeedback {
+  const vPos = getVillagerLocation(world, nearbyVillager);
+  const giftItem =
+    activeEntry.kind === 'item' &&
+    ITEMS[activeEntry.id].category !== 'seed' &&
+    activeEntry.id !== 'adubo'
+      ? activeEntry.id
+      : null;
+
+  if (giftItem) {
+    const res = giftToVillager(world, nearbyVillager, giftItem);
+    if (res.triggeredCutsceneId) {
+      return {
+        ok: true,
+        sound: 'fanfare',
+        particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
+        triggerCutsceneId: res.triggeredCutsceneId,
+      };
+    }
+    return {
+      ok: res.ok,
+      sound: res.ok ? 'pet' : 'error',
+      particle: res.ok ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
+      openModal: {
+        type: 'dialogue',
+        villagerId: nearbyVillager,
+        text: res.text,
+        reaction: res.reaction,
+        mood: res.reaction === 'love' ? 'blush' : res.reaction === 'like' ? 'happy' : 'neutral',
+      },
+    };
+  }
+
+  const talk = talkToVillager(world, nearbyVillager);
+  if (talk.triggeredCutsceneId) {
+    return {
+      ok: true,
+      sound: 'pet',
+      particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
+      triggerCutsceneId: talk.triggeredCutsceneId,
+    };
+  }
+  return {
+    ok: true,
+    sound: 'talk',
+    particle: talk.gainedFriendship > 0 ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
+    openModal: {
+      type: 'dialogue',
+      villagerId: nearbyVillager,
+      text: talk.text,
+      mood: getFestivalOn(world.season, world.day) || world.story.spouseId === nearbyVillager ? 'happy' : 'neutral',
+    },
+  };
+}
+
+/** Ação dentro de um interior caminhável (v0.3.1): balcão, cama, fogão, TV... */
+function performInteriorAction(
+  world: WorldState,
+  activeEntry: HotbarEntry,
+  tx: number,
+  ty: number
+): ActionFeedback {
+  const interiorId = world.interior!;
+  const def = INTERIORS[interiorId];
+
+  const ch = interiorTileAt(def, tx, ty);
+  // Balcão tem prioridade sobre o lojista atrás dele (senão nunca abre a
+  // loja); com presente na mão, a ação vai para a pessoa.
+  const holdingGift =
+    activeEntry.kind === 'item' &&
+    ITEMS[activeEntry.id].category !== 'seed' &&
+    activeEntry.id !== 'adubo';
+  const nearbyVillager = findNearbyVillager(world, tx, ty);
+  if (nearbyVillager && (ch !== 'C' || holdingGift)) {
+    return interactWithVillager(world, nearbyVillager, activeEntry);
+  }
+
+  if (ch === 'D') {
+    const res = exitInterior(world);
+    return { ok: res.ok, sound: 'talk', message: res.message };
+  }
+
+  if (ch === 'C') {
+    switch (interiorId) {
+      case 'armazem':
+        return { ok: true, sound: 'coin', openModal: { type: 'shop', initialTab: 'buy' } };
+      case 'forja':
+        return { ok: true, sound: 'coin', openModal: { type: 'shop', initialTab: 'forge' } };
+      case 'carpintaria':
+        return { ok: true, sound: 'coin', openModal: { type: 'shop', initialTab: 'upgrades' } };
+      case 'biblioteca':
+        return { ok: true, sound: 'mail', openModal: { type: 'museum' } };
+      case 'clinica': {
+        if (world.player.stamina >= world.player.maxStamina && world.player.fatigue <= 0) {
+          return {
+            ok: true,
+            sound: 'talk',
+            message: 'Helena sorri: “Você está ótimo! Continue se alimentando bem e dormindo cedo.”',
+          };
+        }
+        if (world.gold < 50) {
+          return { ok: false, sound: 'error', message: 'A consulta custa 50 G. Helena sugere descansar no leito, que é de graça.' };
+        }
+        world.gold -= 50;
+        world.player.stamina = world.player.maxStamina;
+        world.player.fatigue = 0;
+        world.minutes = Math.min(1380, world.minutes + 20);
+        return {
+          ok: true,
+          sound: 'quest',
+          message: 'Consulta com a Helena: energia restaurada e fadiga zerada! (-50 G)',
+          particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#8ef5d0' },
+        };
+      }
+      case 'pousada': {
+        if (world.player.stamina >= world.player.maxStamina && world.player.fatigue <= 0) {
+          return { ok: true, sound: 'talk', message: 'Ana Clara: “Senta um pouco, toma um chimarrão. A casa é sua!”' };
+        }
+        if (world.gold < 60) {
+          return { ok: false, sound: 'error', message: 'A refeição da pousada custa 60 G. Sente-se numa mesa para descansar de graça.' };
+        }
+        world.gold -= 60;
+        world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 45);
+        world.player.fatigue = Math.max(0, world.player.fatigue - 25);
+        world.minutes = Math.min(1380, world.minutes + 20);
+        return {
+          ok: true,
+          sound: 'eat',
+          message: 'Refeição caseira da Ana Clara: +45 EN e -25 Fadiga! (-60 G)',
+          particle: { kind: 'steam', tileX: tx, tileY: ty },
+        };
+      }
+      case 'barraca_praia': {
+        if (world.gold < 90) {
+          return { ok: false, sound: 'error', message: 'O peixe grelhado do Caio custa 90 G.' };
+        }
+        world.gold -= 90;
+        addInventory(world, 'peixe_grelhado', 1);
+        return {
+          ok: true,
+          sound: 'coin',
+          message: 'Caio serviu 1x Peixe Grelhado fresquinho da Praia do Rio Claro! (-90 G)',
+          particle: { kind: 'steam', tileX: tx, tileY: ty },
+        };
+      }
+      default:
+        break;
+    }
+  }
+
+  if (ch === 'B' && interiorId === 'casa_fazenda') {
+    return { ok: true, sound: 'sleep', openModal: { type: 'sleep_confirm' } };
+  }
+  if (ch === 'K' && interiorId === 'casa_fazenda') {
+    return { ok: true, sound: 'cook', openModal: { type: 'house_menu', initialTab: 'kitchen' } };
+  }
+  if (ch === 'V' && interiorId === 'casa_fazenda') {
+    return { ok: true, sound: 'talk', openModal: { type: 'house_menu', initialTab: 'tv' } };
+  }
+  if ((ch === 'X' || ch === 'T') && interiorId === 'casa_fazenda') {
+    return { ok: true, sound: 'mail', openModal: { type: 'house_menu', initialTab: 'diary' } };
+  }
+  if (ch === 'M' && interiorId === 'biblioteca') {
+    return { ok: true, sound: 'mail', openModal: { type: 'museum' } };
+  }
+  if (ch === 'F' && interiorId === 'forja') {
+    return { ok: true, sound: 'mine', openModal: { type: 'shop', initialTab: 'forge' } };
+  }
+  if (ch === 'W' && interiorId === 'carpintaria') {
+    return { ok: true, sound: 'craft', openModal: { type: 'shop', initialTab: 'upgrades' } };
+  }
+
+  if (ch === 'O' || ch === 'H' || ch === 'T' || ch === 'N' || ch === 'G') {
+    const restored = Math.min(world.player.maxStamina - world.player.stamina, 10);
+    world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 10);
+    world.player.fatigue = Math.max(0, world.player.fatigue - 5);
+    world.minutes = Math.min(1380, world.minutes + 10);
+    return {
+      ok: true,
+      sound: 'talk',
+      message:
+        restored > 0
+          ? `Você descansou um pouco em ${def.name}. (+${restored} EN)`
+          : `Um momento de calma em ${def.name}. O vale espera lá fora.`,
+    };
+  }
+
+  const flavor: Record<string, string> = {
+    S: 'Prateleiras bem organizadas, com cheiro de madeira e papel.',
+    L: 'Livros sobre o vale, sementes crioulas e histórias de família.',
+    A: 'Caixas e barris etiquetados com capricho.',
+    P: 'Uma planta verdinha, regada com carinho.',
+    K: 'O fogão está quentinho e cheira a comida boa.',
+    F: 'A fornalha crepita, pronta para o próximo trabalho.',
+    W: 'Ferramentas alinhadas e madeira cheirando a pinho.',
+    M: 'A vitrine guarda tesouros doados pela comunidade.',
+    '#': 'Parede firme, pintada com capricho.',
+  };
+  return {
+    ok: true,
+    sound: 'talk',
+    message: flavor[ch] ?? `${def.name} · ${def.subtitle}. Ande até a porta para sair.`,
+  };
+}
+
 export function performAction(
   world: WorldState,
   activeEntry: HotbarEntry,
@@ -1796,12 +2112,22 @@ export function performAction(
   const { tx, ty } = targetOverride ?? getFacingTile(world.player.x, world.player.y, world.player.dir);
   const tile = getTileAt(world.zone, tx, ty);
 
-  // 1. Farmhouse Door
-  if (tile === 'house_door') {
+  // 0. Dentro de um interior caminhável (v0.3.1)
+  if (world.interior) {
+    return performInteriorAction(world, activeEntry, tx, ty);
+  }
+
+  // 1. Porta/parede de prédio: entra no interior caminhável (v0.3.1).
+  //    Casa, lojas, clínica, pousada e barraca agora são lugares de verdade;
+  //    o balcão lá dentro abre as mesmas janelas de antes.
+  const doorInterior = interiorForOutdoorDoor(world.zone, tile, tx, ty);
+  if (doorInterior) {
+    const res = enterInterior(world, doorInterior);
     return {
-      ok: true,
-      sound: 'talk',
-      openModal: { type: 'house_menu', initialTab: 'tv' },
+      ok: res.ok,
+      sound: res.ok ? 'talk' : 'error',
+      message: res.message,
+      enteredInterior: res.ok ? doorInterior : undefined,
     };
   }
 
@@ -1841,32 +2167,6 @@ export function performAction(
       ok: true,
       sound: 'mail',
       openModal: { type: 'quests' },
-    };
-  }
-
-  // 1d. Library Museum Counter
-  if (tile === 'museum_counter') {
-    const status = getShopStatus('biblioteca', world.day, world.minutes);
-    if (!status.open) {
-      return { ok: false, sound: 'error', message: status.reason };
-    }
-    return {
-      ok: true,
-      sound: 'mail',
-      openModal: { type: 'museum' },
-    };
-  }
-
-  // 1e. Otávio Carpenter Counter
-  if (tile === 'carpenter_counter') {
-    const status = getShopStatus('carpintaria', world.day, world.minutes);
-    if (!status.open) {
-      return { ok: false, sound: 'error', message: status.reason };
-    }
-    return {
-      ok: true,
-      sound: 'coin',
-      openModal: { type: 'shop', initialTab: 'upgrades' },
     };
   }
 
@@ -1936,27 +2236,6 @@ export function performAction(
       ok: false,
       message: 'Segure uma flor, fruta ou colheita [6] para levar à Fonte Cristalina da Clara!',
       sound: 'talk',
-    };
-  }
-
-  // 2. Shop Counter & Blacksmith Forge Counter
-  if (tile === 'shop_counter' || tile === 'forge_counter') {
-    const status = getShopStatus(
-      tile === 'forge_counter' ? 'forja' : 'armazem',
-      world.day,
-      world.minutes
-    );
-    if (!status.open) {
-      return {
-        ok: false,
-        sound: 'error',
-        message: status.reason,
-      };
-    }
-    return {
-      ok: true,
-      sound: 'coin',
-      openModal: { type: 'shop', initialTab: tile === 'forge_counter' ? 'forge' : 'buy' },
     };
   }
 
@@ -2036,58 +2315,7 @@ export function performAction(
   // 5. Villager Interaction
   const nearbyVillager = findNearbyVillager(world, tx, ty);
   if (nearbyVillager) {
-    const vPos = getVillagerLocation(world, nearbyVillager);
-    const giftItem =
-      activeEntry.kind === 'item' &&
-      ITEMS[activeEntry.id].category !== 'seed' &&
-      activeEntry.id !== 'adubo'
-        ? activeEntry.id
-        : null;
-
-    if (giftItem) {
-      const res = giftToVillager(world, nearbyVillager, giftItem);
-      if (res.triggeredCutsceneId) {
-        return {
-          ok: true,
-          sound: 'fanfare',
-          particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
-          triggerCutsceneId: res.triggeredCutsceneId,
-        };
-      }
-      return {
-        ok: res.ok,
-        sound: res.ok ? 'pet' : 'error',
-        particle: res.ok ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
-        openModal: {
-          type: 'dialogue',
-          villagerId: nearbyVillager,
-          text: res.text,
-          reaction: res.reaction,
-          mood: res.reaction === 'love' ? 'blush' : res.reaction === 'like' ? 'happy' : 'neutral',
-        },
-      };
-    }
-
-    const talk = talkToVillager(world, nearbyVillager);
-    if (talk.triggeredCutsceneId) {
-      return {
-        ok: true,
-        sound: 'pet',
-        particle: { kind: 'heart', tileX: vPos.x, tileY: vPos.y },
-        triggerCutsceneId: talk.triggeredCutsceneId,
-      };
-    }
-    return {
-      ok: true,
-      sound: 'talk',
-      particle: talk.gainedFriendship > 0 ? { kind: 'heart', tileX: vPos.x, tileY: vPos.y } : undefined,
-      openModal: {
-        type: 'dialogue',
-        villagerId: nearbyVillager,
-        text: talk.text,
-        mood: getFestivalOn(world.season, world.day) || world.story.spouseId === nearbyVillager ? 'happy' : 'neutral',
-      },
-    };
+    return interactWithVillager(world, nearbyVillager, activeEntry);
   }
 
   // 5b. Orchard Trees & Beehives harvesting
@@ -2893,6 +3121,8 @@ export function advanceDay(
 
   // 8. Refresh Player at Farmhouse porch
   world.zone = 'farm';
+  world.interior = null;
+  world.interiorReturn = null;
   world.player.x = 5;
   world.player.y = 5.5;
   world.player.dir = 'down';
@@ -3020,9 +3250,32 @@ export function deserializeWorld(raw: string): WorldState | null {
       }
     }
 
+    // v0.3.1: interior salvo só vale se for conhecido e o jogador estiver
+    // dentro dos limites dele; senão acorda do lado de fora (save antigo).
+    const parsedInterior = isInteriorId(parsed.interior) && !isUpgradingFromSmallMap
+      ? parsed.interior
+      : null;
+    const interiorDef = parsedInterior ? INTERIORS[parsedInterior] : null;
+    const interiorPosOk =
+      interiorDef !== null &&
+      parsed.player.x >= 0 &&
+      parsed.player.x < interiorCols(interiorDef) &&
+      parsed.player.y >= 0 &&
+      parsed.player.y < interiorRows(interiorDef);
+    const validInterior = interiorPosOk ? parsedInterior : null;
+    const rawReturn = parsed.interiorReturn;
+    const validReturn =
+      validInterior && rawReturn && typeof rawReturn.x === 'number' && typeof rawReturn.y === 'number'
+        ? rawReturn
+        : validInterior
+          ? { ...INTERIORS[validInterior].exitSpawn, zone: INTERIORS[validInterior].zone }
+          : null;
+
     return {
       ...base,
       ...parsed,
+      interior: validInterior,
+      interiorReturn: validReturn,
       version: SAVE_VERSION,
       zone: isUpgradingFromSmallMap ? 'farm' : parsed.zone ?? 'farm',
       mineFloor: parsed.mineFloor ?? 1,

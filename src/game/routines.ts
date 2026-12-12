@@ -1,4 +1,4 @@
-import type { Season, VillagerId, Weather, ZoneId } from './types';
+import type { InteriorId, Season, VillagerId, Weather, ZoneId } from './types';
 
 /**
  * v0.3.0 — Rotinas dos moradores e horários das lojas.
@@ -162,6 +162,8 @@ export interface VillagerRoutineLocation {
   activity: string;
   /** true enquanto desliza entre dois pontos da mesma zona. */
   moving: boolean;
+  /** v0.3.1: interior onde o morador está (null/ausente = ao ar livre). */
+  interior?: InteriorId | null;
 }
 
 const stop = (

@@ -25,8 +25,11 @@ import {
   buyAnimal,
   buyFarmUpgrade,
   buyItem,
+  canWalkPlayer,
   canWalkTo,
   checkAmbientZoneSecrets,
+  checkInteriorExit,
+  exitInterior,
   checkZonePortal,
   claimQuestReward,
   completeDailyBounty,
@@ -69,6 +72,7 @@ import {
 } from './game/gamepad';
 import { getActiveRecommendedQuest, getClaimableQuestCount } from './game/quests';
 import { FarmRenderer } from './game/renderer';
+import { FURNITURE_LABELS, INTERIORS, interiorTileAt } from './game/interiors';
 import { checkKonamiMatch, mapKeyToKonamiDirection } from './game/secrets';
 import {
   clearOfflineSave,
@@ -111,13 +115,33 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
   const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
   const tile = getTileAt(world.zone, tx, ty);
 
-  if (tile === 'house_door') return 'Casa';
+  // v0.3.1: dentro de um interior, a dica é do móvel/NPC encarado.
+  if (world.interior) {
+    for (const vid of VILLAGER_LIST) {
+      const loc = getVillagerLocation(world, vid);
+      if (loc.interior === world.interior && Math.hypot(loc.x - tx, loc.y - ty) <= 1.35) {
+        return activeEntry.kind === 'item' && ITEMS[activeEntry.id].category !== 'seed'
+          ? 'Presentear'
+          : 'Falar';
+      }
+    }
+    const ch = interiorTileAt(INTERIORS[world.interior], tx, ty);
+    if (ch === 'D') return 'Sair';
+    if (ch === 'C') return 'Balcão';
+    if (ch === 'B') return 'Dormir';
+    if (ch === 'K') return 'Cozinha';
+    if (ch === 'V') return 'TV';
+    if (FURNITURE_LABELS[ch]) return FURNITURE_LABELS[ch].split(' ·')[0];
+    return 'Ação';
+  }
+
+  if (tile === 'house_door') return 'Entrar';
   if (tile === 'mailbox') return 'Correio';
   if (tile === 'quest_board' || tile === 'farm_board') return 'Missões';
-  if (tile === 'shop_counter') return 'Armazém';
-  if (tile === 'forge_counter') return 'Forja';
-  if (tile === 'carpenter_counter') return 'Obras';
-  if (tile === 'museum_counter') return 'Museu';
+  if (tile === 'shop_counter') return 'Entrar';
+  if (tile === 'forge_counter') return 'Entrar';
+  if (tile === 'carpenter_counter') return 'Entrar';
+  if (tile === 'museum_counter') return 'Entrar';
   if (tile === 'workshop_bench') return 'Oficina';
   if (tile === 'sprite_hut') return 'Aprendizes';
   if (tile === 'mine_ladder') return 'Descer';
@@ -129,7 +153,7 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
 
   for (const vid of VILLAGER_LIST) {
     const loc = getVillagerLocation(world, vid);
-    if (loc.zone === world.zone && Math.hypot(loc.x - tx, loc.y - ty) <= 1.35) {
+    if (!loc.interior && loc.zone === world.zone && Math.hypot(loc.x - tx, loc.y - ty) <= 1.35) {
       return activeEntry.kind === 'item' && ITEMS[activeEntry.id].category !== 'seed'
         ? 'Presentear'
         : 'Falar';
@@ -198,6 +222,7 @@ function makeHudSnapshot(world: WorldState, activeEntry: HotbarEntry): HudSnapsh
     waterCanLevel: world.player.waterCanLevel,
     maxWaterCan: world.player.maxWaterCan,
     zone: world.zone,
+    interiorName: world.interior ? INTERIORS[world.interior].name : null,
     playerX: world.player.x,
     playerY: world.player.y,
     heldItem: held,
@@ -218,8 +243,14 @@ function makeHudSnapshot(world: WorldState, activeEntry: HotbarEntry): HudSnapsh
   };
 }
 
-function deriveSceneInterior(modal: ActiveModal, cutscene: CutsceneDef | null): SceneInterior {
+function deriveSceneInterior(
+  modal: ActiveModal,
+  cutscene: CutsceneDef | null,
+  world?: WorldState
+): SceneInterior {
   if (cutscene?.id === 'blue_feather_proposal') return 'wedding';
+  // v0.3.1: estar dentro de um prédio já muda a trilha (casa x comércio).
+  if (world?.interior) return world.interior === 'casa_fazenda' ? 'house' : 'shop';
   if (modal?.type === 'house_menu') return 'house';
   if (modal?.type === 'shop' || modal?.type === 'workshop' || modal?.type === 'museum') return 'shop';
   return 'none';
@@ -243,7 +274,7 @@ function syncAudioFromWorld(
     weather: world.weather,
     minutes: world.minutes,
     isFestival: Boolean(getFestivalOn(world.season, world.day)),
-    interior: deriveSceneInterior(modal, cutscene),
+    interior: deriveSceneInterior(modal, cutscene, world),
     hasAnimals: world.animals.length > 0,
     jukeboxOverride: world.settings.jukeboxTrack,
   });
@@ -519,6 +550,14 @@ export default function App() {
             res.ok ? '#fff8cc' : '#ffb4a2'
           );
         }
+      }
+
+      if (res.enteredInterior) {
+        // v0.3.1: entrou num prédio — véu rápido, trilha de interior e save.
+        setZoneFade(true);
+        window.setTimeout(() => setZoneFade(false), 180);
+        syncAudioFromWorld(worldRef.current, phaseRef.current, null, null);
+        saveWorldOffline(worldRef.current);
       }
 
       if (res.triggerCutsceneId) {
@@ -1144,8 +1183,8 @@ export default function App() {
 
           const prevX = world.player.x;
           const prevY = world.player.y;
-          if (canWalkTo(world.zone, nextX, world.player.y, world)) world.player.x = nextX;
-          if (canWalkTo(world.zone, world.player.x, nextY, world)) world.player.y = nextY;
+          if (canWalkPlayer(world, nextX, world.player.y)) world.player.x = nextX;
+          if (canWalkPlayer(world, world.player.x, nextY)) world.player.y = nextY;
 
           if (touchWalking) {
             // Give up if the destination is unreachable (e.g. behind a
@@ -1164,6 +1203,21 @@ export default function App() {
 
           world.player.isMoving = true;
           world.player.walkCycle += dt * speed;
+
+          if (portalCooldownRef.current <= 0 && world.interior && checkInteriorExit(world)) {
+            // v0.3.1: pisou no tapete da porta — sai do prédio com véu.
+            touchWalkTargetRef.current = null;
+            touchWalkStuckRef.current = 0;
+            portalCooldownRef.current = 0.65;
+            setZoneFade(true);
+            window.setTimeout(() => {
+              exitInterior(worldRef.current);
+              syncAudioFromWorld(worldRef.current, phaseRef.current, null, null);
+              saveWorldOffline(worldRef.current);
+              syncHud();
+              setZoneFade(false);
+            }, 140);
+          }
 
           if (portalCooldownRef.current <= 0) {
             const portal = checkZonePortal(world);
@@ -1244,7 +1298,7 @@ export default function App() {
       ro.disconnect();
       farmAudio.stopBgm();
     };
-  }, [checkAndNotifyAmbientSecrets, getActiveEntry, triggerZoneTransition]);
+  }, [checkAndNotifyAmbientSecrets, getActiveEntry, syncHud, triggerZoneTransition]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (phaseRef.current !== 'playing' || modalRef.current !== null || !rendererRef.current) return;

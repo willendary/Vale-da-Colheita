@@ -2263,10 +2263,11 @@ function buildVillageMap(): ZoneMap {
     grid[7][x] = 'path';
   }
 
-  // 1. Helena's Clinic (cols 3..6, rows 2..4)
+  // 1. Helena's Clinic (cols 3..6, rows 2..4, door at 4,4 — interior v0.3.1)
   for (let y = 2; y <= 4; y++) {
     for (let x = 3; x <= 6; x++) grid[y][x] = 'house_wall';
   }
+  grid[4][4] = 'house_door';
 
   // Village Quest Board right beside main square at (8, 4)
   grid[4][8] = 'quest_board';
@@ -2277,10 +2278,11 @@ function buildVillageMap(): ZoneMap {
   }
   grid[4][12] = 'shop_counter';
 
-  // 3. Ana Clara's Cozy Village Inn (cols 17..21, rows 2..4)
+  // 3. Ana Clara's Cozy Village Inn (cols 17..21, rows 2..4, door at 19,4 — interior v0.3.1)
   for (let y = 2; y <= 4; y++) {
     for (let x = 17; x <= 21; x++) grid[y][x] = 'inn_wall';
   }
+  grid[4][19] = 'house_door';
 
   // 4. Firmino's Blacksmith Forge (cols 26..29, rows 2..4, counter at 28,4)
   for (let y = 2; y <= 4; y++) {
@@ -2492,12 +2494,13 @@ function buildBeachMap(): ZoneMap {
     grid[y][16] = 'path';
   }
 
-  // Caio's Tropical Beach Shack (cols 22..26, rows 4..6)
+  // Caio's Tropical Beach Shack (cols 22..26, rows 4..6, door at 24,6 — interior v0.3.1)
   for (let y = 4; y <= 6; y++) {
     for (let x = 22; x <= 26; x++) {
       grid[y][x] = 'beach_shack';
     }
   }
+  grid[6][24] = 'house_door';
 
   // Sparkling Mineral Ocean along southern half (rows 14..21)
   for (let y = 14; y <= 21; y++) {

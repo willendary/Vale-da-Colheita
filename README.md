@@ -28,6 +28,7 @@ incluindo a Festa Junina no inverno.
 - Galinha, vaca, ovelha, cavalo montável e cachorro
 - Mina de 5 andares, pesca com minigame, 20 receitas de culinária
 - 10 moradores com rotina diária (trabalho, praça, lago, folga semanal), amizade, presentes, aniversários e casamento
+- Interiores caminháveis: entre na casa, lojas, clínica, pousada e barraca da praia e fale com quem estiver dentro
 - Lojas com horário de funcionamento e folga semanal (armazém, forja, carpintaria, biblioteca)
 - Visual 2D pintado com luz dinâmica: sombras por hora do dia, amanhecer/entardecer dourados, noite com lampiões, chuva com poças, neblina da manhã e colinas em parallax
 - 12 festivais por ano, 30 missões, 30 conquistas, museu e segredos

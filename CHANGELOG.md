@@ -1,5 +1,38 @@
 # Changelog — Vale da Colheita
 
+## [0.3.1] - 2026-12-12
+
+### Interiores caminháveis
+- **Agora dá para entrar nos prédios!** Casa da Fazenda, Armazém do Jorge,
+  Forja do Firmino, Biblioteca & Museu da Marina, Carpintaria do Otávio,
+  Clínica da Helena, Pousada da Ana Clara e Barraca do Caio viraram lugares
+  de verdade: ande pela porta, explore a sala, fale com quem estiver dentro
+  e saia pisando no tapete da porta (ou tocando nela).
+- Cada interior tem piso de madeira, tapetes, móveis desenhados (cama,
+  fogão, TV, estantes, vitrines, fornalha acesa, leitos da clínica, mesas da
+  pousada), janelas que mostram o céu e o clima lá fora — inclusive a chuva
+  escorrendo no vidro — e luz quente de lampião à noite.
+- **Moradores dentro conforme a rotina:** o lojista fica atrás do balcão no
+  horário de funcionamento (e arrumando a loja antes de abrir), a Helena
+  atende na clínica, a Ana Clara recebe na pousada com hóspedes em dia de
+  chuva, o Caio serve na barraca e o cônjuge espera em casa à noite. Quem
+  está dentro some da rua — e continua conversável/presenteável lá dentro.
+- O **balcão** abre as mesmas janelas de antes (loja, forja, obras, museu).
+  Novidades: **consulta na clínica** (50 G, restaura energia e fadiga),
+  **refeição na pousada** (60 G) e **peixe grelhado na barraca** (90 G).
+  Na casa, cama dorme, fogão abre a cozinha, TV e escrivania funcionam no
+  lugar. Sentar/descansar recupera um pouco de energia.
+- Horários respeitados na porta: lojas com folga semanal, clínica
+  07:00–19:00, pousada 07:00–22:00 e barraca 08:00–20:00 (fecha na chuva —
+  o Caio se abriga na pousada). Toque-para-andar, D-pad e controle físico
+  funcionam dentro dos prédios; o HUD mostra o nome do lugar e a trilha
+  muda para o clima de interior.
+- Save compatível: o interior atual é guardado no save (fechar o jogo dentro
+  da pousada reabre lá dentro) e saves antigos abrem ao ar livre, como antes.
+- Ainda ficam para depois: interior da Casa dos Aprendizes, do galinheiro/
+  estábulo e casas próprias de Flora, Camila e Nestor (por enquanto eles
+  descansam na praça/pousada).
+
 ## [0.3.0] - 2026-12-12
 
 ### Visual pintado: luz dinâmica e atmosfera

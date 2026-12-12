@@ -4,6 +4,25 @@ export type Weather = 'ensolarado' | 'chuvoso' | 'ventando' | 'nevando';
 
 export type ZoneId = 'farm' | 'village' | 'lake' | 'mine' | 'beach' | 'orchard';
 
+/** v0.3.1: interiores caminháveis dos prédios principais. */
+export type InteriorId =
+  | 'casa_fazenda'
+  | 'armazem'
+  | 'forja'
+  | 'biblioteca'
+  | 'carpintaria'
+  | 'clinica'
+  | 'pousada'
+  | 'barraca_praia';
+
+/** Onde o jogador reaparece ao sair de um interior. */
+export interface InteriorReturn {
+  zone: ZoneId;
+  x: number;
+  y: number;
+  dir: Direction;
+}
+
 export type Direction = 'down' | 'up' | 'left' | 'right';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'summary' | 'cutscene';
@@ -564,6 +583,9 @@ export interface WorldState {
   totalEarnedAllTime: number;
   totalHarvested: number;
   zone: ZoneId;
+  /** v0.3.1: interior atual (null/ausente = ao ar livre). Opcional p/ saves antigos. */
+  interior?: InteriorId | null;
+  interiorReturn?: InteriorReturn | null;
   mineFloor: number; // 1..5
   player: PlayerState;
   inventory: Partial<Record<ItemId, number>>;
@@ -632,6 +654,8 @@ export interface ActionFeedback {
   message?: string;
   sound?: SoundEffectId;
   fainted?: boolean;
+  /** v0.3.1: o jogador acabou de entrar num interior (p/ fade/áudio/save). */
+  enteredInterior?: InteriorId;
   triggerCutsceneId?: string;
   secretUnlocked?: string;
   startFishing?: { zone: ZoneId; tx: number; ty: number };

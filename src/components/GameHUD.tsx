@@ -61,6 +61,8 @@ export interface HudSnapshot {
   waterCanLevel: number;
   maxWaterCan: number;
   zone: ZoneId;
+  /** v0.3.1: nome do interior atual (null = ao ar livre). */
+  interiorName?: string | null;
   playerX: number;
   playerY: number;
   heldItem: ItemId | null;
@@ -444,12 +446,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             >
               <MapIcon className="w-4 h-4 text-[#ffd166] shrink-0" />
               <span className="hidden sm:inline">
-                {ZONE_MAPS[hud.zone].name}
-                {hud.zone === 'mine' ? ` · A${hud.mineFloor}` : ''}
+                {hud.interiorName ?? ZONE_MAPS[hud.zone].name}
+                {!hud.interiorName && hud.zone === 'mine' ? ` · A${hud.mineFloor}` : ''}
               </span>
               <span className="sm:hidden">
-                {ZONE_MAPS[hud.zone].shortName}
-                {hud.zone === 'mine' ? ` A${hud.mineFloor}` : ''}
+                {hud.interiorName ?? ZONE_MAPS[hud.zone].shortName}
+                {!hud.interiorName && hud.zone === 'mine' ? ` A${hud.mineFloor}` : ''}
               </span>
             </button>
 
@@ -505,7 +507,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           {/* Toggleable Live Minimap for 32x22 World */}
-          {hud.settings.showMinimap && (
+          {hud.settings.showMinimap && !hud.interiorName && (
             <ZoneMinimap
               zone={hud.zone}
               playerX={hud.playerX}
