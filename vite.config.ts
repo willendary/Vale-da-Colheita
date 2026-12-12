@@ -7,8 +7,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   const isCapacitorBuild = process.env.CAPACITOR_BUILD === 'true';
+  // GitHub Pages serves the game under /Vale-da-Colheita/; Capacitor and
+  // local dev keep the root base. The deploy workflow sets VITE_BASE_PATH.
+  const base = isCapacitorBuild ? '/' : process.env.VITE_BASE_PATH || '/';
 
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -18,7 +22,7 @@ export default defineConfig(() => {
               registerType: 'autoUpdate',
               includeAssets: ['icon.svg', 'apple-touch-icon.png'],
               manifest: {
-                id: '/',
+                id: '.',
                 name: 'Vale da Colheita — Volta à Natureza',
                 short_name: 'Colheita',
                 description:
@@ -27,23 +31,23 @@ export default defineConfig(() => {
                 background_color: '#1e2d1a',
                 display: 'standalone',
           orientation: 'any',
-          start_url: '/',
-          scope: '/',
+          start_url: '.',
+          scope: '.',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -102,7 +106,7 @@ export default defineConfig(() => {
               },
             },
           ]),
-      // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
+      // Copies src/assets into dist/ so asset URLs resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',

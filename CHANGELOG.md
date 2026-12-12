@@ -1,5 +1,32 @@
 # Changelog — Vale da Colheita
 
+## [0.1.2] - 2026-12-12
+
+### Adicionado
+- **Jogar pelo navegador (GitHub Pages):** novo workflow
+  `.github/workflows/deploy-pages.yml` publica o jogo em
+  https://willendary.github.io/Vale-da-Colheita/ a cada push na `main`,
+  igual ao Stranger Things. No iPhone, abrir o link no Safari e usar
+  Compartilhar → Adicionar à Tela de Início instala o PWA com ícone,
+  tela cheia e suporte offline; exportar/importar save (já existente nas
+  opções) permite levar o progresso entre iPhone e tablet.
+
+### Corrigido
+- **Build do APK (Gradle):** a `MainActivity` gerada por
+  `scripts/setup-android.mjs` declarava `protected void onStart()`, mas a
+  `BridgeActivity` do Capacitor declara `onStart()` como `public`, e o
+  Java não aceita reduzir a visibilidade ao sobrescrever. Agora é
+  `public void onStart()` e a compilação do APK passa.
+- **Caminhos de assets fora da raiz:** o build web agora aceita
+  `VITE_BASE_PATH` (o deploy usa `/Vale-da-Colheita/`), o manifest do PWA
+  usa `id`/`start_url`/`scope` relativos (`.`) e ícones relativos, e o
+  `index.html` referencia os ícones sem barra inicial. Assim o jogo
+  funciona no subcaminho do GitHub Pages, na raiz local e no Capacitor
+  (que continua com base `/`).
+
+### Notas
+- O save dos jogadores não foi alterado.
+
 ## [0.1.1] - 2026-12-07
 
 ### Corrigido
