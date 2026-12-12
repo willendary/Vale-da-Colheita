@@ -52,11 +52,11 @@ test('32x22 expanded 6-zone world starts with 160 farm plots, 24 greenhouse plot
   assert.equal(ZONE_LIST.length, 6);
   assert.equal(VILLAGER_LIST.length, 10);
   assert.equal(Object.keys(CROPS).length, 13);
-  assert.equal(RECIPES.length, 20);
+  assert.equal(RECIPES.length, 24);
   assert.equal(QUESTS.length, 30);
-  assert.equal(ACHIEVEMENTS.length, 30);
-  assert.equal(ARTISAN_RECIPES.length, 8);
-  assert.equal(MUSEUM_DONATABLE_ITEMS.length, 12);
+  assert.equal(ACHIEVEMENTS.length, 33);
+  assert.equal(ARTISAN_RECIPES.length, 11);
+  assert.equal(MUSEUM_DONATABLE_ITEMS.length, 20);
 
   for (const z of ZONE_LIST) {
     assert.equal(ZONE_MAPS[z].tiles.length, MAP_ROWS);
@@ -87,12 +87,12 @@ test('farming cycle: clear debris, till, apply fertilizer, plant, water 4 days, 
 
   const stoneTile = { tx: 9, ty: 8 };
   assert.equal(world.plots[plotKey(stoneTile.tx, stoneTile.ty)].stone, true);
-  assert.equal(performAction(world, { kind: 'tool', id: 'enxada' }, stoneTile).ok, true);
+  assert.equal(performAction(world, { kind: 'tool', id: 'picareta' }, stoneTile).ok, true);
   assert.equal(world.plots[plotKey(stoneTile.tx, stoneTile.ty)].stone, false);
   assert.equal(world.inventory.pedra, 1);
 
   const branchTile = { tx: 3, ty: 8 };
-  assert.equal(performAction(world, { kind: 'tool', id: 'foice' }, branchTile).ok, true);
+  assert.equal(performAction(world, { kind: 'tool', id: 'machado' }, branchTile).ok, true);
   assert.equal(world.inventory.madeira, 1);
 
   const tx = 7;
@@ -183,7 +183,7 @@ test('Orchard fruit trees, beehives, Artisan Workshop, Aprendizes da Cooperativa
   assert.equal(donateToMuseum(world, 'diamante').ok, false);
 });
 
-test('5-Floor Deep Mine, Mitril Tier 4 forging, and Fruto da Terra reward on Floor 5', () => {
+test('30-floor mine, Mitril Tier 4 forging, and Fruto da Terra reward on Floor 5', () => {
   const world = createInitialWorldState();
   const mineRes = travelToZone(world, 'mine');
   assert.equal(mineRes.triggeredCutsceneId, 'mine_discovery');
@@ -191,7 +191,7 @@ test('5-Floor Deep Mine, Mitril Tier 4 forging, and Fruto da Terra reward on Flo
   const copperNode = world.mineNodes.find((n) => n.tier === 'copper' && !n.mined)!;
   assert.equal(canWalkTo('mine', copperNode.x, copperNode.y, world), false);
   assert.equal(
-    performAction(world, { kind: 'tool', id: 'enxada' }, { tx: copperNode.x, ty: copperNode.y }, () => 0.2).ok,
+    performAction(world, { kind: 'tool', id: 'picareta' }, { tx: copperNode.x, ty: copperNode.y }, () => 0.2).ok,
     true
   );
   assert.equal(canWalkTo('mine', copperNode.x, copperNode.y, world), true);

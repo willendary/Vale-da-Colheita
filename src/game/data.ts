@@ -46,6 +46,7 @@ export const TOOL_TIER_NAMES: Record<ToolTier, string> = {
   2: 'Prata',
   3: 'Ouro',
   4: 'Mitril',
+  5: 'Titânio Antigo',
 };
 
 export const TOOL_UPGRADE_COSTS: Record<
@@ -56,6 +57,7 @@ export const TOOL_UPGRADE_COSTS: Record<
   2: { gold: 2500, oreId: 'minerio_prata', oreQty: 5, wood: 8, reach: 3 },
   3: { gold: 5000, oreId: 'minerio_ouro', oreQty: 5, wood: 14, reach: 4 },
   4: { gold: 9500, oreId: 'minerio_mitril', oreQty: 4, wood: 20, reach: 5 },
+  5: { gold: 16000, oreId: 'minerio_titanio', oreQty: 4, wood: 24, reach: 6 },
 };
 
 export const ANIMAL_SHOP_PRICES = {
@@ -71,7 +73,7 @@ export const FARM_UPGRADE_COSTS = {
     wood: 10,
     stone: 8,
     name: 'Cozinha Completa',
-    description: 'Desbloqueia todas as 20 receitas gourmet na sua Casa da Fazenda!',
+    description: 'Desbloqueia as 24 receitas da sua Casa da Fazenda, com qualidade de prato!',
   },
   expandedBag: {
     gold: 1400,
@@ -218,30 +220,44 @@ export const TOOL_DEFS: Record<
   },
   enxada: {
     id: 'enxada',
-    name: 'Enxada / Picareta',
+    name: 'Enxada',
     shortName: 'Enxada',
     key: '2',
-    hint: 'Ara o solo, quebra pedras no campo e extrai minérios preciosos na Mina do Vale',
+    hint: 'Ara o solo da lavoura e da estufa. Melhorias aumentam a área arada de uma vez',
+  },
+  picareta: {
+    id: 'picareta',
+    name: 'Picareta',
+    shortName: 'Picareta',
+    key: '3',
+    hint: 'Quebra pedras no campo e extrai minérios e gemas na Mina do Vale (30 andares)',
   },
   regador: {
     id: 'regador',
     name: 'Regador',
     shortName: 'Regador',
-    key: '3',
+    key: '4',
     hint: 'Rega plantações e recarrega no Poço da Fazenda ou nos lagos',
   },
   foice: {
     id: 'foice',
-    name: 'Foice / Tesoura',
+    name: 'Foice',
     shortName: 'Foice',
-    key: '4',
-    hint: 'Corta mato, galhos secos (+Madeira), plantas murchas e tosquia Ovelhas',
+    key: '5',
+    hint: 'Corta mato alto e plantas murchas. Melhorias limpam uma faixa maior',
+  },
+  machado: {
+    id: 'machado',
+    name: 'Machado',
+    shortName: 'Machado',
+    key: '6',
+    hint: 'Corta galhos secos e rende Madeira para a forja e as obras',
   },
   vara: {
     id: 'vara',
     name: 'Vara de Pesca',
     shortName: 'Pesca',
-    key: '5',
+    key: '7',
     hint: 'Pesque no lago da fazenda, no Lago da Montanha ou no pier da Praia do Rio Claro',
   },
 };
@@ -1391,7 +1407,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     shortName: 'Mitril',
     category: 'ore',
     sellPrice: 420,
-    description: 'Metal lendário encontrado no Andar 5 da Mina. Permite forjar ferramentas de Mitril (5 canteiros)!',
+    description: 'Metal lendário dos andares 5 a 14 da Mina. Permite forjar ferramentas de Mitril!',
     color: '#48b2e8',
     accentColor: '#d4f6ff',
   },
@@ -1545,6 +1561,98 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     description: 'Néctar supremo de Mel Floral, Flor de Neve e Erva Azul! Energia e vigor máximos.',
     color: '#ffd23f',
     accentColor: '#90f2ff',
+  },
+  // === v0.5.0: profundidade (animais, pesca lendária, mina e cozinha) ===
+  ovo_bom: {
+    id: 'ovo_bom', name: 'Ovo Bom (★)', shortName: 'Ovo Bom', category: 'animal', sellPrice: 95,
+    staminaRestore: 22, fatigueRestore: 10,
+    description: 'Gema firme de galinha bem cuidada (afeto médio). Ingrediente que eleva a qualidade do prato!',
+    color: '#ffe9b8', accentColor: '#d99a2b',
+  },
+  leite_bom: {
+    id: 'leite_bom', name: 'Leite Bom (★)', shortName: 'Leite Bom', category: 'animal', sellPrice: 180,
+    staminaRestore: 32, fatigueRestore: 16,
+    description: 'Leite encorpado de vaca bem cuidada (afeto médio). Eleva a qualidade das receitas!',
+    color: '#fff6da', accentColor: '#7fb6d9',
+  },
+  la_boa: {
+    id: 'la_boa', name: 'Lã Boa (★)', shortName: 'Lã Boa', category: 'animal', sellPrice: 330,
+    description: 'Fibra macia e limpa de ovelha bem cuidada (afeto médio).',
+    color: '#fdf3d8', accentColor: '#c9a86a',
+  },
+  barra_titanio: {
+    id: 'barra_titanio', name: 'Barra de Titânio', shortName: 'Barra Titânio', category: 'artisan', sellPrice: 1450,
+    description: 'Lingote levíssimo e duríssimo, fundido do titânio das profundezas.',
+    color: '#b9c7d6', accentColor: '#5f7d99',
+  },
+  dourado_real: {
+    id: 'dourado_real', name: 'Dourado Real', shortName: 'Dourado Real', category: 'fish', sellPrice: 980,
+    staminaRestore: 55, fatigueRestore: 30,
+    description: 'Peixe lendário da Primavera: aparece no Lago da Montanha em manhã de chuva. Pista no diário de pesca!',
+    color: '#f5b921', accentColor: '#fff3b0',
+  },
+  pirarucu_ancestral: {
+    id: 'pirarucu_ancestral', name: 'Pirarucu Ancestral', shortName: 'Pirarucu', category: 'fish', sellPrice: 1150,
+    staminaRestore: 60, fatigueRestore: 34,
+    description: 'Gigante lendário do Verão: surge no Lago da Montanha à noite, com céu limpo.',
+    color: '#8a4b2a', accentColor: '#d98c4a',
+  },
+  tucunare_lunar: {
+    id: 'tucunare_lunar', name: 'Tucunaré Lunar', shortName: 'Tucunaré Lunar', category: 'fish', sellPrice: 1050,
+    staminaRestore: 56, fatigueRestore: 32,
+    description: 'Lendário do Outono: morde no Pomar ao entardecer, quando o vento sopra forte.',
+    color: '#3e7d5b', accentColor: '#cfe8a8',
+  },
+  bagre_cristal: {
+    id: 'bagre_cristal', name: 'Bagre de Cristal', shortName: 'Bagre Cristal', category: 'fish', sellPrice: 1300,
+    staminaRestore: 62, fatigueRestore: 40,
+    description: 'Lendário do Inverno: vive sob o gelo do Lago da Montanha em dia de neve... e no lago subterrâneo da mina!',
+    color: '#bfe9f5', accentColor: '#5aa7c7',
+  },
+  peixe_sol: {
+    id: 'peixe_sol', name: 'Peixe-Sol', shortName: 'Peixe-Sol', category: 'fish', sellPrice: 1080,
+    staminaRestore: 58, fatigueRestore: 30,
+    description: 'Lendário do Verão: brilha no píer da Praia ao meio-dia, sob sol forte.',
+    color: '#ffb703', accentColor: '#fb8500',
+  },
+  minerio_titanio: {
+    id: 'minerio_titanio', name: 'Minério de Titânio', shortName: 'Titânio', category: 'ore', sellPrice: 720,
+    description: 'Metal das profundezas (andar 15+). Firmino forja o tier Titânio Antigo com ele!',
+    color: '#93a9bd', accentColor: '#e6f0f7',
+  },
+  cristal_lunar: {
+    id: 'cristal_lunar', name: 'Cristal Lunar', shortName: 'Cristal Lunar', category: 'gem', sellPrice: 950,
+    description: 'Cristal que guarda luz própria, dos andares 20+ da Mina. Tesouro do Museu!',
+    color: '#cdb4f6', accentColor: '#f3eaff',
+  },
+  rubi_vale: {
+    id: 'rubi_vale', name: 'Rubi do Vale', shortName: 'Rubi', category: 'gem', sellPrice: 840,
+    description: 'Rubi vermelho-rio dos veios profundos (andar 12+).',
+    color: '#d90429', accentColor: '#ffb3c1',
+  },
+  moqueca_lendaria: {
+    id: 'moqueca_lendaria', name: 'Moqueca Lendária', shortName: 'Moqueca', category: 'dish', sellPrice: 1650,
+    staminaRestore: 120, fatigueRestore: 80,
+    description: 'Moqueca de Dourado Real com tomate e pimentão. Orgulho da cozinha do vale!',
+    color: '#e76f51', accentColor: '#f4a261',
+  },
+  caldeirada_rio_claro: {
+    id: 'caldeirada_rio_claro', name: 'Caldeirada do Rio Claro', shortName: 'Caldeirada', category: 'dish', sellPrice: 1500,
+    staminaRestore: 115, fatigueRestore: 75,
+    description: 'Caldeirada generosa de Pirarucu Ancestral com inhame e ervas.',
+    color: '#bc6c25', accentColor: '#dda15e',
+  },
+  pave_morango: {
+    id: 'pave_morango', name: 'Pavê de Morango', shortName: 'Pavê Morango', category: 'dish', sellPrice: 620,
+    staminaRestore: 85, fatigueRestore: 55,
+    description: 'Camadas de morango, leite bom e ovo bom. Com ingredientes de qualidade vira obra-prima!',
+    color: '#ff8fab', accentColor: '#fff0f3',
+  },
+  caldo_cristal: {
+    id: 'caldo_cristal', name: 'Caldo de Cristal', shortName: 'Caldo Cristal', category: 'dish', sellPrice: 1420,
+    staminaRestore: 110, fatigueRestore: 90,
+    description: 'Caldo claro de Bagre de Cristal com erva revigorante. Espanta qualquer fadiga!',
+    color: '#caf0f8', accentColor: '#48cae4',
   },
 };
 
@@ -1990,7 +2098,7 @@ export const VILLAGERS: Record<VillagerId, VillagerDef> = {
         'Li no diário antigo que existem 5 Frutos da Terra escondidos por todo o vale!',
       ],
       verao: [
-        'Você já desceu até o Andar 5 da Mina do Vale? Dizem que lá brilha o lendário minério de Mitril!',
+        'A Mina tem 30 andares, sabia? Marco a cada 5 pro elevador. No 15 tem fonte termal, no 25 um baú dos fundadores... e titânio pra forjar o tier antigo!',
         'Um Chá de Ervas com Mel é a melhor companhia para uma tarde de leitura.',
       ],
       outono: [
@@ -2471,7 +2579,7 @@ function buildMineMap(): ZoneMap {
     grid[11][x] = 'path';
   }
 
-  // Mine Ladder to descend/ascend Floors 1..5!
+  // Escada/elevador da mina (30 andares, marcos a cada 5)
   grid[3][15] = 'mine_ladder';
   grid[3][16] = 'mine_ladder';
 
@@ -2479,8 +2587,8 @@ function buildMineMap(): ZoneMap {
     id: 'mine',
     name: 'Mina do Vale',
     shortName: 'Mina',
-    subtitle: '5 Andares · Cobre · Ouro · Mitril · Gemas',
-    description: 'Caverna profunda com 5 andares interligados por escada, veios raros, gemas preciosas e o lendário Mitril!',
+    subtitle: '30 Andares · Elevador · Tesouros · Titânio · Cristais',
+    description: 'Caverna profunda com 30 andares, elevador de marcos, tesouros, fonte termal subterrânea e titânio antigo!',
     tiles: grid,
   };
 }

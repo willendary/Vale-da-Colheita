@@ -67,7 +67,7 @@ export const GAMEPAD_CONTROLS_GUIDE: GamepadControlBinding[] = [
   { buttons: 'X / □', label: 'Abrir Mochila' },
   { buttons: 'Y / △', label: 'Abrir Missões' },
   { buttons: 'LT / L2', label: 'Cavalo ou Oficina' },
-  { buttons: 'RT / R2', label: 'Equipar item (Slot 6)' },
+  { buttons: 'RT / R2', label: 'Equipar item (Slot 8)' },
   { buttons: 'Select / View', label: 'Abrir Mapa do Vale' },
   { buttons: 'Start / Options', label: 'Pausar e Opções' },
   { buttons: 'Analógico Dir.', label: 'Rolar listas · R3 Foto' },

@@ -25,14 +25,16 @@ incluindo a Festa Junina no inverno.
 
 - 4 estações de 30 dias, clima, relógio e ritmo configurável
 - Lavoura com 13 culturas, pomar, estufa, colmeias e oficina artesanal
-- Galinha, vaca, ovelha, cavalo montável e cachorro
-- Mina de 5 andares, pesca com minigame, 20 receitas de culinária
+- Galinha, vaca, ovelha, cavalo montável e cachorro — afeto com ração, carinho e conversa rende produto Normal, Boa ★ ou Ouro ★★
+- Mina de 30 andares com elevador de marcos, tesouros, fonte termal subterrânea e lago subterrâneo; pesca com minigame e 5 peixes lendários por estação/clima/hora; 24 receitas com qualidade de prato (Boa ★ / Obra-prima ★★)
 - 10 moradores com rotina diária (trabalho, praça, lago, folga semanal), amizade, presentes, aniversários e casamento
 - Interiores caminháveis: entre na casa, lojas, clínica, pousada e barraca da praia e fale com quem estiver dentro
 - Relacionamentos completos: eventos de coração em 5 níveis, namoro com Buquê do Vale, casamento com a Aliança do Vale, cônjuge que ajuda na fazenda e filha que cresce em estágios
 - Lojas com horário de funcionamento e folga semanal (armazém, forja, carpintaria, biblioteca)
 - Visual 2D pintado com luz dinâmica: sombras por hora do dia, amanhecer/entardecer dourados, noite com lampiões, chuva com poças, neblina da manhã e colinas em parallax
-- 12 festivais por ano, 30 missões, 30 conquistas, museu e segredos
+- Ferramentas separadas (enxada, picareta, regador, foice, machado, vara) até Titânio Antigo, com área de efeito em faixa larga
+- Economia da cooperativa com preço do dia/estação e quadro de demanda
+- 12 festivais por ano, 30 missões, 33 conquistas, museu (20 peças) e 16 segredos
 - Toque-para-andar no celular/tablet, D-pad virtual e controle físico
 - Save em 3 slots, com exportar/importar para jogar em mais de um aparelho
 

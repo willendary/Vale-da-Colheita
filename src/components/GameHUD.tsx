@@ -75,7 +75,7 @@ export interface HudSnapshot {
   facingInfo: string | null;
   nowPlayingTitle: string;
   settings: GameSettings;
-  toolTiers: Record<'enxada' | 'regador' | 'foice', ToolTier>;
+  toolTiers: Record<'enxada' | 'picareta' | 'regador' | 'foice' | 'machado', ToolTier>;
   actionHint: string;
   mineFloor: number;
   hasHorse: boolean;
@@ -84,7 +84,7 @@ export interface HudSnapshot {
 
 interface GameHUDProps {
   hud: HudSnapshot;
-  activeSlotIndex: number; // 0..4 tools, 5 = held item
+  activeSlotIndex: number; // 0..6 ferramentas, 7 = item equipado
   activeEntry: HotbarEntry;
   muted: boolean;
   toast: string | null;
@@ -103,13 +103,15 @@ interface GameHUDProps {
   onDPadChange: (dir: Direction | null) => void;
 }
 
-const TOOL_ORDER: ToolId[] = ['mao', 'enxada', 'regador', 'foice', 'vara'];
+const TOOL_ORDER: ToolId[] = ['mao', 'enxada', 'picareta', 'regador', 'foice', 'machado', 'vara'];
+const ITEM_SLOT_INDEX = TOOL_ORDER.length;
 const TIER_DOT_COLOR: Record<ToolTier, string> = {
   0: 'transparent',
   1: '#d47838',
   2: '#aeb9c4',
   3: '#f2be22',
   4: '#4ceeff',
+  5: '#d7e6f5',
 };
 
 function tileMinimapColor(tile: TileKind, zone: ZoneId): string {
@@ -283,7 +285,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   });
 
   const getToolTier = (toolId: ToolId): ToolTier => {
-    if (toolId === 'enxada' || toolId === 'regador' || toolId === 'foice') {
+    if (toolId !== 'mao' && toolId !== 'vara') {
       return hud.toolTiers[toolId];
     }
     return 0;
@@ -657,26 +659,26 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 );
               })}
 
-              {/* Slot 6: Held Seed / Item */}
+              {/* Slot do item equipado */}
               <button
                 type="button"
                 tabIndex={-1}
                 onClick={(e) => {
                   e.currentTarget.blur();
                   if (hud.heldItem) {
-                    onSelectSlot(5);
+                    onSelectSlot(ITEM_SLOT_INDEX);
                   } else {
                     onOpenBag('bag');
                   }
                 }}
                 aria-label={
                   hud.heldItem
-                    ? `Item equipado: ${ITEMS[hud.heldItem].name} (Tecla 6)`
-                    : 'Abrir mochila para equipar semente ou item (Tecla 6)'
+                    ? `Item equipado: ${ITEMS[hud.heldItem].name} (Tecla ${ITEM_SLOT_INDEX + 1})`
+                    : `Abrir mochila para equipar semente ou item (Tecla ${ITEM_SLOT_INDEX + 1})`
                 }
-                aria-pressed={activeSlotIndex === 5}
+                aria-pressed={activeSlotIndex === ITEM_SLOT_INDEX}
                 className={`relative min-w-[46px] min-h-[46px] rounded-lg flex flex-col items-center justify-center cursor-pointer transition-transform ${
-                  activeSlotIndex === 5
+                  activeSlotIndex === ITEM_SLOT_INDEX
                     ? 'bg-[#ffd88a] border-2 border-[#4a2711] scale-105'
                     : 'bg-[#e8d5b0] border-2 border-[#9e6e3e] hover:bg-[#f2e2c2]'
                 }`}
@@ -692,7 +694,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   <Backpack className="w-5 h-5 text-[#7c502b]" />
                 )}
                 <span className="absolute top-0.5 left-1 text-[9px] font-pixel font-bold text-[#5b361a]">
-                  6
+                  {ITEM_SLOT_INDEX + 1}
                 </span>
               </button>
             </div>
@@ -790,7 +792,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Mobile Compact Tool Strip (shown below D-Pad/A only on small viewports) */}
-        <div className="pointer-events-auto flex md:hidden items-center justify-center gap-1 hm-wood-panel rounded-xl p-1 w-full max-w-[360px]">
+        <div className="pointer-events-auto flex md:hidden items-center justify-center gap-1 hm-wood-panel rounded-xl p-1 w-full max-w-[430px]">
           {TOOL_ORDER.map((toolId, idx) => {
             const selected = activeSlotIndex === idx;
             const tier = getToolTier(toolId);
@@ -831,13 +833,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             tabIndex={-1}
             onClick={(e) => {
               e.currentTarget.blur();
-              if (hud.heldItem) onSelectSlot(5);
+              if (hud.heldItem) onSelectSlot(ITEM_SLOT_INDEX);
               else onOpenBag('bag');
             }}
             aria-label={hud.heldItem ? ITEMS[hud.heldItem].name : 'Escolher semente ou item'}
-            aria-pressed={activeSlotIndex === 5}
+            aria-pressed={activeSlotIndex === ITEM_SLOT_INDEX}
             className={`relative flex-1 min-h-[44px] rounded-lg flex items-center justify-center cursor-pointer ${
-              activeSlotIndex === 5
+              activeSlotIndex === ITEM_SLOT_INDEX
                 ? 'bg-[#ffd88a] border-2 border-[#4a2711]'
                 : 'bg-[#e8d5b0] border border-[#9e6e3e]'
             }`}

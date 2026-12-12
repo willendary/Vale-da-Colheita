@@ -115,7 +115,7 @@ export const INTERIORS: Record<InteriorId, InteriorDef> = {
   forja: {
     id: 'forja',
     name: 'Forja do Firmino',
-    subtitle: 'Ferramentas até Mitril',
+    subtitle: '5 ferramentas até Titânio Antigo',
     zone: 'village',
     doorTile: { tx: 28, ty: 4 },
     exitSpawn: { x: 28, y: 5.5, dir: 'down' },

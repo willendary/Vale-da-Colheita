@@ -31,6 +31,30 @@ import {
   xpForNextSkillLevel,
 } from './expansion';
 import { QUESTS, RECIPES } from './quests';
+import {
+  MINE_CHECKPOINTS,
+  MINE_MAX_FLOOR,
+  MINE_NODE_LABELS,
+  QUALITY_LABELS,
+  ANIMAL_QUALITY_LABELS,
+  animalProductItem,
+  animalProductQuality,
+  bestDishQuality,
+  computeDishQuality,
+  createMineNodesForFloor,
+  getToolAreaTiles,
+  legendaryCatchChance,
+  legendaryFishAvailable,
+  mineEffortCost,
+  mineFloorInfo,
+  recordDishQuality,
+  recordShippedDishQuality,
+  rollMineDrop,
+  saleUnitPrice,
+  shippedDishQualityCounts,
+  takeBestDishQuality,
+} from './depth';
+export { getToolAreaTiles, MINE_MAX_FLOOR, mineFloorInfo } from './depth';
 import { unlockSecret } from './secrets';
 import { festivalKey, getFestivalOn, getNextFestival } from './festivals';
 import {
@@ -80,14 +104,16 @@ import type {
   ShippedEntry,
   SkillId,
   SpriteRole,
+  QualityTier,
   ToolTier,
+  UpgradeableToolId,
   VillagerId,
   Weather,
   WorldState,
   ZoneId,
 } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface ZoneTransition {
   targetZone: ZoneId;
@@ -322,60 +348,8 @@ export function createGreenhousePlots(): Record<string, FarmPlot> {
 }
 
 export function createDailyMineNodes(day: number, floor = 1): MineNode[] {
-  const clampedFloor = Math.max(1, Math.min(5, floor));
-  const baseCoords: Array<[number, number]> = [
-    [10, 14],
-    [12, 16],
-    [13, 13],
-    [18, 13],
-    [19, 16],
-    [22, 14],
-    [8, 17],
-    [23, 17],
-    [8, 9],
-    [13, 9],
-    [18, 9],
-    [23, 9],
-    [12, 5],
-    [19, 5],
-    [25, 5],
-    [26, 7],
-  ];
-
-  return baseCoords.map(([x, y], idx) => {
-    let tier: MineNode['tier'] = 'copper';
-    if (clampedFloor === 1) {
-      if (idx >= 15) tier = 'gem';
-      else if (idx >= 12) tier = 'gold';
-      else if (idx >= 8) tier = 'silver';
-      else tier = 'copper';
-    } else if (clampedFloor === 2) {
-      if (idx >= 14) tier = 'gem';
-      else if (idx >= 10) tier = 'gold';
-      else if (idx >= 5) tier = 'silver';
-      else tier = 'copper';
-    } else if (clampedFloor === 3) {
-      if (idx >= 13) tier = 'gem';
-      else if (idx >= 7) tier = 'gold';
-      else tier = 'silver';
-    } else if (clampedFloor === 4) {
-      if (idx >= 14) tier = 'mithril';
-      else if (idx >= 10) tier = 'gem';
-      else if (idx >= 4) tier = 'gold';
-      else tier = 'silver';
-    } else {
-      if (idx >= 10) tier = 'mithril';
-      else if (idx >= 5) tier = 'gem';
-      else tier = 'gold';
-    }
-    return {
-      id: `ore_f${clampedFloor}_${day}_${idx}`,
-      x,
-      y,
-      tier,
-      mined: false,
-    };
-  });
+  // v0.5.0: composição por profundidade (30 andares) vive em depth.ts.
+  return createMineNodesForFloor(day, floor);
 }
 
 export function createInitialAnimals(): Animal[] {
@@ -488,8 +462,8 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
       ridingHorse: false,
       powerBerriesFound: [],
       appearance: { ...DEFAULT_APPEARANCE },
-      toolTiers: { enxada: 0, regador: 0, foice: 0 },
-      toolExp: { enxada: 0, regador: 0, foice: 0 },
+      toolTiers: { enxada: 0, picareta: 0, regador: 0, foice: 0, machado: 0 },
+      toolExp: { enxada: 0, picareta: 0, regador: 0, foice: 0, machado: 0 },
     },
     inventory: {
       semente_nabo: 4,
@@ -507,6 +481,10 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
     groundItems: createDailyGroundItems('primavera', 1),
     villagers,
     shippedToday: {},
+    dishQuality: {},
+    shippedDishQuality: {},
+    mineCheckpoints: [],
+    legendaryFishCaught: [],
     earningsHistory: [],
     mailbox: createStarterMailbox(),
     claimedQuests: [],
@@ -779,45 +757,131 @@ export function travelToZone(
   return {};
 }
 
-export function changeMineFloor(
+/**
+ * v0.5.0: viaja para um andar da mina (1..30). Descer/subir de 1 em 1 é
+ * sempre livre; o elevador só para nos marcos já alcançados (5,10,…,30).
+ * Chegar num marco novo desbloqueia a parada e rende os segredos do andar.
+ */
+export function travelToMineFloor(
   world: WorldState,
-  delta: number
-): { ok: boolean; floor: number; message: string; powerBerryFound?: boolean } {
-  const nextFloor = Math.max(1, Math.min(5, world.mineFloor + delta));
-  if (nextFloor === world.mineFloor) {
-    return {
-      ok: false,
-      floor: world.mineFloor,
-      message: nextFloor === 5 ? 'Você já está no Andar 5 (Profundeza Máxima)!' : 'Você já está no Andar 1.',
-    };
+  targetFloor: number,
+  opts?: { viaElevator?: boolean }
+): { ok: boolean; floor: number; message: string; powerBerryFound?: boolean; secretUnlocked?: string } {
+  const target = Math.max(1, Math.min(MINE_MAX_FLOOR, Math.floor(targetFloor) || 1));
+  if (target === world.mineFloor) {
+    return { ok: false, floor: world.mineFloor, message: `Você já está no Andar ${target} da Mina.` };
   }
-  world.mineFloor = nextFloor;
-  if (nextFloor > world.stats.maxMineFloor) {
-    world.stats.maxMineFloor = nextFloor;
+  if (opts?.viaElevator && target !== 1) {
+    const unlocked = world.mineCheckpoints ?? [];
+    if (!unlocked.includes(target)) {
+      return {
+        ok: false,
+        floor: world.mineFloor,
+        message: `O elevador ainda não para no Andar ${target}. Desça pelas escadas até lá uma primeira vez!`,
+      };
+    }
   }
-  world.mineNodes = createDailyMineNodes(world.day + world.year * 100, nextFloor);
+  // Risco da profundidade: descer fundo cansa um pouco (sem parede).
+  if (target > world.mineFloor) {
+    const { fainted } = applyEffort(world, Math.min(8, 2 + Math.floor(target / 6)));
+    if (fainted) {
+      return { ok: false, floor: world.mineFloor, message: 'Você desmaiou de exaustão na escada da Mina!' };
+    }
+  }
+  world.mineFloor = target;
+  if (target > world.stats.maxMineFloor) world.stats.maxMineFloor = target;
+  world.mineNodes = createDailyMineNodes(world.day + world.year * 100, target);
   world.player.x = 15.5;
   world.player.y = 5.5;
   world.player.dir = 'down';
 
+  const info = mineFloorInfo(target);
+  const notes: string[] = [];
   let powerBerryFound = false;
-  let secretMsg = '';
-  if (nextFloor === 5) {
+  let secretUnlocked: string | undefined;
+
+  if (info.isCheckpoint) {
+    world.mineCheckpoints = world.mineCheckpoints ?? [];
+    if (!world.mineCheckpoints.includes(target)) {
+      world.mineCheckpoints.push(target);
+      world.mineCheckpoints.sort((a, b) => a - b);
+      notes.push(`Marco alcançado! O elevador agora para no Andar ${target}.`);
+    }
+  }
+  if (target >= 5) {
     const pb = awardPowerBerry(world, 'mine_deep');
     powerBerryFound = pb.awarded;
+    if (pb.awarded) notes.push('Fruto da Terra encontrado! (+15 EN Máx!)');
     const sec = unlockSecret(world, 'mine_crystal_echo');
     if (sec?.unlocked) {
-      secretMsg = ` ${sec.message}`;
+      notes.push(sec.message);
+      secretUnlocked = 'mine_crystal_echo';
+    }
+  }
+  if (target === 25) {
+    const sec = unlockSecret(world, 'mine_ancient_chamber');
+    if (sec?.unlocked) {
+      // A ferramenta antiga do baú: picareta de Titânio direto, sem forja.
+      world.player.toolTiers.picareta = 5;
+      world.player.toolExp.picareta = 0;
+      notes.push(sec.message);
+      secretUnlocked = 'mine_ancient_chamber';
+    }
+  }
+  if (target === 30) {
+    const sec = unlockSecret(world, 'mine_crystal_heart');
+    if (sec?.unlocked) {
+      notes.push(sec.message);
+      secretUnlocked = 'mine_crystal_heart';
     }
   }
 
+  const verb = opts?.viaElevator ? 'Elevador' : target > 1 ? 'Desceu' : 'Subiu';
   return {
     ok: true,
-    floor: nextFloor,
+    floor: target,
     powerBerryFound,
-    message: powerBerryFound
-      ? `Alcançou o Andar 5 (Mitril) e descobriu um Fruto da Terra! (+15 EN Máx!)${secretMsg}`
-      : `Desceu ao Andar ${nextFloor} da Mina do Vale! Veios mais raros apareceram!${secretMsg}`,
+    secretUnlocked,
+    message: `${verb} ao Andar ${target} — ${info.name}. ${info.hint}${notes.length ? ` ${notes.join(' ')}` : ''}`,
+  };
+}
+
+export function changeMineFloor(
+  world: WorldState,
+  delta: number
+): { ok: boolean; floor: number; message: string; powerBerryFound?: boolean; secretUnlocked?: string } {
+  const target = world.mineFloor + delta;
+  if (target < 1) {
+    return { ok: false, floor: world.mineFloor, message: 'Você já está no Andar 1, perto da saída.' };
+  }
+  if (target > MINE_MAX_FLOOR) {
+    return {
+      ok: false,
+      floor: world.mineFloor,
+      message: `Andar ${MINE_MAX_FLOOR} é o fundo da Mina do Vale — o Coração de Cristal.`,
+    };
+  }
+  return travelToMineFloor(world, target);
+}
+
+/** Descanso na Fonte Termal Subterrânea (andar 15): 1x por visita ao andar. */
+export function restAtMineHotspring(world: WorldState): { ok: boolean; message: string } {
+  const node = world.mineNodes.find((n) => n.tier === 'hotspring' && !n.mined);
+  if (world.zone !== 'mine' || world.mineFloor !== 15 || !node) {
+    return { ok: false, message: 'A fonte termal subterrânea fica no Andar 15 da Mina.' };
+  }
+  node.mined = true;
+  const restored = Math.min(world.player.maxStamina - world.player.stamina, 55);
+  const fatCleared = Math.min(world.player.fatigue, 55);
+  world.player.stamina = Math.min(world.player.maxStamina, world.player.stamina + 55);
+  world.player.fatigue = Math.max(0, world.player.fatigue - 55);
+  world.minutes = Math.min(1380, world.minutes + 25);
+  return {
+    ok: true,
+    message:
+      restored > 0 || fatCleared > 0
+        ? `Banho na Fonte Termal Subterrânea! (+${restored} EN, -${fatCleared} Fadiga)`
+        : 'A água quentinha da fonte subterrânea relaxa até os ossos!',
   };
 }
 
@@ -1175,6 +1239,10 @@ export function resolveFishingCatch(
   }
 
   const skillBonus = (world.skills.pesca?.level ?? 1) * 0.03 + (quality === 'perfect' ? 0.16 : 0);
+  // v0.5.0: peixe lendário da estação/clima/hora (ou do lago subterrâneo).
+  const legendary = legendaryFishAvailable(world, zone);
+  const caughtLegendary =
+    legendary !== null && rng() < legendaryCatchChance(world, quality) ? legendary : null;
   const roll = Math.max(0, rng() - skillBonus);
   let caught: ItemId = 'peixe_rio';
 
@@ -1196,9 +1264,10 @@ export function resolveFishingCatch(
     caught = roll < 0.18 ? 'truta_dourada' : 'peixe_rio';
   }
 
+  if (caughtLegendary) caught = caughtLegendary.itemId;
   addInventory(world, caught, 1);
   world.stats.totalFishCaught += 1;
-  grantSkillXp(world, 'pesca', quality === 'perfect' ? 22 : 14);
+  grantSkillXp(world, 'pesca', caughtLegendary ? 40 : quality === 'perfect' ? 22 : 14);
 
   let berryMsg = '';
   let secretUnlocked: string | undefined;
@@ -1222,6 +1291,19 @@ export function resolveFishingCatch(
       berryMsg += ` ${sec.message}`;
       secretUnlocked = 'bottle_beach';
     }
+  }
+
+  if (caughtLegendary) {
+    world.legendaryFishCaught = world.legendaryFishCaught ?? [];
+    const isNewLegend = !world.legendaryFishCaught.includes(caught);
+    if (isNewLegend) world.legendaryFishCaught.push(caught);
+    const sec = unlockSecret(world, 'legendary_fisher');
+    if (sec?.unlocked) {
+      berryMsg += ` ${sec.message}`;
+      secretUnlocked = 'legendary_fisher';
+    }
+    berryMsg =
+      ` PEIXE LENDÁRIO! Coleção: ${world.legendaryFishCaught.length}/5.` + berryMsg;
   }
 
   const prefix = quality === 'perfect' ? 'Fisgada Perfeita! ' : '';
@@ -1397,6 +1479,8 @@ export function giftToVillager(
       gainedFriendship: 0,
     };
   }
+  // v0.5.0: prato de qualidade presenteia melhor (melhor unidade primeiro).
+  const giftQuality = bestDishQuality(world, itemId);
   if (!removeInventory(world, itemId, 1)) {
     return {
       ok: false,
@@ -1405,6 +1489,7 @@ export function giftToVillager(
       gainedFriendship: 0,
     };
   }
+  takeBestDishQuality(world, itemId);
 
   state.giftedToday = true;
   world.stats.totalGiftsGiven += 1;
@@ -1429,6 +1514,11 @@ export function giftToVillager(
       state.discoveredFavorites.push(itemId);
     }
     text = isBirthday ? `Que presente ótimo para o meu aniversário! ${def.likeGiftReply}` : def.likeGiftReply;
+  }
+  if (giftQuality > 0) {
+    gained += giftQuality === 2 ? 18 : 8;
+    text += ` E ainda por cima é um prato ${QUALITY_LABELS[giftQuality]} — que capricho!`;
+    if (reaction === 'neutral') reaction = 'like';
   }
   state.friendship = Math.min(600, state.friendship + gained);
   const heartEvent = checkHeartEventCutscene(world, villagerId);
@@ -1594,7 +1684,7 @@ export function buyFarmUpgrade(
 export function cookRecipe(
   world: WorldState,
   recipeId: string
-): { ok: boolean; message: string } {
+): { ok: boolean; message: string; quality?: QualityTier; secretUnlocked?: string } {
   const recipe = RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { ok: false, message: 'Receita não encontrada.' };
   if (recipe.requiresKitchenUpgrade && !world.upgrades.kitchen) {
@@ -1611,10 +1701,32 @@ export function cookRecipe(
   for (const ing of recipe.ingredients) {
     removeInventory(world, ing.itemId, ing.qty);
   }
+  // v0.5.0: qualidade pelo ingrediente/variedade/perícia, guardada no estoque.
+  const quality = computeDishQuality(recipe, world.skills.culinaria?.level ?? 1);
   addInventory(world, recipe.resultItemId, 1);
+  recordDishQuality(world, recipe.resultItemId, quality);
   world.stats.totalMealsCooked += 1;
-  grantSkillXp(world, 'culinaria', 16);
-  return { ok: true, message: `Preparou ${recipe.name}!` };
+  grantSkillXp(world, 'culinaria', quality === 2 ? 30 : quality === 1 ? 22 : 16);
+  let secretUnlocked: string | undefined;
+  let secretMsg = '';
+  if (quality === 2) {
+    const sec = unlockSecret(world, 'masterpiece_dish');
+    if (sec?.unlocked) {
+      secretUnlocked = 'masterpiece_dish';
+      secretMsg = ` ${sec.message}`;
+    }
+  }
+  return {
+    ok: true,
+    quality,
+    secretUnlocked,
+    message:
+      quality === 2
+        ? `Preparou ${recipe.name} — OBRA-PRIMA ★★! Vale 80% a mais e encanta quem receber.${secretMsg}`
+        : quality === 1
+          ? `Preparou ${recipe.name} — qualidade Boa ★! Vale 35% a mais.`
+          : `Preparou ${recipe.name}! (Ingredientes bons/dourados elevam a qualidade)`,
+  };
 }
 
 export function claimQuestReward(
@@ -1657,11 +1769,11 @@ export function claimQuestReward(
 
 export function upgradeTool(
   world: WorldState,
-  tool: 'enxada' | 'regador' | 'foice'
+  tool: UpgradeableToolId
 ): { ok: boolean; message: string } {
   const currentTier = world.player.toolTiers[tool];
-  if (currentTier >= 4) {
-    return { ok: false, message: 'Esta ferramenta já está no nível lendário (Mitril)!' };
+  if (currentTier >= 5) {
+    return { ok: false, message: 'Esta ferramenta já é de Titânio Antigo, o tier máximo!' };
   }
   if (world.player.toolExp[tool] < 100) {
     return {
@@ -1689,15 +1801,25 @@ export function upgradeTool(
 
   if (tool === 'regador') {
     const bonus = world.upgrades.sprinklerWell ? 20 : 0;
-    const capacities: Record<ToolTier, number> = { 0: 20, 1: 30, 2: 45, 3: 60, 4: 80 };
+    const capacities: Record<ToolTier, number> = { 0: 20, 1: 30, 2: 45, 3: 60, 4: 80, 5: 100 };
     world.player.maxWaterCan = capacities[nextTier] + bonus;
     world.player.waterCanLevel = world.player.maxWaterCan;
   }
 
   world.story.chapter = computeStoryChapter(world);
+  const toolLabel =
+    tool === 'enxada'
+      ? 'Enxada'
+      : tool === 'picareta'
+        ? 'Picareta'
+        : tool === 'regador'
+          ? 'Regador'
+          : tool === 'foice'
+            ? 'Foice'
+            : 'Machado';
   return {
     ok: true,
-    message: `Firmino forjou ${tool === 'enxada' ? 'Enxada' : tool === 'regador' ? 'Regador' : 'Foice'} de ${TOOL_TIER_NAMES[nextTier]}! Alcance: ${req.reach} canteiros!`,
+    message: `Firmino forjou ${toolLabel} de ${TOOL_TIER_NAMES[nextTier]}! Alcance: ${req.reach} canteiros${nextTier >= 3 ? ' em faixa larga' : ''}!`,
   };
 }
 
@@ -1708,18 +1830,27 @@ export function sellItemDirect(
 ): { ok: boolean; message: string; earned: number } {
   const def = ITEMS[itemId];
   if (!def || qty <= 0) return { ok: false, message: 'Item inválido.', earned: 0 };
-  if (!removeInventory(world, itemId, qty)) {
+  if ((world.inventory[itemId] ?? 0) < qty) {
     return { ok: false, message: 'Quantidade insuficiente na mochila.', earned: 0 };
   }
-  const surgeMult = world.surgeItemToday === itemId ? 1.35 : 1;
-  const earned = Math.round(def.sellPrice * surgeMult) * qty;
+  // v0.5.0: preço do dia da cooperativa + qualidade (melhor prato primeiro).
+  let earned = 0;
+  let bestQuality: QualityTier = 0;
+  for (let i = 0; i < qty; i++) {
+    const quality = takeBestDishQuality(world, itemId);
+    if (quality > bestQuality) bestQuality = quality;
+    earned += saleUnitPrice(world, itemId, quality).unitPrice;
+    removeInventory(world, itemId, 1);
+  }
   world.gold += earned;
   world.totalEarnedAllTime += earned;
+  const isSurge = world.surgeItemToday === itemId;
   return {
     ok: true,
-    message:
-      surgeMult > 1
-        ? `Vendeu ${qty}x ${def.name} em ALTA (+35%) por ${earned} G!`
+    message: isSurge
+      ? `Vendeu ${qty}x ${def.name} em ALTA (+35%) por ${earned} G!`
+      : bestQuality > 0
+        ? `Vendeu ${qty}x ${def.name} (${QUALITY_LABELS[bestQuality]}) por ${earned} G!`
         : `Vendeu ${qty}x ${def.name} por ${earned} G!`,
     earned,
   };
@@ -1733,10 +1864,14 @@ export function eatItem(
   if (!def || !def.staminaRestore) {
     return { ok: false, message: 'Este item não pode ser consumido.', restored: 0 };
   }
+  const eatQuality = bestDishQuality(world, itemId);
   if (!removeInventory(world, itemId, 1)) {
     return { ok: false, message: 'Você não tem mais este item.', restored: 0 };
   }
-  const cookingBonus = def.category === 'dish' ? (world.skills.culinaria?.level ?? 1) * 2 : 0;
+  takeBestDishQuality(world, itemId);
+  const qualityBonus = eatQuality === 2 ? 25 : eatQuality === 1 ? 12 : 0;
+  const cookingBonus =
+    (def.category === 'dish' ? (world.skills.culinaria?.level ?? 1) * 2 : 0) + qualityBonus;
   const before = world.player.stamina;
   world.player.stamina = Math.min(
     world.player.maxStamina,
@@ -1747,7 +1882,7 @@ export function eatItem(
   world.player.fatigue = Math.max(0, world.player.fatigue - fatReduce);
   return {
     ok: true,
-    message: `Comeu ${def.name} (+${restored} EN, -${fatReduce} Fadiga)!`,
+    message: `Comeu ${def.name}${eatQuality > 0 ? ` (${QUALITY_LABELS[eatQuality]})` : ''} (+${restored} EN, -${fatReduce} Fadiga)!`,
     restored,
   };
 }
@@ -1879,7 +2014,11 @@ export function describeFacingTarget(world: WorldState): string | null {
       : a.fedToday
       ? 'Alimentada'
       : 'Precisa de Ração';
-    return `${a.name} · ♥ ${a.hearts.toFixed(1)} · ${status}`;
+    const quality =
+      a.type === 'chicken' || a.type === 'cow' || a.type === 'sheep'
+        ? ` · Produto ${ANIMAL_QUALITY_LABELS[a.productQuality ?? animalProductQuality(a, world.skills.pecuaria?.level ?? 1)]}`
+        : '';
+    return `${a.name} · ♥ ${a.hearts.toFixed(1)}/10 · ${status}${quality}`;
   }
 
   if (world.zone === 'orchard') {
@@ -1914,17 +2053,18 @@ export function describeFacingTarget(world: WorldState): string | null {
   if (world.zone === 'mine') {
     const node = world.mineNodes.find((n) => !n.mined && n.x === tx && n.y === ty);
     if (node) {
-      const label =
-        node.tier === 'mithril'
-          ? 'Veio Lendário de Mitril!'
-          : node.tier === 'gem'
-          ? 'Veio de Gemas Raras'
-          : node.tier === 'gold'
-          ? 'Veio de Ouro'
-          : node.tier === 'silver'
-          ? 'Veio de Prata'
-          : 'Veio de Cobre';
-      return `${label} (Andar ${world.mineFloor}) · Use Enxada [2]`;
+      const action =
+        node.tier === 'treasure'
+          ? 'Abra com Mãos/Picareta'
+          : node.tier === 'hotspring'
+            ? 'Interaja para descansar (+55 EN)'
+            : 'Use a Picareta [3]';
+      return `${MINE_NODE_LABELS[node.tier]} (Andar ${world.mineFloor}/30) · ${action}`;
+    }
+    if (tile === 'water') {
+      return world.mineFloor === 20
+        ? 'Lago Subterrâneo · Pesque com a Vara [7] — o Bagre de Cristal vive aqui!'
+        : 'Poço de Cristal da Mina · Pesque com a Vara [7]';
     }
   }
 
@@ -1938,8 +2078,8 @@ export function describeFacingTarget(world: WorldState): string | null {
         if (plot.mature) return `${crop.name}${fertTag} · Pronta para colher!`;
         return `${crop.name}${fertTag} · Dia ${plot.growthDays}/${crop.daysToGrow} · ${plot.watered ? 'Regado' : 'Seco'}`;
       }
-      if (plot.stone) return 'Pedra no campo · Quebre com Enxada (+Pedra)';
-      if (plot.branch) return 'Galho seco · Corte com Foice (+Madeira)';
+      if (plot.stone) return 'Pedra no campo · Quebre com a Picareta [3] (+Pedra)';
+      if (plot.branch) return 'Galho seco · Corte com o Machado [6] (+Madeira)';
       if (plot.weed) return 'Mato alto · Limpe com Foice';
       if (plot.tilled) {
         const fertTag = plot.fertilized ? ' ★ Adubado' : '';
@@ -1950,18 +2090,21 @@ export function describeFacingTarget(world: WorldState): string | null {
     }
   }
 
-  if (tile === 'house_door') return 'Casa da Fazenda · TV, Cozinha (20 receitas), Espelho, Diário e Dormir';
+  if (tile === 'house_door') return `Casa da Fazenda · TV, Cozinha (${RECIPES.length} receitas), Espelho, Diário e Dormir`;
   if (tile === 'workshop_bench') return 'Oficina Artesanal [G] · Queijo, Maionese, Geleia, Fio de Lã e Fornalha';
   if (tile === 'mailbox') return `Caixa de Correio · ${world.mailbox.filter((m) => !m.read).length} não lidas`;
-  if (tile === 'shipping_bin') return 'Caixa de Envio · Deposite itens para vender à noite';
+  if (tile === 'shipping_bin') return 'Caixa de Envio da Cooperativa · Preço do dia ao dormir (quadro de demanda nas Missões)';
   if (tile === 'well') return 'Poço da Fazenda · Encha o Regador [3]';
   if (tile === 'quest_board' || tile === 'farm_board') return 'Quadro de Missões · 30 Missões e Pedidos Diários';
   if (tile === 'shop_counter') return shopCounterLabel(world, 'armazem');
-  if (tile === 'forge_counter') return `${shopCounterLabel(world, 'forja')} · Ferramentas até Mitril`;
-  if (tile === 'museum_counter') return `${shopCounterLabel(world, 'biblioteca')} · Acervo ${world.museumDonated.length}/12`;
+  if (tile === 'forge_counter') return `${shopCounterLabel(world, 'forja')} · 5 ferramentas até Titânio Antigo`;
+  if (tile === 'museum_counter') return `${shopCounterLabel(world, 'biblioteca')} · Acervo ${world.museumDonated.length}/${MUSEUM_DONATABLE_ITEMS.length}`;
   if (tile === 'carpenter_counter') return `${shopCounterLabel(world, 'carpintaria')} · Obras e Estufa`;
   if (tile === 'sprite_hut') return 'Casa dos Aprendizes · Contrate ajuda rural na fazenda!';
-  if (tile === 'mine_ladder') return `Escada da Mina (Andar ${world.mineFloor}/5) · Interaja para descer mais fundo!`;
+  if (tile === 'mine_ladder') {
+    const info = mineFloorInfo(world.mineFloor);
+    return `Escada/Elevador da Mina · Andar ${world.mineFloor}/30 (${info.name}) · Interaja para viajar`;
+  }
   if (tile === 'hotspring') return 'Fonte Termal · Restaura +35 EN e reduz Fadiga';
   if (tile === 'goddess_shrine') return 'Fonte Cristalina · Leve uma flor ou colheita para Clara';
 
@@ -2293,14 +2436,12 @@ export function performAction(
     };
   }
 
-  // 1g. Mine Ladder
+  // 1g. Escada/elevador da Mina (v0.5.0: 30 andares, marcos a cada 5)
   if (tile === 'mine_ladder') {
-    const delta = world.mineFloor < 5 ? 1 : -4;
-    const res = changeMineFloor(world, delta);
     return {
-      ok: res.ok,
-      message: res.message,
-      sound: res.powerBerryFound ? 'fanfare' : 'mine',
+      ok: true,
+      sound: 'mine',
+      openModal: { type: 'mine_elevator' },
       particle: { kind: 'sparkle', tileX: tx, tileY: ty, color: '#9cf5ff' },
     };
   }
@@ -2388,16 +2529,21 @@ export function performAction(
       ITEMS[itemToShip].category !== 'seed' &&
       ITEMS[itemToShip].category !== 'supply'
     ) {
+      const shipQuality = bestDishQuality(world, itemToShip);
       if (removeInventory(world, itemToShip, 1)) {
+        takeBestDishQuality(world, itemToShip);
+        recordShippedDishQuality(world, itemToShip, shipQuality);
         world.shippedToday[itemToShip] = (world.shippedToday[itemToShip] ?? 0) + 1;
         const def = ITEMS[itemToShip];
         const isSurge = world.surgeItemToday === itemToShip;
-        const est = isSurge ? Math.round(def.sellPrice * 1.35) : def.sellPrice;
+        const est = saleUnitPrice(world, itemToShip, shipQuality).unitPrice;
         return {
           ok: true,
           message: isSurge
             ? `Enviado ${def.name} em ALTA (+35% = ${est} G ao dormir)!`
-            : `Enviado ${def.name} (${est} G ao dormir)!`,
+            : shipQuality > 0
+              ? `Enviado ${def.name} (${QUALITY_LABELS[shipQuality]} = ${est} G ao dormir)!`
+              : `Enviado ${def.name} (${est} G ao dormir, preço do dia da cooperativa)!`,
           sound: 'ship',
           particle: { kind: 'coin', tileX: tx, tileY: ty },
         };
@@ -2504,52 +2650,96 @@ export function performAction(
     };
   }
 
-  // 6b. Mine Ore Nodes inside Mina do Vale (Floors 1..5!)
+  // 6b. Veios, baús e fonte da Mina (v0.5.0: picareta separada, 30 andares)
   if (world.zone === 'mine') {
     const node = world.mineNodes.find((n) => !n.mined && Math.hypot(n.x - tx, n.y - ty) <= 0.85);
     if (node) {
-      if (activeEntry.kind === 'tool' && activeEntry.id === 'enxada') {
-        const { fainted } = applyEffort(world, 6);
+      if (node.tier === 'hotspring') {
+        const res = restAtMineHotspring(world);
+        return {
+          ok: res.ok,
+          message: res.message,
+          sound: res.ok ? 'splash' : 'error',
+          particle: { kind: 'steam', tileX: node.x, tileY: node.y },
+        };
+      }
+      if (node.tier === 'treasure') {
+        node.mined = true;
+        const isAncient = world.mineFloor === 25;
+        const gold = isAncient ? 1500 : 500 + Math.floor(rng() * 500);
+        world.gold += gold;
+        world.totalEarnedAllTime += gold;
+        const loot: ItemId = isAncient ? 'cristal_lunar' : rng() < 0.5 ? 'rubi_vale' : 'diamante';
+        addInventory(world, loot, 1);
+        grantSkillXp(world, 'mineracao', 25);
+        return {
+          ok: true,
+          message: isAncient
+            ? `Baú da Câmara Antiga aberto! +${gold} G e 1x ${ITEMS[loot].name}!`
+            : `Baú dos garimpeiros aberto! +${gold} G e 1x ${ITEMS[loot].name}!`,
+          sound: 'fanfare',
+          particle: { kind: 'sparkle', tileX: node.x, tileY: node.y, color: '#ffd166' },
+        };
+      }
+      if (activeEntry.kind === 'tool' && activeEntry.id === 'picareta') {
+        const tier = world.player.toolTiers.picareta;
+        // Picareta Prata+ quebra também os veios vizinhos da área de efeito.
+        const area = getToolAreaTiles(tx, ty, world.player.dir, tier);
+        const targets =
+          tier >= 2
+            ? world.mineNodes.filter(
+                (n) =>
+                  !n.mined &&
+                  n.tier !== 'treasure' &&
+                  n.tier !== 'hotspring' &&
+                  area.some((t) => t.tx === n.x && t.ty === n.y)
+              )
+            : [node];
+        const { fainted } = applyEffort(
+          world,
+          mineEffortCost(world.mineFloor) + Math.max(0, targets.length - 1) * 3
+        );
         world.player.actionAnimTimer = 0.28;
-        world.player.actionTool = 'enxada';
-        world.player.toolExp.enxada = Math.min(100, world.player.toolExp.enxada + 7);
+        world.player.actionTool = 'picareta';
+        world.player.toolExp.picareta = Math.min(100, world.player.toolExp.picareta + 7 * targets.length);
         if (fainted) {
           return { ok: false, fainted: true, message: 'Você desmaiou na Mina!', sound: 'error' };
         }
-        node.mined = true;
-        world.stats.totalOresMined += 1;
-        const r = rng();
-        let drop: ItemId = 'minerio_cobre';
-        if (node.tier === 'mithril') {
-          drop = r < 0.72 ? 'minerio_mitril' : r < 0.88 ? 'diamante' : 'reliquia_vale';
-        } else if (node.tier === 'gem') {
-          if (world.mineFloor >= 4) {
-            drop = r < 0.26 ? 'diamante' : r < 0.54 ? 'esmeralda' : r < 0.8 ? 'ametista' : 'fossil_antigo';
-          } else {
-            drop = r < 0.32 ? 'diamante' : r < 0.65 ? 'ametista' : r < 0.88 ? 'quartzo_rosa' : 'fossil_antigo';
-          }
-        } else if (node.tier === 'gold') {
-          drop = r < 0.72 ? 'minerio_ouro' : 'minerio_prata';
-        } else if (node.tier === 'silver') {
-          drop = r < 0.75 ? 'minerio_prata' : 'minerio_cobre';
-        } else {
-          drop = r < 0.78 ? 'minerio_cobre' : 'pedra';
+        const drops: string[] = [];
+        for (const target of targets) {
+          target.mined = true;
+          world.stats.totalOresMined += 1;
+          const drop = rollMineDrop(target.tier, world.mineFloor, rng);
+          const bonusChance = (world.skills.mineracao?.level ?? 1) * 0.06;
+          const qty = rng() < bonusChance ? 2 : 1;
+          addInventory(world, drop, qty);
+          drops.push(qty > 1 ? `2x ${ITEMS[drop].name}` : ITEMS[drop].name);
+          grantSkillXp(
+            world,
+            'mineracao',
+            target.tier === 'crystal' || target.tier === 'titanium'
+              ? 34
+              : target.tier === 'mithril'
+                ? 28
+                : target.tier === 'gem'
+                  ? 22
+                  : 14
+          );
         }
-        const bonusChance = (world.skills.mineracao?.level ?? 1) * 0.06;
-        const qty = rng() < bonusChance ? 2 : 1;
-        addInventory(world, drop, qty);
-        grantSkillXp(world, 'mineracao', node.tier === 'mithril' ? 28 : node.tier === 'gem' ? 22 : 14);
         world.story.chapter = computeStoryChapter(world);
         return {
           ok: true,
-          message: qty > 1 ? `Minerou 2x ${ITEMS[drop].name} (Bônus Mineração)!` : `Minerou ${ITEMS[drop].name}!`,
-          sound: node.tier === 'mithril' ? 'fanfare' : 'mine',
-          particle: { kind: 'ore', tileX: node.x, tileY: node.y, color: ITEMS[drop].color },
+          message:
+            targets.length > 1
+              ? `Picareta em área! Minerou ${drops.join(' + ')}!`
+              : `Minerou ${drops[0]}!`,
+          sound: node.tier === 'mithril' || node.tier === 'crystal' ? 'fanfare' : 'mine',
+          particle: { kind: 'ore', tileX: node.x, tileY: node.y, color: '#ffd166' },
         };
       }
       return {
         ok: false,
-        message: 'Use a Enxada/Picareta [2] para minerar este veio!',
+        message: 'Use a Picareta [3] para minerar este veio! (A enxada agora é só da lavoura)',
         sound: 'error',
       };
     }
@@ -2579,7 +2769,7 @@ export function performAction(
         grantSkillXp(world, 'pecuaria', 8);
         return {
           ok: true,
-          message: `Alimentou ${animal.name}! Produzirá amanhã.`,
+          message: `Alimentou ${animal.name}! Produzirá amanhã (qualidade ${ANIMAL_QUALITY_LABELS[animalProductQuality(animal, world.skills.pecuaria?.level ?? 1)]}).`,
           sound: 'pet',
           particle: { kind: 'heart', tileX: animal.x, tileY: animal.y },
         };
@@ -2591,66 +2781,47 @@ export function performAction(
       };
     }
 
-    const goldThreshold = Math.max(3.5, 6 - (world.skills.pecuaria?.level ?? 1) * 0.25);
-
-    if (animal.type === 'sheep' && animal.productReady) {
+    // v0.5.0: produto com qualidade normal/boa/ouro pelo afeto.
+    if (
+      (animal.type === 'sheep' || animal.type === 'cow' || animal.type === 'chicken') &&
+      animal.productReady
+    ) {
       animal.productReady = false;
       animal.pettedToday = true;
       animal.heartBubbleTimer = 1.6;
-      const isGold = animal.hearts >= goldThreshold;
-      const item: ItemId = isGold ? 'la_dourada' : 'la';
+      const quality =
+        animal.productQuality ??
+        animalProductQuality(animal, world.skills.pecuaria?.level ?? 1);
+      animal.productQuality = undefined;
+      const item = animalProductItem(animal, quality)!;
       addInventory(world, item, 1);
-      grantSkillXp(world, 'pecuaria', 15);
+      grantSkillXp(world, 'pecuaria', quality === 2 ? 20 : quality === 1 ? 16 : 12);
+      const verb =
+        animal.type === 'sheep' ? 'Tosquiou' : animal.type === 'cow' ? 'Ordenhou' : 'Pegou o ovo de';
       return {
         ok: true,
-        message: isGold
-          ? `Maravilha! Tosquiou ${animal.name} e conseguiu Lã Dourada (S)!`
-          : `Tosquiou ${animal.name} e conseguiu Lã Macia!`,
-        sound: 'shear',
+        message:
+          quality === 2
+            ? `Maravilha! ${verb} ${animal.name}: ${ITEMS[item].name}! Afeto alto rende ouro!`
+            : quality === 1
+              ? `${verb} ${animal.name}: ${ITEMS[item].name}! Continue cuidando para chegar ao Ouro ★★.`
+              : `${verb} ${animal.name}: ${ITEMS[item].name}. Alimente, acaricie e converse todo dia para melhorar a qualidade!`,
+        sound: animal.type === 'sheep' ? 'shear' : 'harvest',
         particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
       };
     }
 
-    if (animal.type === 'cow' && animal.productReady) {
-      animal.productReady = false;
-      animal.pettedToday = true;
-      animal.heartBubbleTimer = 1.6;
-      const isGold = animal.hearts >= goldThreshold;
-      const item: ItemId = isGold ? 'leite_dourado' : 'leite';
-      addInventory(world, item, 1);
-      grantSkillXp(world, 'pecuaria', 15);
-      return {
-        ok: true,
-        message: isGold
-          ? `Uau! Ordenhou ${animal.name} e conseguiu Leite Dourado (S)!`
-          : `Ordenhou ${animal.name} e conseguiu Leite Fresco!`,
-        sound: 'harvest',
-        particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
-      };
-    }
-
-    if (animal.type === 'chicken' && animal.productReady) {
-      animal.productReady = false;
-      animal.pettedToday = true;
-      animal.heartBubbleTimer = 1.6;
-      const isGold = animal.hearts >= goldThreshold;
-      const item: ItemId = isGold ? 'ovo_dourado' : 'ovo';
-      addInventory(world, item, 1);
-      grantSkillXp(world, 'pecuaria', 12);
-      return {
-        ok: true,
-        message: isGold
-          ? `Incrível! ${animal.name} botou um Ovo Dourado (S)!`
-          : `Pegou um Ovo Caipira fresquinho da ${animal.name}!`,
-        sound: 'harvest',
-        particle: { kind: 'sparkle', tileX: animal.x, tileY: animal.y },
-      };
-    }
-
+    let talkedNow = false;
     if (!animal.pettedToday) {
       animal.pettedToday = true;
       animal.hearts = Math.min(10, Number((animal.hearts + 0.35).toFixed(2)));
       grantSkillXp(world, 'pecuaria', 6);
+    } else if (!animal.talkedToday) {
+      // v0.5.0: segundo toque no dia = conversar (afeto extra, 1x/dia).
+      animal.talkedToday = true;
+      talkedNow = true;
+      animal.hearts = Math.min(10, Number((animal.hearts + 0.15).toFixed(2)));
+      grantSkillXp(world, 'pecuaria', 4);
     }
     animal.heartBubbleTimer = 1.6;
     let morningSecretMsg = '';
@@ -2678,7 +2849,9 @@ export function performAction(
       ok: true,
       secretUnlocked,
       message:
-        (animal.type === 'dog'
+        (talkedNow
+          ? `Você conversou com ${animal.name} (♥ ${animal.hearts.toFixed(1)}/10). Afeto sobe a qualidade do produto!`
+          : animal.type === 'dog'
           ? `${animal.name} adorou o carinho!`
           : animal.type === 'horse'
           ? `${animal.name} está pronto! Pressione [H] para montar!`
@@ -2809,25 +2982,20 @@ export function performAction(
         }
       }
 
+      // v0.5.0: ferramentas separadas — foice (mato/murcha), machado
+      // (galhos/madeira), picareta (pedras), enxada (arar). Área de efeito
+      // cresce com o tier (linha, depois faixa larga).
       if (activeEntry.kind === 'tool' && activeEntry.id === 'foice') {
         world.player.actionAnimTimer = 0.25;
         world.player.actionTool = 'foice';
-        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.foice);
-        let clearedWeeds = 0;
-        let clearedBranches = 0;
-        let clearedWilted = 0;
-
+        const targets = getToolAreaTiles(tx, ty, world.player.dir, world.player.toolTiers.foice);
+        let cleared = 0;
         for (const t of targets) {
           const p = activePlots[plotKey(t.tx, t.ty)];
           if (!p) continue;
           if (p.weed) {
             p.weed = false;
-            clearedWeeds += 1;
-            world.story.clearedDebrisCount += 1;
-          } else if (p.branch) {
-            p.branch = false;
-            clearedBranches += 1;
-            addInventory(world, 'madeira', 1);
+            cleared += 1;
             world.story.clearedDebrisCount += 1;
           } else if (p.wilted) {
             p.cropId = null;
@@ -2835,29 +3003,95 @@ export function performAction(
             p.growthDays = 0;
             p.mature = false;
             p.fertilized = false;
-            clearedWilted += 1;
+            cleared += 1;
           }
         }
-
-        const total = clearedWeeds + clearedBranches + clearedWilted;
-        if (total > 0) {
-          const { fainted } = applyEffort(world, 3 + clearedBranches * 2);
-          world.player.toolExp.foice = Math.min(100, world.player.toolExp.foice + total * 5);
-          grantSkillXp(world, 'lavoura', total * 4);
+        if (cleared > 0) {
+          const { fainted } = applyEffort(world, 3 + Math.max(0, cleared - 1));
+          world.player.toolExp.foice = Math.min(100, world.player.toolExp.foice + cleared * 5);
+          grantSkillXp(world, 'lavoura', cleared * 4);
           if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de cansaço!', sound: 'error' };
           return {
             ok: true,
-            message:
-              clearedBranches > 0
-                ? `Cortou galho seco! (+${clearedBranches} Madeira)`
-                : clearedWeeds > 0
-                ? 'Mato limpo!'
-                : 'Planta murcha removida.',
+            message: cleared > 1 ? `Foice em área: limpou ${cleared} canteiros!` : 'Mato limpo!',
             sound: 'hoe',
             particle: { kind: 'leaf', tileX: tx, tileY: ty },
           };
         }
-        return { ok: false, message: 'Use a Foice em mato, galhos secos ou plantas murchas.', sound: 'error' };
+        return {
+          ok: false,
+          message: plot.branch
+            ? 'Galho seco se corta com o Machado [6]!'
+            : 'Use a Foice [5] em mato alto ou plantas murchas.',
+          sound: 'error',
+        };
+      }
+
+      if (activeEntry.kind === 'tool' && activeEntry.id === 'machado') {
+        world.player.actionAnimTimer = 0.25;
+        world.player.actionTool = 'machado';
+        const targets = getToolAreaTiles(tx, ty, world.player.dir, world.player.toolTiers.machado);
+        let branches = 0;
+        for (const t of targets) {
+          const p = activePlots[plotKey(t.tx, t.ty)];
+          if (!p?.branch) continue;
+          p.branch = false;
+          branches += 1;
+          world.story.clearedDebrisCount += 1;
+        }
+        if (branches > 0) {
+          const woodQty = branches * (world.player.toolTiers.machado >= 3 ? 2 : 1);
+          addInventory(world, 'madeira', woodQty);
+          const { fainted } = applyEffort(world, 4 + branches * 2);
+          world.player.toolExp.machado = Math.min(100, world.player.toolExp.machado + branches * 6);
+          grantSkillXp(world, 'lavoura', branches * 4);
+          if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de cansaço!', sound: 'error' };
+          return {
+            ok: true,
+            message: `Machado certeiro! Cortou ${branches} galho(s) seco(s) (+${woodQty} Madeira)`,
+            sound: 'hoe',
+            particle: { kind: 'leaf', tileX: tx, tileY: ty, color: '#a86b3a' },
+          };
+        }
+        return {
+          ok: false,
+          message: plot.weed
+            ? 'Mato alto se limpa com a Foice [5]!'
+            : 'Use o Machado [6] em galhos secos para render Madeira.',
+          sound: 'error',
+        };
+      }
+
+      if (activeEntry.kind === 'tool' && activeEntry.id === 'picareta') {
+        world.player.actionAnimTimer = 0.25;
+        world.player.actionTool = 'picareta';
+        const targets = getToolAreaTiles(tx, ty, world.player.dir, world.player.toolTiers.picareta);
+        let stones = 0;
+        for (const t of targets) {
+          const p = activePlots[plotKey(t.tx, t.ty)];
+          if (!p?.stone) continue;
+          p.stone = false;
+          stones += 1;
+          world.story.clearedDebrisCount += 1;
+        }
+        if (stones > 0) {
+          addInventory(world, 'pedra', stones);
+          const { fainted } = applyEffort(world, 5 + stones * 2);
+          world.player.toolExp.picareta = Math.min(100, world.player.toolExp.picareta + stones * 6);
+          grantSkillXp(world, 'mineracao', stones * 4);
+          if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
+          return {
+            ok: true,
+            message: stones > 1 ? `Picareta em área: quebrou ${stones} pedras! (+${stones} Pedra)` : 'Pedra quebrada! (+1 Pedra Mineral)',
+            sound: 'mine',
+            particle: { kind: 'dirt', tileX: tx, tileY: ty, color: '#9aa0a6' },
+          };
+        }
+        return {
+          ok: false,
+          message: 'Use a Picareta [3] em pedras do campo e nos veios da Mina!',
+          sound: 'error',
+        };
       }
 
       if (activeEntry.kind === 'tool' && activeEntry.id === 'enxada') {
@@ -2865,20 +3099,8 @@ export function performAction(
         world.player.actionTool = 'enxada';
 
         if (plot.stone) {
-          const { fainted } = applyEffort(world, 6);
-          plot.stone = false;
-          addInventory(world, 'pedra', 1);
-          world.story.clearedDebrisCount += 1;
-          world.player.toolExp.enxada = Math.min(100, world.player.toolExp.enxada + 6);
-          if (fainted) return { ok: false, fainted: true, message: 'Você desmaiou de exaustão!', sound: 'error' };
-          return {
-            ok: true,
-            message: 'Pedra quebrada! (+1 Pedra Mineral)',
-            sound: 'hoe',
-            particle: { kind: 'dirt', tileX: tx, tileY: ty, color: '#9aa0a6' },
-          };
+          return { ok: false, message: 'Pedra se quebra com a Picareta [3]!', sound: 'error' };
         }
-
         if (!isGreenhouse && world.season === 'inverno') {
           return {
             ok: false,
@@ -2887,10 +3109,16 @@ export function performAction(
           };
         }
         if (plot.weed || plot.branch) {
-          return { ok: false, message: 'Limpe o mato ou galho com a Foice primeiro!', sound: 'error' };
+          return {
+            ok: false,
+            message: plot.weed
+              ? 'Limpe o mato com a Foice [5] primeiro!'
+              : 'Corte o galho com o Machado [6] primeiro!',
+            sound: 'error',
+          };
         }
 
-        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.enxada);
+        const targets = getToolAreaTiles(tx, ty, world.player.dir, world.player.toolTiers.enxada);
         let tilledCount = 0;
         for (const t of targets) {
           const p = activePlots[plotKey(t.tx, t.ty)];
@@ -2928,7 +3156,7 @@ export function performAction(
           };
         }
 
-        const targets = getToolLineTiles(tx, ty, world.player.dir, world.player.toolTiers.regador);
+        const targets = getToolAreaTiles(tx, ty, world.player.dir, world.player.toolTiers.regador);
         let wateredCount = 0;
         for (const t of targets) {
           if (world.player.waterCanLevel <= 0) break;
@@ -3031,33 +3259,46 @@ export function advanceDay(
   const completedYear = world.year;
   const fainted = Boolean(opts?.fainted);
 
-  // 1. Tally Shipped Items (with Market Surge +35% & Artisan/Skill bonuses!)
+  // 1. Fechamento da Caixa de Envio (v0.5.0: mercado do dia + qualidade)
   const shipped: ShippedEntry[] = [];
   let totalEarned = 0;
+  let bestSale: { itemId: ItemId; unitPrice: number } | null = null;
   for (const [id, qty] of Object.entries(world.shippedToday)) {
     const itemId = id as ItemId;
     if (!qty || qty <= 0) continue;
     const def = ITEMS[itemId];
-    let unitPrice = def.sellPrice;
-    if (world.surgeItemToday === itemId) {
-      unitPrice = Math.round(unitPrice * 1.35);
+    if (def.category === 'dish') {
+      // Cada qualidade fecha num preço (obra-prima vale 80% a mais).
+      const counts = shippedDishQualityCounts(world, itemId);
+      let remaining = qty;
+      for (const quality of [2, 1, 0] as QualityTier[]) {
+        const qQty = quality === 0 ? remaining : Math.min(counts[quality], remaining);
+        if (qQty <= 0) continue;
+        remaining -= qQty;
+        const { unitPrice, marketMult } = saleUnitPrice(world, itemId, quality);
+        shipped.push({ itemId, quantity: qQty, unitPrice, total: unitPrice * qQty, quality, marketMult });
+        totalEarned += unitPrice * qQty;
+        if (!bestSale || unitPrice > bestSale.unitPrice) bestSale = { itemId, unitPrice };
+      }
+    } else {
+      const { unitPrice, marketMult } = saleUnitPrice(world, itemId, 0);
+      shipped.push({ itemId, quantity: qty, unitPrice, total: unitPrice * qty, marketMult });
+      totalEarned += unitPrice * qty;
+      if (!bestSale || unitPrice > bestSale.unitPrice) bestSale = { itemId, unitPrice };
     }
-    if (def.category === 'artisan' && world.upgrades.artisanWorkshop) {
-      unitPrice = Math.round(unitPrice * 1.2);
-    }
-    if (def.category === 'crop' && (world.skills.lavoura?.level ?? 1) > 1) {
-      unitPrice = Math.round(unitPrice * (1 + (world.skills.lavoura.level - 1) * 0.04));
-    }
-    const total = unitPrice * qty;
-    shipped.push({ itemId, quantity: qty, unitPrice, total });
-    totalEarned += total;
   }
   world.gold += totalEarned;
   world.totalEarnedAllTime += totalEarned;
   world.shippedToday = {};
-
+  world.shippedDishQuality = {};
   const shortLabel = `${SEASON_META[completedSeason].name.slice(0, 3)} ${completedDay}`;
   world.earningsHistory = [...world.earningsHistory, { label: shortLabel, earned: totalEarned }].slice(-7);
+  const marketNote =
+    shipped.length === 0
+      ? 'Caixa vazia hoje. O quadro da cooperativa (Missões) mostra o que está valorizado amanhã.'
+      : bestSale
+        ? `Cooperativa pagou ${totalEarned} G. Melhor preço do dia: ${ITEMS[bestSale.itemId].name} a ${bestSale.unitPrice} G/un.`
+        : undefined;
 
   // 2. Advance 30-Day PS1 Calendar
   let nextDay = world.day + 1;
@@ -3189,12 +3430,22 @@ export function advanceDay(
     if (animal.type === 'chicken' || animal.type === 'cow' || animal.type === 'sheep') {
       if (animal.fedToday) {
         animal.productReady = true;
+        // Cuidado completo (ração + carinho/conversa) acelera o afeto.
+        if (animal.pettedToday || animal.talkedToday) {
+          animal.hearts = Math.min(10, Number((animal.hearts + 0.15).toFixed(2)));
+        }
+        animal.productQuality = animalProductQuality(
+          animal,
+          world.skills.pecuaria?.level ?? 1
+        );
       } else {
         animal.productReady = false;
+        animal.productQuality = undefined;
         animal.hearts = Math.max(0, Number((animal.hearts - 0.35).toFixed(2)));
       }
     }
     animal.pettedToday = false;
+    animal.talkedToday = false;
     animal.fedToday = false;
     animal.heartBubbleTimer = 0;
   }
@@ -3353,6 +3604,7 @@ export function advanceDay(
     familyNote: familyNotes.length > 0 ? familyNotes.join(' · ') : undefined,
     surgeItemTomorrow: world.surgeItemToday,
     fortuneTomorrow: world.fortuneToday,
+    marketNote,
   };
   world.lastSummary = summary;
   return summary;
@@ -3420,6 +3672,7 @@ export function deserializeWorld(raw: string): WorldState | null {
     }
     if (
       parsed.version !== SAVE_VERSION &&
+      parsed.version !== 4 &&
       parsed.version !== 3 &&
       parsed.version !== 2 &&
       parsed.version !== 1
@@ -3476,6 +3729,52 @@ export function deserializeWorld(raw: string): WorldState | null {
           ? { ...INTERIORS[validInterior].exitSpawn, zone: INTERIORS[validInterior].zone }
           : null;
 
+    // v0.5.0: ferramentas separadas herdam tier/exp das combinadas
+    // (picareta ← enxada, machado ← foice) para ninguém perder progresso.
+    const rawTiers = (parsed.player.toolTiers ?? {}) as Partial<Record<UpgradeableToolId, ToolTier>>;
+    const rawExp = (parsed.player.toolExp ?? {}) as Partial<Record<UpgradeableToolId, number>>;
+    const clampTier = (v: unknown): ToolTier =>
+      (Math.max(0, Math.min(5, Math.floor(Number(v) || 0))) as ToolTier);
+    const migratedToolTiers: Record<UpgradeableToolId, ToolTier> = {
+      enxada: clampTier(rawTiers.enxada),
+      picareta: clampTier(rawTiers.picareta ?? rawTiers.enxada),
+      regador: clampTier(rawTiers.regador),
+      foice: clampTier(rawTiers.foice),
+      machado: clampTier(rawTiers.machado ?? rawTiers.foice),
+    };
+    const migratedToolExp: Record<UpgradeableToolId, number> = {
+      enxada: rawExp.enxada ?? 0,
+      picareta: rawExp.picareta ?? rawExp.enxada ?? 0,
+      regador: rawExp.regador ?? 0,
+      foice: rawExp.foice ?? 0,
+      machado: rawExp.machado ?? rawExp.foice ?? 0,
+    };
+    const maxMineFloor = Math.max(
+      1,
+      Math.min(MINE_MAX_FLOOR, parsed.stats?.maxMineFloor ?? parsed.mineFloor ?? 1)
+    );
+    const migratedCheckpoints = Array.isArray(parsed.mineCheckpoints)
+      ? [...new Set(parsed.mineCheckpoints.filter((f) => MINE_CHECKPOINTS.includes(f as never)))]
+      : MINE_CHECKPOINTS.filter((f) => f <= maxMineFloor);
+    const legendaryIds: ItemId[] = [
+      'dourado_real', 'pirarucu_ancestral', 'tucunare_lunar', 'bagre_cristal', 'peixe_sol',
+    ];
+    const migratedLegendary = Array.isArray(parsed.legendaryFishCaught)
+      ? parsed.legendaryFishCaught.filter((id) => legendaryIds.includes(id))
+      : legendaryIds.filter((id) => parsed.stats?.discoveredItems?.includes(id));
+    const migratedAnimals = (Array.isArray(parsed.animals) && parsed.animals.length > 0
+      ? parsed.animals
+      : base.animals
+    ).map((a) => ({
+      ...a,
+      talkedToday: Boolean(a.talkedToday),
+      productQuality: (a.productQuality === 1 || a.productQuality === 2
+        ? a.productQuality
+        : a.productReady
+          ? 0
+          : undefined) as QualityTier | undefined,
+    }));
+
     return {
       ...base,
       ...parsed,
@@ -3483,7 +3782,7 @@ export function deserializeWorld(raw: string): WorldState | null {
       interiorReturn: validReturn,
       version: SAVE_VERSION,
       zone: isUpgradingFromSmallMap ? 'farm' : parsed.zone ?? 'farm',
-      mineFloor: parsed.mineFloor ?? 1,
+      mineFloor: Math.max(1, Math.min(MINE_MAX_FLOOR, parsed.mineFloor ?? 1)),
       fortuneToday: parsed.fortuneToday ?? base.fortuneToday,
       surgeItemToday: parsed.surgeItemToday ?? base.surgeItemToday,
       player: {
@@ -3500,8 +3799,8 @@ export function deserializeWorld(raw: string): WorldState | null {
           ...DEFAULT_APPEARANCE,
           ...((parsed.player as Partial<WorldState['player']>).appearance ?? {}),
         },
-        toolTiers: parsed.player.toolTiers ?? base.player.toolTiers,
-        toolExp: parsed.player.toolExp ?? base.player.toolExp,
+        toolTiers: migratedToolTiers,
+        toolExp: migratedToolExp,
       },
       plots: mergedPlots,
       greenhousePlots: parsed.greenhousePlots ?? base.greenhousePlots,
@@ -3536,6 +3835,7 @@ export function deserializeWorld(raw: string): WorldState | null {
       stats: {
         ...base.stats,
         ...(parsed.stats ?? {}),
+        maxMineFloor,
         zonesVisited:
           Array.isArray(parsed.stats?.zonesVisited) && parsed.stats.zonesVisited.length > 0
             ? parsed.stats.zonesVisited
@@ -3545,6 +3845,11 @@ export function deserializeWorld(raw: string): WorldState | null {
             ? parsed.stats.discoveredItems
             : base.stats.discoveredItems,
       },
+      animals: migratedAnimals,
+      dishQuality: parsed.dishQuality ?? {},
+      shippedDishQuality: parsed.shippedDishQuality ?? {},
+      mineCheckpoints: migratedCheckpoints,
+      legendaryFishCaught: migratedLegendary,
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
       story: migrateStoryProgress(base.story, parsed.story),
 

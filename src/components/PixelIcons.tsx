@@ -27,6 +27,21 @@ export const ToolPixelIcon: React.FC<{ tool: ToolId; className?: string }> = ({
           <path d="M17 8 L23 10" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       );
+    case 'picareta':
+      return (
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+          <path d="M9 26 L19 13" stroke="#8c5425" strokeWidth="3.8" strokeLinecap="round" />
+          <path d="M6 10 C12 4 22 4 27 10 L24 12 C19 8 13 8 9 13 Z" fill="#b8c4cf" stroke="#455a64" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M9 10 L6 14 M25 10 L27 14" stroke="#455a64" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'machado':
+      return (
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+          <path d="M10 27 L20 10" stroke="#8c5425" strokeWidth="3.8" strokeLinecap="round" />
+          <path d="M18 5 C24 5 27 9 26 14 C23 12 20 12 17 13 L16 7 Z" fill="#cfd8dc" stroke="#455a64" strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+      );
     case 'regador':
       return (
         <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
@@ -82,8 +97,8 @@ export const ItemPixelIcon: React.FC<{ itemId: ItemId; className?: string }> = (
       </svg>
     );
   }
-  if (itemId === 'ovo' || itemId === 'ovo_dourado') {
-    const isGold = itemId === 'ovo_dourado';
+  if (itemId === 'ovo' || itemId === 'ovo_bom' || itemId === 'ovo_dourado') {
+    const isGold = itemId === 'ovo_dourado' || itemId === 'ovo_bom';
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
         <ellipse
@@ -100,8 +115,8 @@ export const ItemPixelIcon: React.FC<{ itemId: ItemId; className?: string }> = (
       </svg>
     );
   }
-  if (itemId === 'leite' || itemId === 'leite_dourado') {
-    const isGold = itemId === 'leite_dourado';
+  if (itemId === 'leite' || itemId === 'leite_bom' || itemId === 'leite_dourado') {
+    const isGold = itemId === 'leite_dourado' || itemId === 'leite_bom';
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
         <path
@@ -177,8 +192,8 @@ export const ItemPixelIcon: React.FC<{ itemId: ItemId; className?: string }> = (
       </svg>
     );
   }
-  if (itemId === 'la' || itemId === 'la_dourada') {
-    const isGold = itemId === 'la_dourada';
+  if (itemId === 'la' || itemId === 'la_boa' || itemId === 'la_dourada') {
+    const isGold = itemId === 'la_dourada' || itemId === 'la_boa';
     return (
       <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
         <g fill={isGold ? '#ffe57f' : '#fbf7ee'} stroke={isGold ? '#b87d14' : '#8c7e6a'} strokeWidth="1.6">

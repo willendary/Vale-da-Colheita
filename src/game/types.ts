@@ -27,9 +27,15 @@ export type Direction = 'down' | 'up' | 'left' | 'right';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'summary' | 'cutscene';
 
-export type ToolId = 'mao' | 'enxada' | 'regador' | 'foice' | 'vara';
+export type ToolId = 'mao' | 'enxada' | 'picareta' | 'regador' | 'foice' | 'machado' | 'vara';
 
-export type ToolTier = 0 | 1 | 2 | 3 | 4; // 0: Comum, 1: Cobre, 2: Prata, 3: Ouro, 4: Mitril
+/** v0.5.0: ferramentas separadas e melhoráveis na Forja do Firmino. */
+export type UpgradeableToolId = 'enxada' | 'picareta' | 'regador' | 'foice' | 'machado';
+
+export type ToolTier = 0 | 1 | 2 | 3 | 4 | 5; // 0: Comum, 1: Cobre, 2: Prata, 3: Ouro, 4: Mitril, 5: Titânio (antiga)
+
+/** v0.5.0: qualidade de prato/produto animal — 0 normal, 1 boa, 2 ouro/obra-prima. */
+export type QualityTier = 0 | 1 | 2;
 
 export type ItemCategory =
   | 'seed'
@@ -84,10 +90,13 @@ export type ItemId =
   | 'mel_floral'
   // Animal Products
   | 'ovo'
+  | 'ovo_bom'
   | 'ovo_dourado'
   | 'leite'
+  | 'leite_bom'
   | 'leite_dourado'
   | 'la'
+  | 'la_boa'
   | 'la_dourada'
   // Artisan Processed Goods
   | 'queijo_artesanal'
@@ -98,6 +107,7 @@ export type ItemId =
   | 'barra_cobre'
   | 'barra_prata'
   | 'barra_ouro'
+  | 'barra_titanio'
   // Fish & Treasures
   | 'peixe_rio'
   | 'truta_dourada'
@@ -107,6 +117,12 @@ export type ItemId =
   | 'lagosta_real'
   | 'polvo_dourado'
   | 'peixe_lua'
+  // v0.5.0: peixes lendários das quatro estações + lago subterrâneo
+  | 'dourado_real'
+  | 'pirarucu_ancestral'
+  | 'tucunare_lunar'
+  | 'bagre_cristal'
+  | 'peixe_sol'
   // Forage & Relics
   | 'flor_lua'
   | 'erva_azul'
@@ -130,6 +146,9 @@ export type ItemId =
   | 'ametista'
   | 'esmeralda'
   | 'diamante'
+  | 'minerio_titanio'
+  | 'cristal_lunar'
+  | 'rubi_vale'
   // Cooked Dishes (20)
   | 'sopa_nabo'
   | 'omelete_caipira'
@@ -151,6 +170,10 @@ export type ItemId =
   | 'salmao_grelhado'
   | 'salada_melancia'
   | 'elixir_dourado'
+  | 'moqueca_lendaria'
+  | 'caldeirada_rio_claro'
+  | 'pave_morango'
+  | 'caldo_cristal'
   // Special
   | 'pena_azul'
   | 'buque_vale';
@@ -296,7 +319,7 @@ export interface MineNode {
   id: string;
   x: number;
   y: number;
-  tier: 'copper' | 'silver' | 'gold' | 'gem' | 'mithril';
+  tier: 'copper' | 'silver' | 'gold' | 'gem' | 'mithril' | 'titanium' | 'crystal' | 'treasure' | 'hotspring';
   mined: boolean;
 }
 
@@ -315,7 +338,11 @@ export interface Animal {
   hearts: number; // 0..10
   pettedToday: boolean;
   fedToday: boolean;
+  /** v0.5.0: conversou com o animal hoje (afeto extra). Opcional p/ saves antigos. */
+  talkedToday?: boolean;
   productReady: boolean;
+  /** v0.5.0: qualidade do produto pronto (normal/boa/ouro). */
+  productQuality?: QualityTier;
   moveTimer: number;
   heartBubbleTimer: number;
 }
@@ -381,6 +408,9 @@ export interface ShippedEntry {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** v0.5.0: qualidade do prato enviado e variação de mercado aplicada. */
+  quality?: QualityTier;
+  marketMult?: number;
 }
 
 export interface DaySummary {
@@ -404,6 +434,8 @@ export interface DaySummary {
   familyNote?: string;
   surgeItemTomorrow?: ItemId;
   fortuneTomorrow?: 'alta' | 'normal' | 'misterio';
+  /** v0.5.0: leitura do mercado da cooperativa no fechamento do dia. */
+  marketNote?: string;
 }
 
 export interface MailLetter {
@@ -545,8 +577,8 @@ export interface PlayerState {
   waterCanLevel: number;
   maxWaterCan: number;
   heldItem: ItemId | null;
-  toolTiers: Record<'enxada' | 'regador' | 'foice', ToolTier>;
-  toolExp: Record<'enxada' | 'regador' | 'foice', number>;
+  toolTiers: Record<UpgradeableToolId, ToolTier>;
+  toolExp: Record<UpgradeableToolId, number>;
   ridingHorse: boolean;
   powerBerriesFound: string[];
   appearance: PlayerAppearance;
@@ -607,7 +639,7 @@ export interface WorldState {
   /** v0.3.1: interior atual (null/ausente = ao ar livre). Opcional p/ saves antigos. */
   interior?: InteriorId | null;
   interiorReturn?: InteriorReturn | null;
-  mineFloor: number; // 1..5
+  mineFloor: number; // 1..30 (v0.5.0)
   player: PlayerState;
   inventory: Partial<Record<ItemId, number>>;
   plots: Record<string, FarmPlot>;
@@ -619,6 +651,14 @@ export interface WorldState {
   groundItems: GroundItem[];
   villagers: Record<VillagerId, VillagerState>;
   shippedToday: Partial<Record<ItemId, number>>;
+  /** v0.5.0: qualidade dos pratos na mochila [normal, boa, obra-prima] por item. */
+  dishQuality?: Partial<Record<ItemId, [number, number, number]>>;
+  /** v0.5.0: qualidade dos pratos já depositados na Caixa de Envio hoje. */
+  shippedDishQuality?: Partial<Record<ItemId, [number, number, number]>>;
+  /** v0.5.0: andares-marco da mina já alcançados (elevador). */
+  mineCheckpoints?: number[];
+  /** v0.5.0: peixes lendários já pescados (coleção). */
+  legendaryFishCaught?: ItemId[];
   earningsHistory: Array<{ label: string; earned: number }>;
   mailbox: MailLetter[];
   claimedQuests: string[];
@@ -696,5 +736,6 @@ export interface ActionFeedback {
     | { type: 'sprites' }
     | { type: 'museum' }
     | { type: 'festival' }
+    | { type: 'mine_elevator' }
     | { type: 'sleep_confirm' };
 }

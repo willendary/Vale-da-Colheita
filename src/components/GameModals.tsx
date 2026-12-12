@@ -59,6 +59,18 @@ import {
 } from '../game/expansion';
 import { GAMEPAD_CONTROLS_GUIDE } from '../game/gamepad';
 import { ACHIEVEMENTS, QUESTS, RECIPES } from '../game/quests';
+import {
+  ANIMAL_QUALITY_LABELS,
+  LEGENDARY_FISH,
+  QUALITY_LABELS,
+  animalProductQuality,
+  bestDishQuality,
+  computeDishQuality,
+  cooperativeDemandHints,
+  dishQualityBreakdown,
+  saleUnitPrice,
+} from '../game/depth';
+import { MUSEUM_DONATABLE_ITEMS } from '../game/expansion';
 import { SECRETS, SEASON_SHOWCASE } from '../game/secrets';
 import type { SaveSlotMeta, SaveSlotNumber } from '../game/storage';
 import { getFestivalOn, getFestivalsInSeason } from '../game/festivals';
@@ -82,6 +94,7 @@ import type {
   Season,
   SkillId,
   ToolTier,
+  UpgradeableToolId,
   VillagerId,
   Weather,
   WorldState,
@@ -111,6 +124,7 @@ export type ActiveModal =
   | { type: 'sprites' }
   | { type: 'museum' }
   | { type: 'festival' }
+  | { type: 'mine_elevator' }
   | { type: 'sleep_confirm' }
   | { type: 'summary'; summary: DaySummary }
   | { type: 'pause'; initialTab?: 'menu' | 'options' | 'jukebox' };
@@ -130,7 +144,7 @@ interface GameModalsProps {
   onBuyItem: (itemId: ItemId, qty: number) => void;
   onSellItem: (itemId: ItemId, qty: number) => void;
   onBuyAnimal: (type: Exclude<AnimalType, 'dog'>) => void;
-  onUpgradeTool: (tool: 'enxada' | 'regador' | 'foice') => void;
+  onUpgradeTool: (tool: UpgradeableToolId) => void;
   onBuyFarmUpgrade: (upgrade: keyof FarmUpgrades) => void;
   onCookRecipe: (recipeId: string) => void;
   onClaimQuest: (questId: string) => void;
@@ -244,6 +258,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
     modal.type === 'workshop' ||
     modal.type === 'sprites' ||
     modal.type === 'museum' ||
+    modal.type === 'mine_elevator' ||
     modal.type === 'festival'
   ) {
     return null;
@@ -256,6 +271,38 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
     return (
       <div className="space-y-3">
+        {/* v0.5.0: Quadro da Cooperativa — demanda e preço do dia */}
+        <div className="rounded-xl bg-[#e7f6e6] border-2 border-[#5ca358] p-3 space-y-2">
+          <span className="font-pixel text-[11px] font-bold text-[#1f4d1e] flex items-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5" />
+            Quadro da Cooperativa · Preços de hoje na Caixa de Envio
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {cooperativeDemandHints(world).map((hint) => (
+              <div
+                key={hint.itemId}
+                className="flex items-center gap-2 bg-[#fbf6e3] rounded-lg px-2.5 py-1.5 border border-[#a8c69a]"
+              >
+                <ItemPixelIcon itemId={hint.itemId} className="w-6 h-6 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-extrabold text-[#3a2314] truncate">
+                    {ITEMS[hint.itemId].name}
+                  </p>
+                  <p className="text-[10px] font-bold text-[#2f6e2d]">{hint.label}</p>
+                </div>
+                <span className="font-pixel text-[11px] font-bold tabular-nums text-[#9c5a08] shrink-0">
+                  {saleUnitPrice(world, hint.itemId).unitPrice} G
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] font-semibold text-[#3d5c33] leading-snug">
+            Preços variam com o dia e a estação (safra da estação vale um pouco
+            menos; fora de estação, mais). Pratos Boa ★/Obra-prima ★★ valem
+            35%/80% a mais.
+          </p>
+        </div>
+
         {/* Daily Bounties Section */}
         {world.dailyBounties.length > 0 && (
           <div className="rounded-xl bg-[#fff4d8] border-2 border-[#c98b2e] p-3 space-y-2">
@@ -882,7 +929,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     {world.tomorrowWeather === 'chuvoso'
                       ? 'Prepare-se: amanhã vai chover! As lavouras serão regadas sozinhas, mas trabalhar na chuva aumenta a fadiga.'
                       : world.tomorrowWeather === 'nevando'
-                      ? 'Flocos suaves cobrirão o vale amanhã. Ótimo dia para minerar nos 5 andares da Mina e relaxar na Fonte Termal!'
+                      ? 'Flocos suaves cobrirão o vale amanhã. Ótimo dia para minerar nos 30 andares da Mina (elevador de marcos!) e relaxar na Fonte Termal!'
                       : 'Amanhã o céu estará limpo sobre o Vale do Rio Claro. Um dia perfeito para cuidar da Fazenda, do Pomar e dos animais!'}
                   </p>
                 </div>
@@ -922,11 +969,23 @@ export const GameModals: React.FC<GameModalsProps> = ({
                           {ITEMS[world.surgeItemToday].name}
                         </p>
                         <p className="text-[11px] font-bold text-[#2f6e2d]">
-                          Venda hoje por {Math.round(ITEMS[world.surgeItemToday].sellPrice * 1.35)} G!
+                          Venda hoje por {saleUnitPrice(world, world.surgeItemToday).unitPrice} G na Caixa ou no Armazém!
                         </p>
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <div className="rounded-xl bg-[#e8f3fb] border-2 border-[#7fb6d9] p-3">
+                  <p className="text-xs font-extrabold text-[#1d4f7a]">
+                    Canal 5 · Diário de Pesca — lendas da estação ({(world.legendaryFishCaught ?? []).length}/5)
+                  </p>
+                  {LEGENDARY_FISH.filter((f) => f.season === world.season).map((f) => (
+                    <p key={f.itemId} className="mt-1 text-xs font-semibold leading-relaxed text-[#2c4a63]">
+                      {(world.legendaryFishCaught ?? []).includes(f.itemId) ? '✓ ' : '🎣 '}
+                      {ITEMS[f.itemId].name}: {f.clue}
+                    </p>
+                  ))}
                 </div>
 
                 <div className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3">
@@ -1043,7 +1102,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 ) : (
                   <>
                     <p className="text-xs font-bold text-[#6b4222]">
-                      Prepare receitas caseiras com seus ingredientes da fazenda, lago e praia!
+                      Prepare receitas caseiras! Ingredientes bons/dourados/lendários e
+                      variedade elevam a qualidade: Boa ★ (+35%) e Obra-prima ★★ (+80%).
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {RECIPES.map((rec) => {
@@ -1051,6 +1111,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
                         const canCook = rec.ingredients.every(
                           (ing) => (world.inventory[ing.itemId] ?? 0) >= ing.qty
                         );
+                        const quality = computeDishQuality(rec, world.skills.culinaria.level);
+                        const qualityPrice = saleUnitPrice(world, rec.resultItemId, quality).unitPrice;
                         return (
                           <div
                             key={rec.id}
@@ -1064,7 +1126,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                                 <p className="text-xs sm:text-sm font-extrabold text-[#3a2314] truncate">
                                   {rec.name}{' '}
                                   <span className="text-[11px] font-bold text-[#3b7d31]">
-                                    (+{out.staminaRestore} EN · {out.sellPrice} G)
+                                    (+{out.staminaRestore} EN · {qualityPrice} G hoje · {QUALITY_LABELS[quality]})
                                   </span>
                                 </p>
                                 <p className="text-[11px] font-semibold text-[#6b4222]">
@@ -1315,7 +1377,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
                                 </span>
                               </div>
                               <p className="text-[11px] font-semibold text-[#6b4222] leading-snug">
-                                {def.sellPrice} G · {def.description}
+                                {saleUnitPrice(world, id, bestDishQuality(world, id)).unitPrice} G hoje · {def.description}
+                                {def.category === 'dish' &&
+                                  (() => {
+                                    const q = dishQualityBreakdown(world, id);
+                                    return q.boa + q.obraPrima > 0
+                                      ? ` Qualidade: ${q.normal} Normal · ${q.boa} Boa ★ · ${q.obraPrima} Obra-prima ★★.`
+                                      : '';
+                                  })()}
                               </p>
                             </div>
                           </div>
@@ -1329,7 +1398,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                               }}
                               className="hm-btn-green flex-1 min-h-[38px] px-2.5 rounded-lg text-xs font-bold cursor-pointer"
                             >
-                              {isEquipped ? 'Equipado' : 'Equipar [6]'}
+                              {isEquipped ? 'Equipado' : 'Equipar [8]'}
                             </button>
                             {def.staminaRestore && (
                               <button
@@ -1397,7 +1466,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                             {rank.score} / {rank.nextScore} pts
                           </span>
                           <p className="text-[10px] font-bold text-[#6b4222]">
-                            Museu: {world.museumDonated.length}/12 · Frutos da Terra: {world.player.powerBerriesFound.length}/5
+                            Museu: {world.museumDonated.length}/{MUSEUM_DONATABLE_ITEMS.length} · Frutos da Terra: {world.player.powerBerriesFound.length}/5
                           </p>
                         </div>
                       </div>
@@ -1515,6 +1584,30 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
                 {almanacSub === 'items' && (
                   <div className="space-y-3">
+                    <div className="rounded-xl bg-[#e8f3fb] border-2 border-[#7fb6d9] p-3">
+                      <h4 className="font-pixel text-xs font-bold text-[#1d4f7a] mb-2">
+                        Diário de Pesca Lendária ({(world.legendaryFishCaught ?? []).length}/5)
+                      </h4>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {LEGENDARY_FISH.map((f) => {
+                          const caught = (world.legendaryFishCaught ?? []).includes(f.itemId);
+                          return (
+                            <div
+                              key={f.itemId}
+                              className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 border ${
+                                caught ? 'bg-[#e6f5d5] border-[#4d9440]' : 'bg-[#fbf6e3] border-[#b8cfe0]'
+                              }`}
+                            >
+                              <ItemPixelIcon itemId={f.itemId} className={`w-6 h-6 shrink-0 ${caught ? '' : 'grayscale opacity-50'}`} />
+                              <p className="text-[11px] font-bold text-[#2c4a63] leading-snug">
+                                {caught ? '✓ ' : ''}
+                                {ITEMS[f.itemId].name} — {f.clue}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <div className="rounded-xl bg-[#f7ecd2] border-2 border-[#b38f5c] p-3">
                       <h4 className="font-pixel text-xs font-bold text-[#3a2314] mb-2">
                         Guia de Lavouras por Estação
@@ -1587,13 +1680,16 @@ export const GameModals: React.FC<GameModalsProps> = ({
                             </span>
                           </p>
                           <p className="text-[11px] font-bold text-[#5a3b22] mt-0.5">
-                            {a.fedToday ? 'Alimentado hoje ✓' : 'Precisa de Ração'} ·{' '}
-                            {a.pettedToday ? 'Recebeu carinho ♥' : 'Aguardando carinho'}
-                            {a.productReady ? ' · Produto pronto!' : ''}
+                            ♥ {a.hearts.toFixed(1)}/10 · {a.fedToday ? 'Alimentado ✓' : 'Precisa de Ração'} ·{' '}
+                            {a.pettedToday ? 'Carinho ✓' : 'Sem carinho'} ·{' '}
+                            {a.talkedToday ? 'Conversa ✓' : 'Sem conversa'}
+                            {(a.type === 'chicken' || a.type === 'cow' || a.type === 'sheep') &&
+                              ` · Produto ${ANIMAL_QUALITY_LABELS[a.productQuality ?? animalProductQuality(a, world.skills.pecuaria.level)]}`}
+                            {a.productReady ? ' · Pronto para coletar!' : ''}
                           </p>
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0">
-                          {Array.from({ length: 8 }).map((_, idx) => (
+                          {Array.from({ length: 10 }).map((_, idx) => (
                             <Heart
                               key={idx}
                               className="w-3 h-3"
@@ -2340,13 +2436,15 @@ export const GameModals: React.FC<GameModalsProps> = ({
             {shopTab === 'forge' && (
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[#6b4222]">
-                  Forja do Firmino · Seus materiais: Cobre ({copperOwned}), Prata ({silverOwned}), Ouro ({goldOreOwned}), Mitril ({mithrilOwned}), Madeira ({woodOwned}).
+                  Forja do Firmino · 5 ferramentas separadas até Titânio Antigo (Ouro+ = faixa larga).
+                  Materiais: Cobre ({copperOwned}), Prata ({silverOwned}), Ouro ({goldOreOwned}),
+                  Mitril ({mithrilOwned}), Titânio ({world.inventory.minerio_titanio ?? 0}), Madeira ({woodOwned}).
                 </p>
-                {(['enxada', 'regador', 'foice'] as const).map((toolId) => {
+                {(['enxada', 'picareta', 'regador', 'foice', 'machado'] as const).map((toolId) => {
                   const tier = world.player.toolTiers[toolId];
                   const exp = world.player.toolExp[toolId];
                   const nextTier = (tier + 1) as Exclude<ToolTier, 0>;
-                  const req = tier < 4 ? TOOL_UPGRADE_COSTS[nextTier] : null;
+                  const req = tier < 5 ? TOOL_UPGRADE_COSTS[nextTier] : null;
                   const oreOwned = req ? world.inventory[req.oreId] ?? 0 : 0;
                   const canForge =
                     req !== null &&
@@ -2354,7 +2452,16 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     world.gold >= req.gold &&
                     oreOwned >= req.oreQty &&
                     woodOwned >= req.wood;
-                  const label = toolId === 'enxada' ? 'Enxada' : toolId === 'regador' ? 'Regador' : 'Foice';
+                  const label =
+                    toolId === 'enxada'
+                      ? 'Enxada [2] · arar'
+                      : toolId === 'picareta'
+                        ? 'Picareta [3] · pedra/mina'
+                        : toolId === 'regador'
+                          ? 'Regador [4] · regar'
+                          : toolId === 'foice'
+                            ? 'Foice [5] · mato'
+                            : 'Machado [6] · galhos';
 
                   return (
                     <div
@@ -2375,7 +2482,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                                 Próximo: {TOOL_TIER_NAMES[nextTier]} ({req.reach} canteiros) · {req.gold}G, {req.oreQty}× {ITEMS[req.oreId].shortName}, {req.wood} Madeiras
                               </p>
                             ) : (
-                              <p className="text-[11px] font-bold text-[#3b7d31]">Nível máximo Mitril atingido!</p>
+                              <p className="text-[11px] font-bold text-[#3b7d31]">Titânio Antigo — nível máximo!</p>
                             )}
                           </div>
                         </div>
@@ -2477,7 +2584,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 sellableItems.map(([id, qty]) => {
                   const def = ITEMS[id];
                   const isSurge = id === world.surgeItemToday;
-                  const unitPrice = isSurge ? Math.round(def.sellPrice * 1.35) : def.sellPrice;
+                  const sellQuality = bestDishQuality(world, id);
+                  const unitPrice = saleUnitPrice(world, id, sellQuality).unitPrice;
                   return (
                     <div
                       key={id}
@@ -2497,7 +2605,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
                             )}
                           </p>
                           <p className="text-xs font-bold text-[#7c502b] tabular-nums">
-                            {unitPrice} G cada
+                            {unitPrice} G cada (preço de hoje)
+                            {sellQuality > 0 ? ` · melhor prato ${QUALITY_LABELS[sellQuality]}` : ''}
                           </p>
                         </div>
                       </div>
@@ -2515,7 +2624,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
                             onClick={() => onSellItem(id, qty)}
                             className="hm-btn-green min-h-[38px] px-2.5 rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap"
                           >
-                            Tudo (+{unitPrice * qty}G)
+                            Tudo
                           </button>
                         )}
                       </div>
@@ -2602,14 +2711,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 Nenhum item enviado na Caixa de Envio hoje.
               </p>
             ) : (
-              summary.shipped.map((entry) => (
+              summary.shipped.map((entry, entryIdx) => (
                 <div
-                  key={entry.itemId}
+                  key={`${entry.itemId}-${entry.quality ?? 0}-${entryIdx}`}
                   className="flex items-center justify-between text-sm font-bold text-[#3a2314] bg-[#efe0bd] rounded-lg px-3 py-1.5"
                 >
                   <span className="flex items-center gap-2">
                     <ItemPixelIcon itemId={entry.itemId} className="w-5 h-5" />
                     {ITEMS[entry.itemId].name} ×{entry.quantity}
+                    {entry.quality ? ` (${QUALITY_LABELS[entry.quality]})` : ''}
+                    {entry.marketMult && entry.marketMult !== 1
+                      ? ` · mercado ${entry.marketMult.toFixed(2)}×`
+                      : ''}
                   </span>
                   <span className="font-pixel text-xs tabular-nums text-[#9c5a08]">
                     +{entry.total} G
@@ -2658,6 +2771,12 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {summary.spritesHelpedSummary && (
             <div className="rounded-xl bg-[#e7f7ea] border border-[#5ba365] p-2.5 text-xs font-extrabold text-[#1f5228] text-center">
               🧑‍🌾 Aprendizes Rurais: {summary.spritesHelpedSummary}
+            </div>
+          )}
+
+          {summary.marketNote && (
+            <div className="rounded-xl bg-[#e7f6e6] border border-[#5ca358] p-2 text-xs font-bold text-[#1f4d1e] text-center">
+              {summary.marketNote}
             </div>
           )}
 
@@ -2800,7 +2919,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
 
                 <div className="rounded-xl bg-[#efe0bd] border border-[#b38f5c] p-2.5 text-[11px] font-bold text-[#5a3b22] leading-relaxed space-y-1">
                   <div>
-                    <strong>Teclado:</strong> WASD/Setas mover · Espaço agir · [1-6] ferramentas · [H] Cavalo · [F] Assobio · [G] Oficina · [V] Modo Foto · [Tab] Mapa · [Q] Missões
+                    <strong>Teclado:</strong> WASD/Setas mover · Espaço agir · [1-7] ferramentas · [8] item · [H] Cavalo · [F] Assobio · [G] Oficina · [V] Modo Foto · [Tab] Mapa · [Q] Missões
                   </div>
                   <div className="flex items-center gap-1.5 text-[#2d6a32]">
                     <Gamepad2 className="w-3.5 h-3.5 shrink-0" />

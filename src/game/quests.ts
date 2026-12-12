@@ -194,6 +194,54 @@ export const RECIPES: RecipeDef[] = [
     ],
     requiresKitchenUpgrade: true,
   },
+  {
+    id: 'rec_moqueca_lendaria',
+    resultItemId: 'moqueca_lendaria',
+    name: 'Moqueca Lendária',
+    description: 'Dourado Real da Primavera com tomate e pimentão. Prato de festa!',
+    ingredients: [
+      { itemId: 'dourado_real', qty: 1 },
+      { itemId: 'tomate', qty: 1 },
+      { itemId: 'pimentao', qty: 1 },
+    ],
+    requiresKitchenUpgrade: true,
+  },
+  {
+    id: 'rec_caldeirada',
+    resultItemId: 'caldeirada_rio_claro',
+    name: 'Caldeirada do Rio Claro',
+    description: 'Pirarucu Ancestral cozido devagar com inhame e erva revigorante.',
+    ingredients: [
+      { itemId: 'pirarucu_ancestral', qty: 1 },
+      { itemId: 'inhame', qty: 1 },
+      { itemId: 'erva_azul', qty: 1 },
+    ],
+    requiresKitchenUpgrade: true,
+  },
+  {
+    id: 'rec_pave_morango',
+    resultItemId: 'pave_morango',
+    name: 'Pavê de Morango',
+    description: 'Morango com Leite Bom e Ovo Bom: ingredientes de qualidade elevam o prato!',
+    ingredients: [
+      { itemId: 'morango', qty: 1 },
+      { itemId: 'leite_bom', qty: 1 },
+      { itemId: 'ovo_bom', qty: 1 },
+    ],
+    requiresKitchenUpgrade: true,
+  },
+  {
+    id: 'rec_caldocristal',
+    resultItemId: 'caldo_cristal',
+    name: 'Caldo de Cristal',
+    description: 'Bagre de Cristal com erva revigorante e Leite Bom. Restaura o corpo inteiro!',
+    ingredients: [
+      { itemId: 'bagre_cristal', qty: 1 },
+      { itemId: 'erva_azul', qty: 1 },
+      { itemId: 'leite_bom', qty: 1 },
+    ],
+    requiresKitchenUpgrade: true,
+  },
 ];
 
 export const QUESTS: QuestDef[] = [
@@ -292,7 +340,7 @@ export const QUESTS: QuestDef[] = [
     category: 'exploracao',
     giver: 'saibara',
     giverName: 'Firmino',
-    description: 'Entre na Mina do Vale ao norte do Bosque & Lago e extraia 5 minérios com sua Enxada/Picareta!',
+    description: 'Entre na Mina do Vale ao norte do Bosque & Lago e extraia 5 minérios com sua Picareta [3]!',
     goalLabel: 'Veios minerados',
     target: 5,
     rewardGold: 380,
@@ -446,8 +494,10 @@ export const QUESTS: QuestDef[] = [
     rewardFriendship: { villagerId: 'saibara', amount: 30 },
     getProgress: (w) =>
       (w.player.toolTiers.enxada > 0 ? 1 : 0) +
+      (w.player.toolTiers.picareta > 0 ? 1 : 0) +
       (w.player.toolTiers.regador > 0 ? 1 : 0) +
-      (w.player.toolTiers.foice > 0 ? 1 : 0),
+      (w.player.toolTiers.foice > 0 ? 1 : 0) +
+      (w.player.toolTiers.machado > 0 ? 1 : 0),
   },
   {
     id: 'q_horse_rider',
@@ -509,7 +559,7 @@ export const QUESTS: QuestDef[] = [
     category: 'exploracao',
     giver: 'saibara',
     giverName: 'Firmino',
-    description: 'Use a Escada de Profundidade dentro da Mina do Vale para alcançar o lendário Andar 5!',
+    description: 'Use a escada e o elevador de marcos da Mina do Vale para alcançar o Andar 5 — e continue: são 30 andares, com tesouros, fonte termal e titânio!',
     goalLabel: 'Andar mais fundo alcançado',
     target: 5,
     rewardGold: 900,
@@ -620,8 +670,10 @@ export const QUESTS: QuestDef[] = [
     rewardItems: [{ itemId: 'diamante', qty: 2 }],
     getProgress: (w) =>
       w.player.toolTiers.enxada >= 4 ||
+      w.player.toolTiers.picareta >= 4 ||
       w.player.toolTiers.regador >= 4 ||
-      w.player.toolTiers.foice >= 4
+      w.player.toolTiers.foice >= 4 ||
+      w.player.toolTiers.machado >= 4
         ? 1
         : 0,
   },
@@ -758,8 +810,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tier: 'bronze',
     isUnlocked: (w) =>
       w.player.toolTiers.enxada > 0 ||
+      w.player.toolTiers.picareta > 0 ||
       w.player.toolTiers.regador > 0 ||
-      w.player.toolTiers.foice > 0,
+      w.player.toolTiers.foice > 0 ||
+      w.player.toolTiers.machado > 0,
   },
   {
     id: 'ach_mithril',
@@ -769,8 +823,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tier: 'ouro',
     isUnlocked: (w) =>
       w.player.toolTiers.enxada >= 4 ||
+      w.player.toolTiers.picareta >= 4 ||
       w.player.toolTiers.regador >= 4 ||
-      w.player.toolTiers.foice >= 4,
+      w.player.toolTiers.foice >= 4 ||
+      w.player.toolTiers.machado >= 4,
   },
   {
     id: 'ach_friends',
@@ -876,6 +932,31 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tier: 'ouro',
     isUnlocked: (w) => w.story.blueFeatherGivenTo !== null || w.story.spouseId !== null,
   },
+  {
+    id: 'ach_crystal_heart',
+    title: 'Coração de Cristal',
+    description: 'Alcance o andar 30, o fundo da Mina do Vale.',
+    icon: '🔮',
+    tier: 'ouro',
+    isUnlocked: (w) => w.stats.maxMineFloor >= 30,
+  },
+  {
+    id: 'ach_legendary_fish',
+    title: 'Coleção de Lendas',
+    description: 'Pesque os 5 peixes lendários do vale.',
+    icon: '🌟',
+    tier: 'ouro',
+    isUnlocked: (w) => (w.legendaryFishCaught?.length ?? 0) >= 5,
+  },
+  {
+    id: 'ach_masterpiece',
+    title: 'Obra-Prima ★★',
+    description: 'Cozinhe um prato de qualidade Obra-prima.',
+    icon: '👩‍🍳',
+    tier: 'prata',
+    isUnlocked: (w) => w.discoveredSecrets.includes('masterpiece_dish'),
+  },
+
 ];
 
 export function getActiveRecommendedQuest(world: WorldState): QuestDef | null {

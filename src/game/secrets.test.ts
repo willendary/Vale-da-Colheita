@@ -166,9 +166,9 @@ describe('Scene-Specific Soundtracks & Ambient Soundscapes', () => {
   });
 });
 
-describe('12 Playable Secrets, Easter Eggs & 4 Seasons System', () => {
-  it('defines 12 unique secrets and unlocks idempotently with rewards', () => {
-    assert.equal(SECRETS.length, 12);
+describe('16 Playable Secrets, Easter Eggs & 4 Seasons System', () => {
+  it('defines 16 unique secrets and unlocks idempotently with rewards', () => {
+    assert.equal(SECRETS.length, 16);
     const world = createInitialWorldState();
     const startGold = world.gold;
     const first = unlockSecret(world, 'kappa_lake');

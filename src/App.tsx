@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
 import {
   FestivalModal,
+  MineElevatorModal,
   MuseumModal,
   SpritesModal,
   WorkshopModal,
@@ -53,6 +54,7 @@ import {
   sellItemDirect,
   serializeWorld,
   toggleMountHorse,
+  travelToMineFloor,
   travelToZone,
   triggerKonamiSecret,
   triggerTvEasterEgg,
@@ -103,7 +105,8 @@ import type {
   ZoneId,
 } from './game/types';
 
-const TOOL_ORDER: ToolId[] = ['mao', 'enxada', 'regador', 'foice', 'vara'];
+const TOOL_ORDER: ToolId[] = ['mao', 'enxada', 'picareta', 'regador', 'foice', 'machado', 'vara'];
+const ITEM_SLOT_INDEX = TOOL_ORDER.length; // 7 = item equipado
 
 const CLOCK_PACE_SECONDS: Record<GameSettings['clockPace'], number> = {
   relaxed: 9.0,
@@ -144,7 +147,7 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
   if (tile === 'museum_counter') return 'Entrar';
   if (tile === 'workshop_bench') return 'Oficina';
   if (tile === 'sprite_hut') return 'Aprendizes';
-  if (tile === 'mine_ladder') return 'Descer';
+  if (tile === 'mine_ladder') return 'Elevador';
   if (tile === 'hotspring') return 'Relaxar';
   if (tile === 'well') return 'Encher';
   if (tile === 'goddess_shrine') return 'Fonte';
@@ -187,8 +190,8 @@ function computeActionHint(world: WorldState, activeEntry: HotbarEntry): string 
     const mapPlots = world.zone === 'orchard' ? world.greenhousePlots : world.plots;
     const plot = mapPlots[plotKey(tx, ty)];
     if (plot?.cropId && plot.mature && !plot.wilted) return 'Colher';
-    if (plot?.stone && activeEntry.kind === 'tool' && activeEntry.id === 'enxada') return 'Quebrar';
-    if (plot?.branch && activeEntry.kind === 'tool' && activeEntry.id === 'foice') return 'Cortar';
+    if (plot?.stone) return 'Quebrar';
+    if (plot?.branch) return 'Cortar';
   }
 
   if (tile === 'water') {
@@ -345,13 +348,13 @@ export default function App() {
   const getActiveEntry = useCallback((): HotbarEntry => {
     const idx = activeSlotRef.current;
     if (
-      idx === 5 &&
+      idx === ITEM_SLOT_INDEX &&
       worldRef.current.player.heldItem &&
       worldRef.current.inventory[worldRef.current.player.heldItem]
     ) {
       return { kind: 'item', id: worldRef.current.player.heldItem };
     }
-    return { kind: 'tool', id: TOOL_ORDER[Math.min(idx, 4)] };
+    return { kind: 'tool', id: TOOL_ORDER[Math.min(idx, TOOL_ORDER.length - 1)] };
   }, []);
 
   const [hud, setHud] = useState<HudSnapshot>(() =>
@@ -575,7 +578,7 @@ export default function App() {
       }
 
       if (
-        activeSlotRef.current === 5 &&
+        activeSlotRef.current === ITEM_SLOT_INDEX &&
         (!worldRef.current.player.heldItem || !worldRef.current.inventory[worldRef.current.player.heldItem])
       ) {
         setActiveSlotIndex(0);
@@ -719,16 +722,16 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'Digit1') setActiveSlotIndex(0);
-      else if (e.code === 'Digit2') setActiveSlotIndex(1);
-      else if (e.code === 'Digit3') setActiveSlotIndex(2);
-      else if (e.code === 'Digit4') setActiveSlotIndex(3);
-      else if (e.code === 'Digit5') setActiveSlotIndex(4);
-      else if (e.code === 'Digit6') {
-        if (worldRef.current.player.heldItem && worldRef.current.inventory[worldRef.current.player.heldItem]) {
-          setActiveSlotIndex(5);
-        } else {
-          setModal({ type: 'bag', tab: 'bag' });
+      if (e.code.startsWith('Digit')) {
+        const digit = Number(e.code.slice(5));
+        if (digit >= 1 && digit <= TOOL_ORDER.length) {
+          setActiveSlotIndex(digit - 1);
+        } else if (digit === ITEM_SLOT_INDEX + 1) {
+          if (worldRef.current.player.heldItem && worldRef.current.inventory[worldRef.current.player.heldItem]) {
+            setActiveSlotIndex(ITEM_SLOT_INDEX);
+          } else {
+            setModal({ type: 'bag', tab: 'bag' });
+          }
         }
       } else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
         e.preventDefault();
@@ -882,9 +885,9 @@ export default function App() {
         setPhase('paused');
         setModal({ type: 'pause', initialTab: 'menu' });
       } else if (action === 'prev_slot') {
-        setActiveSlotIndex((prev) => (prev + 5) % 6);
+        setActiveSlotIndex((prev) => (prev + ITEM_SLOT_INDEX) % (ITEM_SLOT_INDEX + 1));
       } else if (action === 'next_slot') {
-        setActiveSlotIndex((prev) => (prev + 1) % 6);
+        setActiveSlotIndex((prev) => (prev + 1) % (ITEM_SLOT_INDEX + 1));
       } else if (action === 'horse') {
         const ownsHorse = worldRef.current.animals.some((a) => a.type === 'horse');
         if (ownsHorse) {
@@ -898,7 +901,7 @@ export default function App() {
         }
       } else if (action === 'equip_item') {
         if (worldRef.current.player.heldItem && worldRef.current.inventory[worldRef.current.player.heldItem]) {
-          setActiveSlotIndex(5);
+          setActiveSlotIndex(ITEM_SLOT_INDEX);
         } else {
           setModal({ type: 'bag', tab: 'bag' });
         }
@@ -1283,7 +1286,7 @@ export default function App() {
         canvasH,
         world,
         curPhase,
-        activeSlotRef.current === 5,
+        activeSlotRef.current === ITEM_SLOT_INDEX,
         elapsed,
         dt,
         activeEntry.kind === 'tool' ? activeEntry.id : undefined
@@ -1513,6 +1516,24 @@ export default function App() {
         />
       )}
 
+      {modal?.type === 'mine_elevator' && (
+        <MineElevatorModal
+          world={worldRef.current}
+          onClose={() => setModal(null)}
+          onTravel={(floor, viaElevator) => {
+            const res = travelToMineFloor(worldRef.current, floor, { viaElevator });
+            farmAudio.play(res.ok ? (res.secretUnlocked || res.powerBerryFound ? 'fanfare' : 'mine') : 'error');
+            showToast(res.message);
+            if (res.ok) {
+              setModal(null);
+              saveWorldOffline(worldRef.current);
+              refreshSaveSlots();
+            }
+            syncHud();
+          }}
+        />
+      )}
+
       {modal?.type === 'festival' && (
         <FestivalModal
           world={worldRef.current}
@@ -1568,7 +1589,7 @@ export default function App() {
         }}
         onEquipItem={(itemId) => {
           worldRef.current.player.heldItem = itemId;
-          setActiveSlotIndex(5);
+          setActiveSlotIndex(ITEM_SLOT_INDEX);
           syncHud();
           showToast(`Equipou ${ITEMS[itemId].name}!`);
         }}

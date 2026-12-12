@@ -865,7 +865,7 @@ export function createStarterMailbox(): MailLetter[] {
       sender: 'Ana Clara (Pousada)',
       senderId: 'ann',
       title: '20 Receitas na Cozinha da Fazenda!',
-      body: 'Oi!! Sabia que agora há 20 receitas deliciosas para preparar na sua Casa da Fazenda? Também colocamos a TV com Clima, Sorte do Dia e Produto em Alta (+35%)!',
+      body: 'Oi!! Sabia que agora há 24 receitas deliciosas, com qualidade de prato (Boa ★ e Obra-prima ★★) para preparar na sua Casa da Fazenda? Também colocamos a TV com Clima, Sorte do Dia e Produto em Alta (+35%)!',
       dayReceived: 'Primavera 1, Ano 1',
       read: false,
     },

@@ -124,6 +124,36 @@ export const ARTISAN_RECIPES: ArtisanRecipeDef[] = [
     outputQty: 1,
     description: 'Funde 3 Minérios de Ouro em um Lingote de Ouro (780 G)!',
   },
+  {
+    id: 'art_barra_titanio',
+    machine: 'smelter',
+    machineName: 'Fornalha',
+    inputItemId: 'minerio_titanio',
+    inputQty: 3,
+    outputItemId: 'barra_titanio',
+    outputQty: 1,
+    description: 'Funde 3 Minérios de Titânio em uma Barra de Titânio (1.450 G)!',
+  },
+  {
+    id: 'art_queijo_bom',
+    machine: 'cheese_maker',
+    machineName: 'Queijeira',
+    inputItemId: 'leite_bom',
+    inputQty: 1,
+    outputItemId: 'queijo_artesanal',
+    outputQty: 2,
+    description: 'Leite Bom rende 2 Queijos Artesanais de uma vez!',
+  },
+  {
+    id: 'art_fio_la_boa',
+    machine: 'yarn_loom',
+    machineName: 'Tear de Lã',
+    inputItemId: 'la_boa',
+    inputQty: 1,
+    outputItemId: 'fio_la',
+    outputQty: 2,
+    description: 'Lã Boa rende 2 Fios de Lã Nobre de uma vez!',
+  },
 ];
 
 export const MUSEUM_DONATABLE_ITEMS: Array<{
@@ -144,6 +174,14 @@ export const MUSEUM_DONATABLE_ITEMS: Array<{
   { itemId: 'polvo_dourado', category: 'Peixe Lendário', rewardGold: 520, lore: 'Polvo reluzente que raramente se aproxima do píer.' },
   { itemId: 'peixe_lua', category: 'Peixe Lendário', rewardGold: 900, lore: 'Lenda viva do mar do vale — brilha sob o luar!' },
   { itemId: 'trufa_negra', category: 'Relíquia', rewardGold: 560, lore: 'A trufa aromática mais cobiçada das colinas.' },
+  { itemId: 'minerio_titanio', category: 'Gema', rewardGold: 900, lore: 'Titânio das profundezas (andar 15+), metal dos fundadores do vale.' },
+  { itemId: 'cristal_lunar', category: 'Gema', rewardGold: 1200, lore: 'Cristal que guarda luz própria, do Coração de Cristal (andar 30).' },
+  { itemId: 'rubi_vale', category: 'Gema', rewardGold: 800, lore: 'Rubi vermelho-rio dos veios profundos da mina.' },
+  { itemId: 'dourado_real', category: 'Peixe Lendário', rewardGold: 1100, lore: 'Lendário da Primavera: Lago da Montanha em manhã de chuva.' },
+  { itemId: 'peixe_sol', category: 'Peixe Lendário', rewardGold: 1150, lore: 'Lendário do Verão: píer da Praia sob o sol do meio-dia.' },
+  { itemId: 'pirarucu_ancestral', category: 'Peixe Lendário', rewardGold: 1250, lore: 'Gigante do Verão que acorda no Lago da Montanha à noite.' },
+  { itemId: 'tucunare_lunar', category: 'Peixe Lendário', rewardGold: 1180, lore: 'Lendário do Outono: águas do Pomar em entardecer de vento.' },
+  { itemId: 'bagre_cristal', category: 'Peixe Lendário', rewardGold: 1400, lore: 'Lendário do Inverno sob o gelo — e do Lago Subterrâneo, andar 20.' },
 ];
 
 export const SKILL_META: Record<
@@ -216,7 +254,7 @@ export const SPRITE_CONTRACTS: Array<{
 ];
 
 export const POWER_BERRY_SOURCES: Record<string, { title: string; hint: string }> = {
-  mine_deep: { title: 'Fruta das Profundezas', hint: 'Encontrada minerando no Andar 4 ou 5 da Mina do Vale.' },
+  mine_deep: { title: 'Fruta das Profundezas', hint: 'Encontrada ao alcançar o Andar 5 da Mina do Vale (são 30 andares!).' },
   ocean_catch: { title: 'Fruta das Marés', hint: 'Pescada no oceano da Praia do Rio Claro.' },
   goddess_gift: { title: 'Prêmio da Fonte', hint: 'Presenteada pela botânica Clara após 3 amostras na Fonte Cristalina.' },
   orchard_harvest: { title: 'Fruta do Pomar', hint: 'Encontrada colhendo frutas ou trufas no Pomar das Colinas.' },

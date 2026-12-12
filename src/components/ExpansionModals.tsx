@@ -16,6 +16,7 @@ import {
   SPRITE_CONTRACTS,
 } from '../game/expansion';
 import type { ItemId, SpriteRole, WorldState } from '../game/types';
+import { MINE_CHECKPOINTS, MINE_MAX_FLOOR, mineFloorInfo } from '../game/depth';
 import { ItemPixelIcon, SpeakerPortrait } from './PixelIcons';
 
 const ModalShell: React.FC<{
@@ -463,6 +464,88 @@ export const FestivalModal: React.FC<{
             </button>
           </>
         )}
+      </div>
+    </ModalShell>
+  );
+};
+
+/** v0.5.0: escada/elevador da Mina de 30 andares. */
+export const MineElevatorModal: React.FC<{
+  world: WorldState;
+  onTravel: (floor: number, viaElevator: boolean) => void;
+  onClose: () => void;
+}> = ({ world, onTravel, onClose }) => {
+  const info = mineFloorInfo(world.mineFloor);
+  const checkpoints = world.mineCheckpoints ?? [];
+  const btn =
+    'min-h-[44px] px-3 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  return (
+    <ModalShell
+      title={`Mina do Vale — Andar ${world.mineFloor}/${MINE_MAX_FLOOR}`}
+      subtitle={`${info.name} · Energia ${Math.round(world.player.stamina)}/${world.player.maxStamina}`}
+      icon={<Hammer className="w-5 h-5" />}
+      onClose={onClose}
+      testId="mine-elevator-modal"
+    >
+      <div className="flex flex-col gap-3">
+        <p className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3 text-xs sm:text-sm font-bold text-[#5c391b] leading-snug">
+          {info.hint} Descer fundo cansa um pouco; leve comida e volte pelo
+          elevador nos marcos (5, 10, 15, 20, 25, 30).
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={world.mineFloor <= 1}
+            onClick={() => onTravel(world.mineFloor - 1, false)}
+            className={`${btn} hm-btn-cream`}
+          >
+            ↑ Subir 1 andar
+          </button>
+          <button
+            type="button"
+            disabled={world.mineFloor >= MINE_MAX_FLOOR}
+            onClick={() => onTravel(world.mineFloor + 1, false)}
+            className={`${btn} hm-btn-green`}
+          >
+            ↓ Descer 1 andar
+          </button>
+        </div>
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#8c5a24]">
+          Elevador de marcos
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={world.mineFloor === 1}
+            onClick={() => onTravel(1, true)}
+            className={`${btn} hm-btn-cream`}
+          >
+            Andar 1 · Saída
+          </button>
+          {MINE_CHECKPOINTS.map((floor) => {
+            const unlocked = checkpoints.includes(floor);
+            const special = mineFloorInfo(floor);
+            return (
+              <button
+                key={floor}
+                type="button"
+                disabled={!unlocked || world.mineFloor === floor}
+                onClick={() => onTravel(floor, true)}
+                className={`${btn} ${unlocked ? 'hm-btn' : 'bg-[#d9c7a3] text-[#8c7352]'}`}
+                title={unlocked ? special.name : 'Desça pelas escadas até lá uma vez'}
+              >
+                {unlocked ? `Andar ${floor}` : `Andar ${floor} 🔒`}
+                <span className="block text-[10px] font-bold opacity-80">
+                  {unlocked ? special.name : 'não alcançado'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] font-semibold text-[#7c502b] leading-snug">
+          Pistas do caderno do avô: tesouro no 10, fonte termal no 15, lago
+          subterrâneo no 20, câmara antiga no 25 e o Coração de Cristal no 30.
+        </p>
       </div>
     </ModalShell>
   );

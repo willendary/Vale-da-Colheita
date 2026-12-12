@@ -10,6 +10,7 @@ import {
   ZONE_MAPS,
 } from './data';
 import { getFacingTile, getVillagerLocation } from './engine';
+import { getToolAreaTiles } from './depth';
 import { getFestivalOn } from './festivals';
 import { INTERIORS, interiorCols, interiorRows, interiorTileAt } from './interiors';
 import { childStageForAge, getChildLocation } from './relationships';
@@ -2450,18 +2451,16 @@ export class FarmRenderer {
     // 5. Soft Glowing Target Tile Reticle (multi-tile reach when holding upgraded tools!)
     if (phase === 'playing') {
       const { tx, ty } = getFacingTile(world.player.x, world.player.y, world.player.dir);
-      const upgradeable = activeToolId === 'enxada' || activeToolId === 'regador' || activeToolId === 'foice';
+      const upgradeable =
+        activeToolId !== undefined && activeToolId !== 'mao' && activeToolId !== 'vara';
       const tier = upgradeable ? world.player.toolTiers[activeToolId] : 0;
-      const reach = tier === 0 ? 1 : TOOL_UPGRADE_COSTS[tier].reach;
-      const dx = world.player.dir === 'right' ? 1 : world.player.dir === 'left' ? -1 : 0;
-      const dy = world.player.dir === 'down' ? 1 : world.player.dir === 'up' ? -1 : 0;
-      for (let i = 0; i < reach; i++) {
-        const rx = tx + dx * i;
-        const ry = ty + dy * i;
-        if (rx >= 0 && rx < MAP_COLS && ry >= 0 && ry < MAP_ROWS) {
-          this.drawTargetReticle(ctx, rx, ry, timeSec, i > 0);
+      // v0.5.0: prévia da área de efeito real (linha + faixa larga no Ouro+).
+      const area = getToolAreaTiles(tx, ty, world.player.dir, tier);
+      area.forEach((t, i) => {
+        if (t.tx >= 0 && t.tx < MAP_COLS && t.ty >= 0 && t.ty < MAP_ROWS) {
+          this.drawTargetReticle(ctx, t.tx, t.ty, timeSec, i > 0);
         }
-      }
+      });
     }
 
     // 6. Handcrafted Wooden Signposts
@@ -3551,7 +3550,15 @@ export class FarmRenderer {
     const px = node.x * RENDER_TILE;
     const py = node.y * RENDER_TILE;
     const palette =
-      node.tier === 'mithril'
+      node.tier === 'crystal'
+        ? { main: '#cdb4f6', glow: '#f3eaff', rock: '#3a3350' }
+        : node.tier === 'titanium'
+        ? { main: '#d7e6f5', glow: '#ffffff', rock: '#39434e' }
+        : node.tier === 'treasure'
+        ? { main: '#ffd166', glow: '#fff3b0', rock: '#6b4a2a' }
+        : node.tier === 'hotspring'
+        ? { main: '#5ce0d4', glow: '#d8fffb', rock: '#3d4a4a' }
+        : node.tier === 'mithril'
         ? { main: '#5ef2ff', glow: '#e2b8ff', rock: '#3b4259' }
         : node.tier === 'gem'
         ? { main: '#7ae4ff', glow: '#e0fbff', rock: '#4b5059' }
@@ -3604,7 +3611,7 @@ export class FarmRenderer {
     ctx.fillStyle = palette.glow;
     ctx.globalAlpha = glint;
     ctx.beginPath();
-    ctx.arc(px + 22, py + 16, node.tier === 'gem' ? 3.8 : 2.8, 0, Math.PI * 2);
+    ctx.arc(px + 22, py + 16, node.tier === 'gem' || node.tier === 'crystal' || node.tier === 'treasure' ? 3.8 : 2.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }

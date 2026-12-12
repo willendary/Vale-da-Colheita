@@ -1,5 +1,55 @@
 # Changelog — Vale da Colheita
 
+## [0.5.0] - 2026-12-12
+
+### Profundidade: mina, pesca lendária, cozinha, animais, ferramentas e economia
+- **Mina de 30 andares** (antes 5): a escada virou **escada/elevador** —
+  desça/subia de 1 em 1 ou viaje direto aos **marcos** já alcançados
+  (5, 10, 15, 20, 25, 30). Andares especiais: **Galeria do Tesouro**
+  (10, baús dos garimpeiros), **Fonte Termal Subterrânea** (15, descanso
+  +55 EN), **Lago Subterrâneo** (20, pescável), **Câmara Antiga** (25,
+  baú dos fundadores) e **Coração de Cristal** (30). Veios escalam com a
+  profundidade: rubis (12+), **titânio** (15+) e **cristais lunares**
+  (20+); descer fundo cansa um pouco, sem parede de grind.
+- **5 peixes lendários**, um por estação/clima/hora: Dourado Real
+  (primavera, chuva de manhã no lago), Peixe-Sol (verão, meio-dia na
+  praia), Pirarucu Ancestral (verão, noite no lago), Tucunaré Lunar
+  (outono, entardecer de vento no pomar) e Bagre de Cristal (inverno sob
+  neve — ou o ano todo no Lago Subterrâneo). Pistas no **Diário de Pesca**
+  (Enciclopédia e Canal 5 da TV), coleção acompanhada e doação ao Museu.
+- **Qualidade de prato**: cozinhar com ingredientes bons/dourados/
+  lendários e variedade rende prato **Boa ★** (+35% no preço) ou
+  **Obra-prima ★★** (+80%), que também restaura mais energia e encanta
+  quem recebe de presente. A cozinha mostra a qualidade prevista e a
+  mochila, o estoque por qualidade. **4 receitas novas** (24 no total):
+  Moqueca Lendária, Caldeirada do Rio Claro, Pavê de Morango e Caldo de
+  Cristal.
+- **Animais com qualidade**: afeto sobe com ração, carinho e **conversa**
+  (segundo toque no dia); cuidado completo acelera o ganho. O produto
+  sai **Normal**, **Boa ★** (ovo/leite/lã bons, rendem o dobro na
+  oficina) ou **Ouro ★★**, visível no inspetor e na Enciclopédia.
+- **Ferramentas separadas**: enxada (arar), **picareta** (pedra/mina),
+  regador, foice (mato), **machado** (galhos/madeira) e vara — teclas
+  1–7, item na 8, toque e controle iguais. Melhorias na Forja do
+  Firmino até o novo tier **Titânio Antigo**; do Ouro em diante a
+  ferramenta trabalha em **faixa larga** (prévia desenhada no chão).
+- **Economia da cooperativa**: preços variam por dia e estação (safra da
+  estação um pouco menos, fora de estação mais; minério sobe no inverno,
+  peixe no verão), sempre numa faixa amigável — e o item **EM ALTA**
+  continua garantido a +35%. O **Quadro da Cooperativa** (aba Missões)
+  mostra o que está valorizado hoje, e o resumo do dia fecha a Caixa de
+  Envio item a item, com qualidade e variação aplicadas.
+- **4 segredos novos** (16 no total): Câmara Antiga (picareta de titânio
+  de presente), Coração de Cristal, Pescador de Lendas e Obra-Prima da
+  Cozinha — todos com pistas dentro do jogo. Museu cresceu para 20
+  peças e há 3 conquistas novas.
+- Save compatível: picareta e machado herdam o tier/experiência da
+  enxada e da foice combinadas, marcos da mina são deduzidos do andar
+  mais fundo já alcançado e os campos novos (qualidade, coleção) nascem
+  vazios. Quem estava no andar 5 continua de onde parou.
+- Ficam para depois: concurso de animais/colheita, filhotes, receitas
+  aprendidas com NPCs/TV e os anos 2–3 (v0.6).
+
 ## [0.4.0] - 2026-12-12
 
 ### Relacionamentos e família
