@@ -195,6 +195,29 @@ export const SECRETS: SecretDef[] = [
     rewardGold: 500,
     rewardItems: [{ itemId: 'mel_floral', qty: 1 }],
   },
+  {
+    id: 'rio_baixo_tesouro',
+    title: 'O Tesouro do Rio Baixo',
+    category: 'exploracao',
+    badge: 'Seca do Ano 2',
+    hint: 'No pico da seca do verão do ano 2, o rio baixo expõe o leito antigo: visite o Lago da Montanha com o nível no mínimo...',
+    lore: 'Entre as pedras do leito exposto, uma lata enferrujada do avô guardava moedas antigas e um bilhete: “Quem cuida da água na seca, colhe na chuva.”',
+    rewardDesc: '+900 G e 1x Relíquia do Vale',
+    rewardGold: 900,
+    rewardItems: [{ itemId: 'reliquia_vale', qty: 1 }],
+  },
+  {
+    id: 'carta_pos_assembleia',
+    title: 'A Carta Depois da Assembleia',
+    category: 'lenda',
+    badge: 'Final do Ano 3',
+    hint: 'Complete o caderno do avô (12 páginas) e chegue à assembleia do fim do ano 3: algumas cartas só chegam para quem ficou...',
+    lore: 'Na manhã depois da assembleia, uma carta com a letra do avô esperava na caixa de correio — escrita décadas atrás, para ser entregue só a quem completasse o caderno e os 3 anos.',
+    rewardDesc: '+1.500 G, 1x Néctar Dourado e Energia 100%',
+    rewardGold: 1500,
+    rewardItems: [{ itemId: 'elixir_dourado', qty: 1 }],
+    restoreFullStamina: true,
+  },
 ];
 
 export const SECRET_BY_ID: Record<string, SecretDef> = Object.fromEntries(

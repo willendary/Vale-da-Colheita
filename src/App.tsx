@@ -23,6 +23,8 @@ import {
 } from './game/data';
 import {
   advanceDay,
+  applyStoryChoice,
+  learnTvRecipe,
   buyAnimal,
   buyFarmUpgrade,
   buyItem,
@@ -485,7 +487,16 @@ export default function App() {
     showToast(
       `Bem-vindo de volta à ${worldRef.current.farmName}! ${SEASON_META[worldRef.current.season].name}, Dia ${worldRef.current.day}.`
     );
-  }, [showToast, syncHud]);
+    // v0.6.0: epílogo da assembleia pendente toca ao retomar o save.
+    if (worldRef.current.story.flags?.avaliacao_pendente && worldRef.current.story.evaluation) {
+      worldRef.current.story.flags = {
+        ...(worldRef.current.story.flags ?? {}),
+        avaliacao_pendente: false,
+      };
+      saveWorldOffline(worldRef.current);
+      playCutsceneById(`final_${worldRef.current.story.evaluation.ending}`);
+    }
+  }, [playCutsceneById, showToast, syncHud]);
 
   const handleConfirmSleep = useCallback(
     (fainted = false) => {
@@ -1377,6 +1388,16 @@ export default function App() {
             );
             farmAudio.play('pet');
           }}
+          onStoryChoice={(choice) => {
+            const res = applyStoryChoice(worldRef.current, choice);
+            if (res.applied) {
+              farmAudio.play('quest');
+              saveWorldOffline(worldRef.current);
+              refreshSaveSlots();
+              showToast(res.message);
+              syncHud();
+            }
+          }}
           onComplete={() => {
             const pendingModal = afterCutsceneModalRef.current;
             afterCutsceneModalRef.current = null;
@@ -1560,6 +1581,18 @@ export default function App() {
           const closingSummary = modal?.type === 'summary' ? modal.summary : null;
           setModal(null);
           if (closingSummary) {
+            if (
+              worldRef.current.story.flags?.avaliacao_pendente &&
+              worldRef.current.story.evaluation
+            ) {
+              worldRef.current.story.flags = {
+                ...(worldRef.current.story.flags ?? {}),
+                avaliacao_pendente: false,
+              };
+              saveWorldOffline(worldRef.current);
+              playCutsceneById(`final_${worldRef.current.story.evaluation.ending}`);
+              return;
+            }
             if (worldRef.current.story.flags?.child_arrival_pending) {
               worldRef.current.story.flags = {
                 ...(worldRef.current.story.flags ?? {}),
@@ -1797,6 +1830,16 @@ export default function App() {
           showToast(res.message);
           saveWorldOffline(worldRef.current);
           refreshSaveSlots();
+          syncHud();
+        }}
+        onLearnTvRecipe={() => {
+          const res = learnTvRecipe(worldRef.current);
+          farmAudio.play(res.learned ? 'quest' : 'talk');
+          showToast(res.message);
+          if (res.learned) {
+            saveWorldOffline(worldRef.current);
+            refreshSaveSlots();
+          }
           syncHud();
         }}
         onCheckTvEasterEgg={() => {

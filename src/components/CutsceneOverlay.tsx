@@ -13,6 +13,7 @@ import { SpeakerPortrait } from './PixelIcons';
 interface CutsceneOverlayProps {
   cutscene: CutsceneDef;
   onChoiceBonus?: (villagerId: VillagerId, amount: number) => void;
+  onStoryChoice?: (choice: NonNullable<CutsceneChoice['storyChoice']>) => void;
   onComplete: () => void;
 }
 
@@ -320,6 +321,7 @@ const IllustratedBackdrop: React.FC<{ kind: CutsceneBackdrop }> = ({ kind }) => 
 export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   cutscene,
   onChoiceBonus,
+  onStoryChoice,
   onComplete,
 }) => {
   const [stepIdx, setStepIdx] = useState(0);
@@ -379,6 +381,9 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   const handleSelectChoice = (choice: CutsceneChoice) => {
     if (choice.friendshipBonus && onChoiceBonus) {
       onChoiceBonus(choice.friendshipBonus.villagerId, choice.friendshipBonus.amount);
+    }
+    if (choice.storyChoice && onStoryChoice) {
+      onStoryChoice(choice.storyChoice);
     }
     setChoiceReply({
       speaker: choice.replySpeaker,

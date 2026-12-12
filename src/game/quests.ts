@@ -1,3 +1,4 @@
+import { assemblyPrep } from './finale';
 import type { AchievementDef, QuestDef, RecipeDef, WorldState } from './types';
 
 export const RECIPES: RecipeDef[] = [
@@ -241,6 +242,30 @@ export const RECIPES: RecipeDef[] = [
       { itemId: 'leite_bom', qty: 1 },
     ],
     requiresKitchenUpgrade: true,
+  },
+  {
+    id: 'rec_banquete_cooperativa',
+    resultItemId: 'banquete_vale',
+    name: 'Banquete da Cooperativa',
+    description: 'Receita da Ana Clara para a festa da marca do vale: milho, queijo artesanal e mel floral.',
+    ingredients: [
+      { itemId: 'milho', qty: 1 },
+      { itemId: 'queijo_artesanal', qty: 1 },
+      { itemId: 'mel_floral', qty: 1 },
+    ],
+    requiresKitchenUpgrade: true,
+    learnedFrom: 'Converse com a Ana Clara (2 corações) na Pousada.',
+  },
+  {
+    id: 'rec_cha_nascente',
+    resultItemId: 'cha_mel',
+    name: 'Chá da Nascente',
+    description: 'Receita do Canal 6 (Vida no Campo): Flor da Lua com Mel Floral, o chá do mutirão.',
+    ingredients: [
+      { itemId: 'flor_lua', qty: 1 },
+      { itemId: 'mel_floral', qty: 1 },
+    ],
+    learnedFrom: 'Assista ao Canal 6 · Receitas do Vale na TV da casa.',
   },
 ];
 
@@ -677,6 +702,82 @@ export const QUESTS: QuestDef[] = [
         ? 1
         : 0,
   },
+  {
+    id: 'q_seca_partilha',
+    title: 'A Partilha da Água',
+    category: 'historia',
+    giver: 'jeff',
+    giverName: 'Jorge',
+    description: 'No verão do ano 2, a seca aperta e a cooperativa decide a partilha da água: rodízio, prioridade ou mutirão da nascente.',
+    goalLabel: 'Decisão da partilha tomada',
+    target: 1,
+    rewardGold: 800,
+    rewardItems: [{ itemId: 'adubo', qty: 5 }],
+    getProgress: (w) => (w.story.droughtChoice ? 1 : 0),
+  },
+  {
+    id: 'q_escola_rural',
+    title: 'A Escola Não Fecha',
+    category: 'vila',
+    giver: 'mary',
+    giverName: 'Marina',
+    description: 'Apoie a vila contra o fechamento da escola rural durante o ano 2 da seca.',
+    goalLabel: 'Escola rural salva',
+    target: 1,
+    rewardGold: 900,
+    rewardFriendship: { villagerId: 'mary', amount: 40 },
+    getProgress: (w) => (w.story.flags?.escola_rural_salva ? 1 : 0),
+  },
+  {
+    id: 'q_concurso_festival',
+    title: 'Campeão do Concurso',
+    category: 'vila',
+    giver: 'thomas',
+    giverName: 'Prefeito Heitor',
+    description: 'Vença um concurso de festival (1º lugar dos jurados) com um produto na categoria certa e de qualidade.',
+    goalLabel: 'Concursos vencidos',
+    target: 1,
+    rewardGold: 1000,
+    getProgress: (w) => w.story.contestWins ?? 0,
+  },
+  {
+    id: 'q_marca_cooperativa',
+    title: 'A Marca do Vale',
+    category: 'historia',
+    giver: 'jeff',
+    giverName: 'Jorge',
+    description: 'Chegue ao ano 3 e veja a cooperativa lançar a marca Vale do Rio Claro.',
+    goalLabel: 'Marca lançada (ano 3)',
+    target: 1,
+    rewardGold: 1000,
+    rewardItems: [{ itemId: 'geleia_morango', qty: 2 }],
+    getProgress: (w) => (w.story.flags?.marca_cooperativa ? 1 : 0),
+  },
+  {
+    id: 'q_preparacao_assembleia',
+    title: 'Preparação da Assembleia',
+    category: 'historia',
+    giver: 'thomas',
+    giverName: 'Prefeito Heitor',
+    description: 'Complete a preparação comunitária da assembleia: amizades, museu, festivais, envios, sementes e concurso (aba História do diário).',
+    goalLabel: 'Itens da preparação concluídos',
+    target: 6,
+    rewardGold: 2500,
+    rewardItems: [{ itemId: 'elixir_dourado', qty: 1 }],
+    getProgress: (w) => assemblyPrep(w).filter((item) => item.done).length,
+  },
+  {
+    id: 'q_assembleia_final',
+    title: 'A Assembleia Final',
+    category: 'historia',
+    giver: 'thomas',
+    giverName: 'Prefeito Heitor',
+    description: 'Complete os 3 anos da condição da cooperativa e receba a avaliação da assembleia (o jogo livre continua depois).',
+    goalLabel: 'Avaliação realizada',
+    target: 1,
+    rewardGold: 3000,
+    getProgress: (w) => (w.story.evaluation ? 1 : 0),
+  },
 ];
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -956,7 +1057,30 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tier: 'prata',
     isUnlocked: (w) => w.discoveredSecrets.includes('masterpiece_dish'),
   },
-
+  {
+    id: 'ach_seca_superada',
+    title: 'Quem Cuida da Água',
+    description: 'Atravesse a seca do ano 2 até a chuva salvadora.',
+    icon: '🌧️',
+    tier: 'prata',
+    isUnlocked: (w) => Boolean(w.story.flags?.seca_superada),
+  },
+  {
+    id: 'ach_assembleia',
+    title: 'Três Anos de Vale',
+    description: 'Receba a avaliação da assembleia no fim do ano 3.',
+    icon: '🏆',
+    tier: 'ouro',
+    isUnlocked: (w) => Boolean(w.story.evaluation),
+  },
+  {
+    id: 'ach_concurso',
+    title: 'Troféu da Praça',
+    description: 'Vença um concurso de festival com 1º lugar dos jurados.',
+    icon: '🥇',
+    tier: 'prata',
+    isUnlocked: (w) => (w.story.contestWins ?? 0) >= 1,
+  },
 ];
 
 export function getActiveRecommendedQuest(world: WorldState): QuestDef | null {

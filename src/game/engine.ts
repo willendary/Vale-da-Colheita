@@ -56,6 +56,17 @@ import {
 } from './depth';
 export { getToolAreaTiles, MINE_MAX_FLOOR, mineFloorInfo } from './depth';
 import { unlockSecret } from './secrets';
+import {
+  ENDING_LABELS,
+  droughtPhaseAt,
+  droughtPhase,
+  droughtWeatherOverride,
+  finalizeEvaluation,
+  judgeFestivalEntry,
+  sprinklerWorksOn,
+  waterRefillAmount,
+} from './finale';
+export { applyStoryChoice, assemblyPrep, computeFinalEvaluation } from './finale';
 import { festivalKey, getFestivalOn, getNextFestival } from './festivals';
 import {
   getShopStatus,
@@ -113,7 +124,7 @@ import type {
   ZoneId,
 } from './types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface ZoneTransition {
   targetZone: ZoneId;
@@ -541,6 +552,12 @@ export function createInitialWorldState(farmName = 'Fazenda Sol Nascente'): Worl
       festivalAttendedKeys: [],
       flags: {},
       notebookPages: [1],
+      droughtChoice: null,
+      agrovaleFinalChoice: null,
+      evaluation: null,
+      contestWins: 0,
+      learnedRecipes: [],
+      newGamePlus: false,
     },
     discoveredSecrets: [],
     visitedSeasons: ['primavera'],
@@ -959,6 +976,21 @@ export function triggerTvEasterEgg(world: WorldState): { unlocked: boolean; mess
   };
 }
 
+/** v0.6.0: Canal 6 da TV ensina o Chá da Nascente. */
+export function learnTvRecipe(world: WorldState): { learned: boolean; message: string } {
+  if ((world.story.learnedRecipes ?? []).includes('rec_cha_nascente')) {
+    return {
+      learned: false,
+      message: 'Canal 6 · Receitas do Vale: hoje reprisa o Chá da Nascente (Flor da Lua + Mel Floral).',
+    };
+  }
+  world.story.learnedRecipes = [...(world.story.learnedRecipes ?? []), 'rec_cha_nascente'];
+  return {
+    learned: true,
+    message: 'Canal 6 · Receitas do Vale: você aprendeu o Chá da Nascente! Já está na sua cozinha.',
+  };
+}
+
 export function triggerKonamiSecret(world: WorldState): { unlocked: boolean; message: string } {
   const sec = unlockSecret(world, 'konami_code');
   if (sec?.unlocked) {
@@ -973,6 +1005,16 @@ export function triggerKonamiSecret(world: WorldState): { unlocked: boolean; mes
 }
 
 export function checkAmbientZoneSecrets(world: WorldState): { secretId: string; message: string } | null {
+  // v0.6.0: leito exposto no pico da seca guarda o tesouro do rio baixo.
+  if (
+    world.zone === 'lake' &&
+    droughtPhase(world) === 'pico' &&
+    !world.discoveredSecrets.includes('rio_baixo_tesouro')
+  ) {
+    const sec = unlockSecret(world, 'rio_baixo_tesouro');
+    if (sec?.unlocked) return { secretId: 'rio_baixo_tesouro', message: sec.message };
+  }
+
   if (
     world.weather === 'chuvoso' &&
     (world.zone === 'lake' || world.zone === 'orchard' || world.zone === 'farm') &&
@@ -1187,9 +1229,24 @@ export function participateInFestival(
   }
   let bonusGold = 0;
   let preferred = false;
+  // v0.6.0: jurados do concurso avaliam a oferenda antes de ela sair da mochila.
+  const judging =
+    offeringItemId && (world.inventory[offeringItemId] ?? 0) > 0
+      ? judgeFestivalEntry(
+          world,
+          offeringItemId,
+          festival.preferredCategories.includes(ITEMS[offeringItemId].category)
+        )
+      : null;
   if (offeringItemId && removeInventory(world, offeringItemId, 1)) {
     preferred = festival.preferredCategories.includes(ITEMS[offeringItemId].category);
     bonusGold = Math.round(ITEMS[offeringItemId].sellPrice * (preferred ? 5 : 2.5));
+    if (judging) {
+      bonusGold += judging.bonusGold;
+      if (judging.placement === 1) {
+        world.story.contestWins = (world.story.contestWins ?? 0) + 1;
+      }
+    }
   }
   const rewardGold = festival.baseRewardGold + bonusGold;
   world.story.festivalAttendedKeys.push(key);
@@ -1213,7 +1270,7 @@ export function participateInFestival(
     powerBerryFound: pb.awarded,
     message: pb.awarded
       ? `Campeão de ${festival.name}! +${rewardGold} G, +${festival.friendshipReward} Amizade geral e um Fruto da Terra (+15 EN Máx)!`
-      : `Celebrou ${festival.name}! +${rewardGold} G${preferred ? ' (oferenda perfeita para a festa!)' : ''} e +${festival.friendshipReward} Amizade com todos os moradores!`,
+      : `Celebrou ${festival.name}! +${rewardGold} G${preferred ? ' (oferenda perfeita para a festa!)' : ''} e +${festival.friendshipReward} Amizade com todos os moradores!${judging ? ` ${judging.judgeLine}` : ''}`,
   };
 }
 
@@ -1344,6 +1401,14 @@ export function getVillagerDialogue(world: WorldState, villagerId: VillagerId): 
   if (world.weather === 'chuvoso') {
     return `${greeting}${def.rainDialogue}`;
   }
+  // v0.6.0: a seca do ano 2 entra nas conversas da vila.
+  const phase = droughtPhase(world);
+  if (phase === 'seca' || phase === 'pico') {
+    return `${greeting}O rio baixou tanto que dá para ver as pedras do fundo... ${def.dialogues[world.season][(world.day - 1) % def.dialogues[world.season].length]}`;
+  }
+  if (phase === 'alerta') {
+    return `${greeting}Você viu o nível do rio? A cooperativa já fala em partilha de água para o verão. ${def.dialogues[world.season][(world.day - 1) % def.dialogues[world.season].length]}`;
+  }
   const lines = def.dialogues[world.season];
   return `${greeting}${lines[(world.day - 1) % lines.length]}`;
 }
@@ -1370,10 +1435,21 @@ export function talkToVillager(
 
   const heartEvent = checkHeartEventCutscene(world, villagerId);
   const baseText = getVillagerDialogue(world, villagerId);
+  // v0.6.0: Ana Clara ensina o Banquete da Cooperativa a partir de 2 corações.
+  let learnedNote = '';
+  if (
+    villagerId === 'ann' &&
+    state.friendship >= 200 &&
+    !(world.story.learnedRecipes ?? []).includes('rec_banquete_cooperativa')
+  ) {
+    world.story.learnedRecipes = [...(world.story.learnedRecipes ?? []), 'rec_banquete_cooperativa'];
+    learnedNote = ' Ah, e anota aí minha receita do Banquete da Cooperativa — já está na sua cozinha!';
+  }
   return {
-    text: bonusGiftItem
-      ? `${baseText} Preparei 1x ${ITEMS[bonusGiftItem].name} com carinho para o seu dia!`
-      : baseText,
+    text:
+      (bonusGiftItem
+        ? `${baseText} Preparei 1x ${ITEMS[bonusGiftItem].name} com carinho para o seu dia!`
+        : baseText) + learnedNote,
     gainedFriendship: gained,
     triggeredCutsceneId: heartEvent ?? undefined,
     bonusGiftItem,
@@ -1687,6 +1763,9 @@ export function cookRecipe(
 ): { ok: boolean; message: string; quality?: QualityTier; secretUnlocked?: string } {
   const recipe = RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { ok: false, message: 'Receita não encontrada.' };
+  if (recipe.learnedFrom && !(world.story.learnedRecipes ?? []).includes(recipe.id)) {
+    return { ok: false, message: `Receita ainda não aprendida. ${recipe.learnedFrom}` };
+  }
   if (recipe.requiresKitchenUpgrade && !world.upgrades.kitchen) {
     return { ok: false, message: 'Compre a Cozinha Completa no Armazém para fazer esta receita!' };
   }
@@ -2498,7 +2577,7 @@ export function performAction(
 
   // 3b. Farm Well (+ Secret Treasure on 3rd inspection!)
   if (tile === 'well') {
-    world.player.waterCanLevel = world.player.maxWaterCan;
+    world.player.waterCanLevel = waterRefillAmount(world);
     world.player.actionAnimTimer = 0.25;
     world.player.actionTool = 'regador';
     world.wellInspectCount = (world.wellInspectCount ?? 0) + 1;
@@ -2514,7 +2593,7 @@ export function performAction(
     return {
       ok: true,
       secretUnlocked,
-      message: `Regador cheio no Poço da Fazenda! (${world.player.maxWaterCan}/${world.player.maxWaterCan})${wellSecMsg}`,
+      message: `${world.player.waterCanLevel < world.player.maxWaterCan ? 'Poço baixo na seca: regador só até a metade' : 'Regador cheio no Poço da Fazenda'}! (${world.player.waterCanLevel}/${world.player.maxWaterCan})${wellSecMsg}`,
       sound: secretUnlocked ? 'secret_chime' : 'water',
       particle: { kind: secretUnlocked ? 'sparkle' : 'water', tileX: tx, tileY: ty },
     };
@@ -2889,12 +2968,12 @@ export function performAction(
       }
     }
     if (activeEntry.kind === 'tool' && activeEntry.id === 'regador') {
-      world.player.waterCanLevel = world.player.maxWaterCan;
+      world.player.waterCanLevel = waterRefillAmount(world);
       world.player.actionAnimTimer = 0.25;
       world.player.actionTool = 'regador';
       return {
         ok: true,
-        message: `Regador cheio! (${world.player.maxWaterCan}/${world.player.maxWaterCan})`,
+        message: `${world.player.waterCanLevel < world.player.maxWaterCan ? 'Rio baixo na seca: regador só até a metade' : 'Regador cheio'}! (${world.player.waterCanLevel}/${world.player.maxWaterCan})`,
         sound: 'water',
         particle: { kind: 'water', tileX: tx, tileY: ty },
       };
@@ -3320,8 +3399,12 @@ export function advanceDay(
 
   // 3. Weather transition
   const prevWasRain = world.weather === 'chuvoso';
-  const nextWeather = seasonChanged ? rollWeather(nextSeason, rng) : world.tomorrowWeather;
-  const nextTomorrowWeather = rollWeather(nextSeason, rng);
+  // v0.6.0: seca roteirizada do ano 2 força o clima (sem chuva até o dia 26).
+  const nextWeather =
+    droughtWeatherOverride(nextYear, nextSeason, nextDay) ??
+    (seasonChanged ? rollWeather(nextSeason, rng) : world.tomorrowWeather);
+  const nextTomorrowWeather =
+    droughtWeatherOverride(nextYear, nextSeason, nextDay + 1) ?? rollWeather(nextSeason, rng);
 
   world.day = nextDay;
   world.season = nextSeason;
@@ -3337,11 +3420,13 @@ export function advanceDay(
   // v0.4.0: cônjuge ajuda na fazenda — rega num dia, cuida dos animais no outro.
   const spouseWatersToday = Boolean(world.story.spouseId) && nextDay % 2 === 0;
   const spouseFeedsToday = Boolean(world.story.spouseId) && nextDay % 2 === 1;
+  const sprinklerOn = world.upgrades.sprinklerWell && sprinklerWorksOn(world, nextDay);
   const autoWater =
     nextWeather === 'chuvoso' ||
-    world.upgrades.sprinklerWell ||
+    sprinklerOn ||
     world.sprites.waterDaysLeft > 0 ||
     spouseWatersToday;
+  let cropsStressed = 0;
 
   for (const plot of Object.values(world.plots)) {
     if (plot.cropId && !plot.wilted) {
@@ -3358,6 +3443,10 @@ export function advanceDay(
             plot.mature = true;
           }
         }
+      } else if (!plot.mature && droughtPhaseAt(completedYear, completedSeason, completedDay) === 'pico') {
+        // Pico da seca: dia sem água custa 1 dia de crescimento.
+        plot.growthDays = Math.max(0, plot.growthDays - 1);
+        cropsStressed += 1;
       }
     }
     plot.watered = plot.tilled && autoWater;
@@ -3377,7 +3466,7 @@ export function advanceDay(
           }
         }
       }
-      plot.watered = plot.tilled && (world.upgrades.sprinklerWell || world.sprites.waterDaysLeft > 0);
+      plot.watered = plot.tilled && (sprinklerOn || world.sprites.waterDaysLeft > 0);
     }
   }
 
@@ -3497,6 +3586,18 @@ export function advanceDay(
   if (fainted) world.story.faintedCount += 1;
   world.story.chapter = computeStoryChapter(world);
   syncStoryProgress(world);
+  // v0.6.0: fim do ano 3 → assembleia avalia e o epílogo fica pendente.
+  let evaluationNote: string | undefined;
+  if (nextYear >= 4 && !world.story.evaluation) {
+    const evaluation = finalizeEvaluation(world);
+    if (evaluation) {
+      world.story.flags = { ...(world.story.flags ?? {}), avaliacao_pendente: true };
+      evaluationNote = `Assembleia realizada: nota ${evaluation.total}/100 — ${ENDING_LABELS[evaluation.ending].title}.`;
+      if ((world.story.notebookPages ?? []).length >= 12) {
+        unlockSecret(world, 'carta_pos_assembleia');
+      }
+    }
+  }
   const newLetters = createMilestoneLetters(world);
   if (newLetters.length > 0) {
     world.mailbox = [...newLetters, ...world.mailbox];
@@ -3605,6 +3706,17 @@ export function advanceDay(
     surgeItemTomorrow: world.surgeItemToday,
     fortuneTomorrow: world.fortuneToday,
     marketNote,
+    droughtNote:
+      droughtPhase(world) === 'pico'
+        ? `Pico da seca: rio baixo, sem chuva até o dia 26${cropsStressed > 0 ? ` e ${cropsStressed} planta(s) sofreram estresse hídrico` : ''}.`
+        : droughtPhase(world) === 'seca'
+          ? 'Seca do ano 2: o rio baixou e a água virou assunto da cooperativa.'
+          : droughtPhase(world) === 'chuva_salvadora'
+            ? 'A chuva salvadora chegou ao vale! Rio e açude se recuperando.'
+            : droughtPhase(world) === 'alerta'
+              ? 'Alerta de seca: o verão do ano 2 vem sem chuva. Prepare-se para a partilha da água.'
+              : undefined,
+    evaluationNote,
   };
   world.lastSummary = summary;
   return summary;
@@ -3654,6 +3766,31 @@ export function migrateStoryProgress(
   }
   if (story.child === undefined) story.child = null;
   if (story.spouseId) story.datingId = null;
+  // v0.6.0: seca/assembleia — saves antigos nascem sem escolha nem avaliação.
+  const droughtChoices = ['compartilhar', 'priorizar_fazenda', 'mutirao_nascente'];
+  if (!story.droughtChoice || !droughtChoices.includes(story.droughtChoice)) {
+    story.droughtChoice = null;
+  }
+  const agrovaleChoices = ['recusar', 'negociar', 'aceitar'];
+  if (!story.agrovaleFinalChoice || !agrovaleChoices.includes(story.agrovaleFinalChoice)) {
+    story.agrovaleFinalChoice = null;
+  }
+  const ev = story.evaluation;
+  if (
+    !ev ||
+    typeof ev.total !== 'number' ||
+    !['cooperativa', 'agrovale', 'independente'].includes(ev.ending)
+  ) {
+    story.evaluation = null;
+  }
+  story.contestWins =
+    typeof story.contestWins === 'number' && story.contestWins > 0
+      ? Math.floor(story.contestWins)
+      : 0;
+  story.learnedRecipes = Array.isArray(story.learnedRecipes)
+    ? story.learnedRecipes.filter((id) => typeof id === 'string')
+    : [];
+  story.newGamePlus = Boolean(story.newGamePlus || story.evaluation);
   return story;
 }
 
@@ -3672,6 +3809,7 @@ export function deserializeWorld(raw: string): WorldState | null {
     }
     if (
       parsed.version !== SAVE_VERSION &&
+      parsed.version !== 5 &&
       parsed.version !== 4 &&
       parsed.version !== 3 &&
       parsed.version !== 2 &&
@@ -3783,6 +3921,10 @@ export function deserializeWorld(raw: string): WorldState | null {
       version: SAVE_VERSION,
       zone: isUpgradingFromSmallMap ? 'farm' : parsed.zone ?? 'farm',
       mineFloor: Math.max(1, Math.min(MINE_MAX_FLOOR, parsed.mineFloor ?? 1)),
+      weather:
+        droughtWeatherOverride(parsed.year ?? 1, parsed.season, parsed.day ?? 1) ??
+        parsed.weather ??
+        base.weather,
       fortuneToday: parsed.fortuneToday ?? base.fortuneToday,
       surgeItemToday: parsed.surgeItemToday ?? base.surgeItemToday,
       player: {

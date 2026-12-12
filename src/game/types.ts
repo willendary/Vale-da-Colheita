@@ -264,6 +264,8 @@ export interface RecipeDef {
   description: string;
   ingredients: Array<{ itemId: ItemId; qty: number }>;
   requiresKitchenUpgrade?: boolean;
+  /** v0.6.0: receita só aparece depois de aprendida (morador/TV). */
+  learnedFrom?: string;
 }
 
 export type ArtisanMachineId = 'cheese_maker' | 'mayo_maker' | 'yarn_loom' | 'jam_press' | 'smelter';
@@ -436,6 +438,10 @@ export interface DaySummary {
   fortuneTomorrow?: 'alta' | 'normal' | 'misterio';
   /** v0.5.0: leitura do mercado da cooperativa no fechamento do dia. */
   marketNote?: string;
+  /** v0.6.0: aviso da seca do ano 2 / da assembleia no fechamento do dia. */
+  droughtNote?: string;
+  /** v0.6.0: a assembleia avaliou a fazenda nesta virada (fim do ano 3). */
+  evaluationNote?: string;
 }
 
 export interface MailLetter {
@@ -467,6 +473,10 @@ export interface CutsceneChoice {
   replySpeaker: SpeakerId;
   replyMood?: PortraitMood;
   friendshipBonus?: { villagerId: VillagerId; amount: number };
+  /** v0.6.0: escolha de história com consequência (seca / oferta final). */
+  storyChoice?:
+    | { kind: 'drought'; value: DroughtChoice }
+    | { kind: 'agrovale_final'; value: AgrovaleFinalChoice };
 }
 
 export interface CutsceneStep {
@@ -596,6 +606,30 @@ export interface ChildState {
   affection: number;
 }
 
+/** v0.6.0: escolha na seca do ano 2 (partilha da água da cooperativa). */
+export type DroughtChoice = 'compartilhar' | 'priorizar_fazenda' | 'mutirao_nascente';
+
+/** v0.6.0: resposta à oferta final da AgroVale no ano 3. */
+export type AgrovaleFinalChoice = 'recusar' | 'negociar' | 'aceitar';
+
+/** v0.6.0: os três finais da assembleia. */
+export type EndingId = 'cooperativa' | 'agrovale' | 'independente';
+
+/** v0.6.0: avaliação final (fim do ano 3), guardada no save para o epílogo/diário. */
+export interface FinalEvaluation {
+  /** Pontos por critério (0..100 cada). */
+  farm: number;
+  relationships: number;
+  community: number;
+  secretsMuseum: number;
+  storyChoices: number;
+  /** Média ponderada 0..100. */
+  total: number;
+  ending: EndingId;
+  /** Ano em que a avaliação foi feita (4 = manhã seguinte ao fim do ano 3). */
+  evaluatedYear: number;
+}
+
 export interface StoryProgress {
   chapter: number; // 1..4
   seenCutscenes: string[];
@@ -619,6 +653,18 @@ export interface StoryProgress {
   flags?: Record<string, boolean>;
   /** v0.2.0: páginas do caderno do avô já recuperadas (1..12). */
   notebookPages?: number[];
+  /** v0.6.0: escolha da partilha de água na seca do ano 2. */
+  droughtChoice?: DroughtChoice | null;
+  /** v0.6.0: resposta à oferta final da AgroVale (ano 3). */
+  agrovaleFinalChoice?: AgrovaleFinalChoice | null;
+  /** v0.6.0: avaliação da assembleia (null até o fim do ano 3). */
+  evaluation?: FinalEvaluation | null;
+  /** v0.6.0: vitórias em concursos de festival (julgamento com oferenda). */
+  contestWins?: number;
+  /** v0.6.0: receitas aprendidas com moradores/TV (ids de RecipeDef). */
+  learnedRecipes?: string[];
+  /** v0.6.0: após a assembleia, o jogo livre continua (ano 4+); flag de legado. */
+  newGamePlus?: boolean;
 }
 
 export interface WorldState {

@@ -1,5 +1,50 @@
 # Changelog — Vale da Colheita
 
+## [0.6.0] - 2026-12-12
+
+### Anos 2 e 3: seca, assembleia final e finais
+- **Ano 2 — seca roteirizada**: alerta no fim da primavera, verão sem
+  chuva (clima forçado), pico nos dias 8–25 com **rio/lago baixos**
+  (margem de lama rachada no visual), planta sem água perdendo
+  crescimento, regador enchendo só até a metade sem organização, e a
+  **chuva salvadora** no dia 26. Diálogos da vila e cartas acompanham.
+- **Partilha da água com consequência**: na assembleia da cooperativa
+  você escolhe **rodízio** (aspersor em dias alternados, vila unida),
+  **priorizar a fazenda** (água todo dia, amizade e rio sofrem) ou
+  **mutirão da nascente** (1.200 G, água todo dia e rio se recuperando).
+  A escolha conta na avaliação final e rever a cena não reaplica o custo.
+- **Escola rural**: arco do ano 2 com cena, carta e página 9 do caderno;
+  página 10 no pico da seca, 11 na marca da cooperativa e 12 na reta
+  final — caderno completo (12/12) fecha o banco de sementes crioulas.
+- **Ano 3 — marca e decisão**: a cooperativa lança a marca Vale do Rio
+  Claro, a AgroVale faz a **oferta final** (recusar, arrendar parcial
+  por 5.000 G ou aceitar a compra por 20.000 G de sinal) e o diário
+  mostra a **preparação da assembleia** (amizades, museu, festivais,
+  envios, sementes e concurso).
+- **Avaliação final e 3 finais**: no fim do ano 3 a assembleia pontua
+  fazenda, relacionamentos, comunidade, segredos/museu e escolhas da
+  história (nota 0–100 com detalhamento no diário e na ata por carta).
+  Finais: **Triunfo da Cooperativa**, **A AgroVale Compra a Terra** e
+  **Independente, do Seu Jeito**, com epílogo em cutscene — e o **jogo
+  livre continua** no ano 4 em diante, sem perder o save.
+- **Concurso de festival julgado**: jurados pontuam o produto levado
+  (categoria certa, valor, qualidade do prato/produto animal e afeto
+  dos animais), com pódio 1º/2º/3º, prêmio extra e vitória contando
+  para a preparação da assembleia.
+- **Receitas aprendidas**: Banquete da Cooperativa com a Ana Clara
+  (2 corações) e Chá da Nascente no Canal 6 da TV — 26 receitas no
+  total, com as bloqueadas mostrando a pista na cozinha.
+- **2 segredos novos** (18 no total): O Tesouro do Rio Baixo (leito
+  exposto no pico da seca) e A Carta Depois da Assembleia (caderno
+  completo + assembleia). 6 missões e 3 conquistas novas.
+- Save compatível (versão 6): saves antigos carregam com escolha da
+  seca, oferta final e avaliação vazias; quem já passou do ano 3 é
+  avaliado na próxima virada de dia. Toque-para-andar, D-pad e
+  controle sem mudanças.
+- Fica para a v1.0: filhotes de animais, balanceamento fino com
+  playtest dos 3 anos, acessibilidade (fonte/contraste) e página do
+  jogo com capturas.
+
 ## [0.5.0] - 2026-12-12
 
 ### Profundidade: mina, pesca lendária, cozinha, animais, ferramentas e economia

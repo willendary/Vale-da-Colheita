@@ -11,6 +11,7 @@ import {
 } from './data';
 import { getFacingTile, getVillagerLocation } from './engine';
 import { getToolAreaTiles } from './depth';
+import { riverLevel } from './finale';
 import { getFestivalOn } from './festivals';
 import { INTERIORS, interiorCols, interiorRows, interiorTileAt } from './interiors';
 import { childStageForAge, getChildLocation } from './relationships';
@@ -412,8 +413,8 @@ export class FarmRenderer {
    * organic dirt/stone roads, handcrafted buildings, fences, and lush varied botanical trees
    * into an offscreen canvas so active rendering is both ultra-detailed and super fast.
    */
-  private ensureTerrainCache(zone: ZoneId, season: Season, isNight: boolean): HTMLCanvasElement {
-    const key = `${zone}_${season}_${isNight ? 'n' : 'd'}`;
+  private ensureTerrainCache(zone: ZoneId, season: Season, isNight: boolean, river = 1): HTMLCanvasElement {
+    const key = `${zone}_${season}_${isNight ? 'n' : 'd'}_r${Math.round(river * 20)}`;
     if (this.terrainCache && this.terrainCacheKey === key) {
       return this.terrainCache;
     }
@@ -790,7 +791,7 @@ export class FarmRenderer {
     }
 
     // 6. Seamless Natural Water Basins, Crystal Pool, Ocean & Hot Spring
-    this.drawSeamlessWaterBase(ctx, zone, season);
+    this.drawSeamlessWaterBase(ctx, zone, season, river);
 
     // 6b. Wooden Fishing Piers extending over water
     for (let ty = 0; ty < MAP_ROWS; ty++) {
@@ -886,7 +887,7 @@ export class FarmRenderer {
     }
   }
 
-  private drawSeamlessWaterBase(ctx: CanvasRenderingContext2D, zone: ZoneId, season: Season): void {
+  private drawSeamlessWaterBase(ctx: CanvasRenderingContext2D, zone: ZoneId, season: Season, river = 1): void {
     const isWinter = season === 'inverno';
 
     const paintNaturalPond = (x: number, y: number, w: number, h: number, radius: number, isSpring = false) => {
@@ -899,6 +900,29 @@ export class FarmRenderer {
       ctx.fillStyle = isSpring ? '#8d8b82' : isWinter ? '#bfd2e0' : '#bda377';
       roundRectPath(ctx, x - 3, y - 2, w + 6, h + 5, radius + 3);
       ctx.fill();
+
+      // v0.6.0: seca do ano 2 — margem de lama rachada e água encolhida.
+      const droughtInset = !isSpring && river < 0.9 ? (1 - river) * Math.min(w, h) * 0.3 : 0;
+      if (droughtInset > 2) {
+        ctx.fillStyle = '#c9a86a';
+        roundRectPath(ctx, x, y, w, h, radius);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(122, 84, 40, 0.55)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < 7; i++) {
+          const cx = x + ((i * 53) % Math.max(20, w - 24)) + 12;
+          const cy = y + ((i * 37) % Math.max(16, h - 18)) + 9;
+          ctx.beginPath();
+          ctx.moveTo(cx - 9, cy);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(cx + 9, cy - 2);
+          ctx.stroke();
+        }
+      }
+      const wx = x + droughtInset;
+      const wy = y + droughtInset * 0.8;
+      const ww = Math.max(24, w - droughtInset * 2);
+      const wh = Math.max(20, h - droughtInset * 1.6);
 
       // Continuous deep-to-shallow natural water gradient
       const cx = x + w * 0.5;
@@ -919,13 +943,13 @@ export class FarmRenderer {
         wGrad.addColorStop(1, '#58b8cc');
       }
       ctx.fillStyle = wGrad;
-      roundRectPath(ctx, x, y, w, h, radius);
+      roundRectPath(ctx, wx, wy, ww, wh, Math.max(6, radius - droughtInset * 0.4));
       ctx.fill();
 
       // Soft inner bank reflection & underwater stones
       ctx.strokeStyle = isSpring ? 'rgba(220,255,252,0.35)' : 'rgba(210,244,255,0.28)';
       ctx.lineWidth = 2.5;
-      roundRectPath(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(4, radius - 3));
+      roundRectPath(ctx, wx + 3, wy + 3, ww - 6, wh - 6, Math.max(4, radius - 3));
       ctx.stroke();
 
       // Winter crystalline ice sheen reflections on frozen ponds
@@ -2376,7 +2400,7 @@ export class FarmRenderer {
 
     // 1. Blit pre-painted seamless 2D world + buildings + botanical trees (1 single drawImage!)
     const isNight = world.minutes >= 1060;
-    const terrain = this.ensureTerrainCache(world.zone, world.season, isNight);
+    const terrain = this.ensureTerrainCache(world.zone, world.season, isNight, riverLevel(world));
     ctx.drawImage(terrain, 0, 0);
 
     // 1b. Distant treeline parallax along the top edge (moves slower than camera)

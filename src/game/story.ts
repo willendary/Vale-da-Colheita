@@ -1,4 +1,5 @@
 import { FESTIVALS } from './festivals';
+import { ENDING_LABELS, assemblyPrep, droughtPhase } from './finale';
 import { RELATIONSHIP_CUTSCENES } from './relationships';
 import type { CutsceneDef, MailLetter, Season, WorldState } from './types';
 
@@ -96,25 +97,25 @@ export const GRANDFATHER_DIARY_ENTRIES: NotebookEntry[] = [
     page: 9,
     title: 'Página 9 — A Escola Rural',
     text: '“Escola no campo não é luxo: é onde o filho do pequeno aprende a ler a ata da cooperativa. Se um dia quiserem fechar a nossa, junte a vila inteira. Criança que estuda perto de casa volta para casa.”',
-    unlockHint: 'Comece o ano 2 no Vale do Rio Claro.',
+    unlockHint: 'Comece o ano 2: a escola rural entra na pauta da cooperativa.',
   },
   {
     page: 10,
     title: 'Página 10 — O Açude e a Nascente',
     text: '“O açude atrás do pomar segura a água do inverno para o verão. Limpe a sanga, plante mata na beira e não deixe gado pisotear a nascente. Água guardada em comum vale mais que cerca nova.”',
-    unlockHint: 'Enfrente o verão do ano 2.',
+    unlockHint: 'Enfrente o pico da seca do verão do ano 2 (o rio baixo guarda a página).',
   },
   {
     page: 11,
     title: 'Página 11 — A Marca do Vale',
     text: '“Queijo, geleia, mel e farinha com nome do vale valem o dobro na cidade. Não vendemos só produto: vendemos a história de quem fez. Um dia a cooperativa vai ter marca própria — tomara que você esteja aqui para ver.”',
-    unlockHint: 'Comece o ano 3 no Vale do Rio Claro.',
+    unlockHint: 'Comece o ano 3, quando a cooperativa lança a marca do vale.',
   },
   {
     page: 12,
     title: 'Página 12 — Para a Assembleia',
     text: '“Se você leu até aqui, meu neto, a fazenda já é sua de verdade — não pelo papel, mas pelo cuidado. Na assembleia, não defenda só a terra: defenda a feira, a escola, o rio e as sementes. O resto, o vale faz junto.”',
-    unlockHint: 'Chegue ao outono do ano 3 com o caderno quase completo.',
+    unlockHint: 'Chegue ao outono do ano 3, na reta final para a assembleia.',
   },
 ];
 
@@ -678,6 +679,296 @@ export const CUTSCENES: Record<string, CutsceneDef> = {
   },
 
 
+  // ---- v0.6.0: ano 2 (seca e comunidade) ----
+  ano2_seca_alerta: {
+    id: 'ano2_seca_alerta',
+    title: 'O Rio Baixou',
+    chapterLabel: 'Capítulo III — Seca e Comunidade · Primavera, Ano 2',
+    steps: [
+      {
+        speaker: 'kai',
+        speakerName: 'Margem do Rio Claro',
+        backdrop: 'goddess_lake',
+        text: 'As pedras do fundo do rio apareceram pela primeira vez em anos. Caio aponta as marcas antigas na ponte: o nível está abaixo da marca da grande seca que o seu avô registrou no caderno.',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'sad',
+        backdrop: 'village_square',
+        text: 'A previsão é dura: o verão do ano 2 vem sem chuva. A cooperativa vai precisar decidir como partilhar a água — e a escola rural entrou na lista de cortes do município. Ano de cuidar um do outro, vizinho.',
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Caderno do Avô — Página 9',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: 'Marina entrega a página 9, achada no arquivo da escola: “Escola no campo não é luxo: é onde o filho do pequeno aprende a ler a ata da cooperativa. Se um dia quiserem fechar a nossa, junte a vila inteira.”',
+      },
+    ],
+  },
+
+  ano2_partilha_agua: {
+    id: 'ano2_partilha_agua',
+    title: 'A Partilha da Água',
+    chapterLabel: 'Capítulo III — Seca e Comunidade · Verão, Ano 2',
+    steps: [
+      {
+        speaker: 'jeff',
+        speakerName: 'Assembleia da Cooperativa',
+        backdrop: 'village_square',
+        text: 'O verão chegou sem uma nuvem. O açude está pela metade, o rio virou fio e cada família quer garantir sua lavoura. Jorge abre a ata: “Precisamos decidir hoje como a água vai ser partilhada.”',
+      },
+      {
+        speaker: 'mary',
+        speakerName: 'Marina (Biblioteca)',
+        mood: 'neutral',
+        backdrop: 'village_square',
+        text: 'O caderno do seu avô fala do mutirão da nascente: limpar a sanga e plantar mata ciliar segura a água para todo mundo. Custa caro e dá trabalho — mas foi assim que o vale venceu a grande seca.',
+        choices: [
+          {
+            label: '“Rodízio justo: cada fazenda rega em dias alternados.”',
+            reply: 'Ata aprovada! Rodízio organizado pela cooperativa: seu aspersor funciona em dias alternados, o regador enche cheio e ninguém fica sem água. A vila agradece.',
+            replySpeaker: 'jeff',
+            replyMood: 'happy',
+            storyChoice: { kind: 'drought', value: 'compartilhar' },
+          },
+          {
+            label: '“Minha fazenda primeiro. Preciso cumprir a condição.”',
+            reply: 'O silêncio na praça pesa. Sua água está garantida todo dia — mas o rio vai baixar ainda mais, e a vila vai lembrar disso na assembleia do ano 3.',
+            replySpeaker: 'thomas',
+            replyMood: 'sad',
+            storyChoice: { kind: 'drought', value: 'priorizar_fazenda' },
+          },
+          {
+            label: '“Mutirão da nascente! Eu banco 1.200 G e a gente recupera a mata ciliar.”',
+            reply: 'A praça explode em palmas! Beto, Lucas e Nino já pegaram as enxadas. Água todo dia, rio se recuperando — e o nome do seu avô ecoando na sanga limpa.',
+            replySpeaker: 'mary',
+            replyMood: 'happy',
+            storyChoice: { kind: 'drought', value: 'mutirao_nascente' },
+          },
+        ],
+      },
+    ],
+  },
+
+  ano2_chuva_salvadora: {
+    id: 'ano2_chuva_salvadora',
+    title: 'A Chuva Salvadora',
+    chapterLabel: 'Capítulo III — Seca e Comunidade · Verão, Ano 2',
+    steps: [
+      {
+        speaker: 'goddess',
+        speakerName: 'Clara (Botânica do Lago)',
+        mood: 'happy',
+        backdrop: 'goddess_lake',
+        text: 'Depois de semanas de sol impiedoso, o céu fecha de repente e a chuva cai grossa sobre o vale inteiro! Crianças correm para a praça, o rio volta a cantar e o açude sobe palmo a palmo.',
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Caderno do Avô — Página 10',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: 'Na margem que a água devolveu, uma caixa de lata do avô aparece entre as pedras — dentro, a página 10: “Água guardada em comum vale mais que cerca nova.” A seca passou; a lição ficou.',
+      },
+    ],
+  },
+
+  ano2_escola_rural: {
+    id: 'ano2_escola_rural',
+    title: 'A Escola Não Fecha',
+    chapterLabel: 'Capítulo III — Seca e Comunidade · Outono, Ano 2',
+    steps: [
+      {
+        speaker: 'mary',
+        speakerName: 'Marina (Biblioteca)',
+        mood: 'sad',
+        backdrop: 'village_square',
+        text: 'O município quer fechar a escola rural “por economia”. Marina reuniu as atas antigas, as famílias assinaram o abaixo-assinado e a cooperativa ofereceu a banca da feira para custear o transporte das crianças.',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'happy',
+        backdrop: 'village_square',
+        text: 'Decisão revertida! A escola fica — e um jovem que tinha ido para a cidade voltou para dar aula. É assim que um vale se mantém vivo: um ano de cada vez, todo mundo junto.',
+        choices: [
+          {
+            label: '“Criança que estuda perto de casa volta para casa.”',
+            reply: 'Palavras do seu avô, não é? A página 9 do caderno virou cartaz na parede da escola. Obrigado por estar do nosso lado na seca e na escola.',
+            replySpeaker: 'mary',
+            replyMood: 'happy',
+            friendshipBonus: { villagerId: 'mary', amount: 20 },
+          },
+        ],
+      },
+    ],
+  },
+
+  // ---- v0.6.0: ano 3 (marca, oferta final e assembleia) ----
+  ano3_marca_cooperativa: {
+    id: 'ano3_marca_cooperativa',
+    title: 'A Marca do Vale',
+    chapterLabel: 'Capítulo IV — Colheita e Decisão · Primavera, Ano 3',
+    steps: [
+      {
+        speaker: 'jeff',
+        speakerName: 'Praça da Vila do Rio Claro',
+        backdrop: 'village_square',
+        text: 'Um banner novo sobre a banca: “Vale do Rio Claro — feito por quem mora aqui”. Queijo, geleia, mel e farinha da cooperativa agora têm marca própria e prateleira na cidade.',
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Caderno do Avô — Página 11',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: 'Marina lê a página 11 em voz alta: “Não vendemos só produto: vendemos a história de quem fez. Um dia a cooperativa vai ter marca própria — tomara que você esteja aqui para ver.” Você está.',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'neutral',
+        backdrop: 'morning_porch',
+        text: 'Este é o ano da decisão. No fim do inverno, a assembleia avalia os 3 anos: fazenda, amizades, comunidade, museu, segredos e suas escolhas. O diário (aba História) mostra a preparação — capriche!',
+      },
+    ],
+  },
+
+  ano3_oferta_final: {
+    id: 'ano3_oferta_final',
+    title: 'A Última Proposta da AgroVale',
+    chapterLabel: 'Capítulo IV — Colheita e Decisão · Outono, Ano 3',
+    steps: [
+      {
+        speaker: 'thomas',
+        speakerName: 'Varanda da Fazenda',
+        backdrop: 'morning_porch',
+        text: 'O carro preto volta à porteira, agora com dois representantes e uma pasta mais grossa. A assembleia é daqui a poucas semanas — e a AgroVale quer resolver antes dela.',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Representante da AgroVale',
+        mood: 'neutral',
+        backdrop: 'morning_porch',
+        text: 'Última proposta, e é generosa: 20.000 G de sinal agora pela Fazenda Sol Nascente, ou 5.000 G pelo arrendamento parcial da área de plantio. Pense no seu futuro — a assembleia pode não ser tão gentil.',
+        choices: [
+          {
+            label: '“Não vendo. A assembleia que decida — eu confio no vale.”',
+            reply: 'A vila inteira ouviu da estrada. Jorge já está ligando para todo mundo: “Ele recusou de novo!” Seja qual for o resultado, você não está sozinho.',
+            replySpeaker: 'jeff',
+            replyMood: 'happy',
+            storyChoice: { kind: 'agrovale_final', value: 'recusar' },
+          },
+          {
+            label: '“Arrendamento parcial: a fazenda continua minha.”',
+            reply: 'Negócio fechado: 5.000 G e só a área de plantio entra no arrendamento. A casa, o pomar e as sementes crioulas seguem seus. Equilíbrio, vizinho.',
+            replySpeaker: 'thomas',
+            replyMood: 'neutral',
+            storyChoice: { kind: 'agrovale_final', value: 'negociar' },
+          },
+          {
+            label: '“Aceito a compra. 20.000 G de sinal, fechado.”',
+            reply: 'O aperto de mão é rápido e frio. O sinal cai na sua conta, mas a praça fica em silêncio quando o carro levanta poeira na estrada. A assembleia só vai confirmar.',
+            replySpeaker: 'thomas',
+            replyMood: 'sad',
+            storyChoice: { kind: 'agrovale_final', value: 'aceitar' },
+          },
+        ],
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Caderno do Avô — Página 12',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: 'Naquela noite, a última página se solta da contracapa do caderno: “Na assembleia, não defenda só a terra: defenda a feira, a escola, o rio e as sementes. O resto, o vale faz junto.”',
+      },
+    ],
+  },
+
+  final_cooperativa: {
+    id: 'final_cooperativa',
+    title: 'Epílogo — Triunfo da Cooperativa',
+    chapterLabel: 'Assembleia Final · Fim do Ano 3',
+    steps: [
+      {
+        speaker: 'thomas',
+        speakerName: 'Assembleia do Vale do Rio Claro',
+        backdrop: 'village_square',
+        text: 'Praça cheia, ata lida em voz alta e votação quase unânime: a condição do seu avô foi cumprida com sobra. A Fazenda Sol Nascente é sua — e a cooperativa, com marca própria, é do vale inteiro.',
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Voz da Memória',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: '“Você não teve pressa, cuidou da água, da escola e das sementes. Esta terra é sua para sempre, meu neto — e o vale, de todo mundo.”',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'happy',
+        backdrop: 'morning_porch',
+        text: 'A AgroVale desistiu do vale. Continue vivendo no seu ritmo: ano 4 em diante é jogo livre, com festivais, concursos, segredos e colheitas sem prazo. Parabéns, guardião do Rio Claro!',
+      },
+    ],
+  },
+
+  final_agrovale: {
+    id: 'final_agrovale',
+    title: 'Epílogo — A AgroVale Compra a Terra',
+    chapterLabel: 'Assembleia Final · Fim do Ano 3',
+    steps: [
+      {
+        speaker: 'thomas',
+        speakerName: 'Assembleia do Vale do Rio Claro',
+        backdrop: 'village_square',
+        text: 'A ata é lida com a praça em silêncio: a venda da Fazenda Sol Nascente para a AgroVale está confirmada. A monocultura avança — mas o contrato guarda sua casa e seu sítio no vale.',
+      },
+      {
+        speaker: 'mary',
+        speakerName: 'Marina (Biblioteca)',
+        mood: 'sad',
+        backdrop: 'village_square',
+        text: 'O banco de sementes crioulas fica com você, guardado na biblioteca. Terra se compra e se vende; semente guardada é futuro guardado — seu avô sabia disso melhor que ninguém.',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'neutral',
+        backdrop: 'morning_porch',
+        text: 'Você continua morando e plantando no Rio Claro, no seu ritmo, ano 4 em diante. Quem sabe um dia o vento não vira e a fazenda volta para mãos do vale?',
+      },
+    ],
+  },
+
+  final_independente: {
+    id: 'final_independente',
+    title: 'Epílogo — Independente, do Seu Jeito',
+    chapterLabel: 'Assembleia Final · Fim do Ano 3',
+    steps: [
+      {
+        speaker: 'thomas',
+        speakerName: 'Assembleia do Vale do Rio Claro',
+        backdrop: 'village_square',
+        text: 'Nem triunfo nem venda: a assembleia mantém a Fazenda Sol Nascente com você. A cooperativa segue menor, a AgroVale fica na espreita — mas a terra, a feira e o rio continuam seus.',
+      },
+      {
+        speaker: 'grandfather',
+        speakerName: 'Voz da Memória',
+        mood: 'happy',
+        backdrop: 'sunset_farm',
+        text: '“Equilíbrio também é colheita, meu neto. Nem toda vitória faz barulho — algumas só fazem sombra boa para descansar.”',
+      },
+      {
+        speaker: 'thomas',
+        speakerName: 'Prefeito Heitor',
+        mood: 'happy',
+        backdrop: 'morning_porch',
+        text: 'Jogo livre daqui em diante: ano 4+, festivais, concursos e segredos sem prazo. E se um dia quiser fortalecer a cooperativa até o triunfo, o vale está aqui.',
+      },
+    ],
+  },
+
   fainted_clinic: {
     id: 'fainted_clinic',
     title: 'Exaustão no Campo',
@@ -864,8 +1155,8 @@ export function createStarterMailbox(): MailLetter[] {
       id: 'mail_ann_kitchen',
       sender: 'Ana Clara (Pousada)',
       senderId: 'ann',
-      title: '20 Receitas na Cozinha da Fazenda!',
-      body: 'Oi!! Sabia que agora há 24 receitas deliciosas, com qualidade de prato (Boa ★ e Obra-prima ★★) para preparar na sua Casa da Fazenda? Também colocamos a TV com Clima, Sorte do Dia e Produto em Alta (+35%)!',
+      title: '26 Receitas na Cozinha da Fazenda!',
+      body: 'Oi!! Sabia que agora há 26 receitas deliciosas (duas aprendidas com a vila e a TV), com qualidade de prato (Boa ★ e Obra-prima ★★) para preparar na sua Casa da Fazenda? Também colocamos a TV com Clima, Sorte do Dia e Produto em Alta (+35%)!',
       dayReceived: 'Primavera 1, Ano 1',
       read: false,
     },
@@ -935,10 +1226,28 @@ export function syncStoryProgress(world: WorldState): void {
   if (world.stats.zonesVisited.includes('orchard')) pages.add(6);
   if (world.stats.totalArtisanCrafted >= 3 || world.museumDonated.length >= 3) pages.add(7);
   if (story.spouseId || maxFriend >= 300) pages.add(8);
+  // v0.6.0: páginas 9–12 amarradas aos arcos dos anos 2 e 3.
   if (world.year >= 2) pages.add(9);
-  if (world.year >= 2 && seasonIdx >= 1) pages.add(10);
+  if (
+    world.year > 2 ||
+    (world.year === 2 && (seasonIdx > 1 || (world.season === 'verao' && world.day >= 8)))
+  ) {
+    pages.add(10);
+  }
   if (world.year >= 3) pages.add(11);
-  if (world.year >= 3 && seasonIdx >= 2) pages.add(12);
+  if (world.year > 3 || (world.year === 3 && seasonIdx >= 2)) pages.add(12);
+
+  // v0.6.0: flags dos arcos da seca, da escola, da marca e da assembleia.
+  const phase = droughtPhase(world);
+  if (phase) flags.seca_ano2 = true;
+  if (phase === 'chuva_salvadora' || phase === 'recuperacao') flags.seca_superada = true;
+  if (world.year >= 2) flags.escola_rural_ameacada = true;
+  if (world.year > 2 || (world.year === 2 && seasonIdx >= 2)) flags.escola_rural_salva = true;
+  if (world.year >= 3) flags.marca_cooperativa = true;
+  if (pages.size >= 12) flags.caderno_completo = true;
+  if (flags.caderno_completo && flags.cooperativa_reaberta) {
+    flags.banco_sementes_completo = true;
+  }
 
   story.notebookPages = [...pages].sort((a, b) => a - b);
   story.chapter = computeStoryChapter(world);
@@ -948,19 +1257,45 @@ export function syncStoryProgress(world: WorldState): void {
 export function getStoryObjective(world: WorldState): { title: string; detail: string } {
   const flags = world.story.flags ?? {};
   const pages = world.story.notebookPages ?? [1];
-  if (world.year >= 4) {
+  if (world.year >= 4 || world.story.evaluation) {
+    const ending = world.story.evaluation
+      ? ENDING_LABELS[world.story.evaluation.ending].title
+      : 'Guardião do Vale do Rio Claro';
     return {
-      title: 'Guardião do Vale do Rio Claro',
-      detail: 'A assembleia decidiu a seu favor. Continue cultivando, celebrando e completando coleções no seu ritmo.',
+      title: ending,
+      detail: `Assembleia realizada${world.story.evaluation ? ` (nota ${world.story.evaluation.total}/100)` : ''}. Jogo livre: continue cultivando, celebrando concursos e completando coleções no seu ritmo.`,
     };
   }
   if (world.year === 3) {
+    const prep = assemblyPrep(world);
+    const done = prep.filter((item) => item.done).length;
+    const next = prep.find((item) => !item.done);
     return {
       title: 'Preparar a assembleia final',
-      detail: `Fortaleça a cooperativa, recupere as páginas do caderno (${pages.length}/12) e celebre os festivais do ano 3.`,
+      detail: `Preparação comunitária ${done}/${prep.length} concluída${next ? ` — próximo: ${next.label} (${next.current}/${next.target})` : ' — tudo pronto!'}. Caderno ${pages.length}/12 páginas. A avaliação é no fim do inverno.`,
     };
   }
   if (world.year === 2) {
+    const phase = droughtPhase(world);
+    if (phase === 'alerta') {
+      return {
+        title: 'O rio está baixando',
+        detail: 'O verão vem sem chuva: guarde sementes, encha o regador e prepare-se para decidir a partilha da água com a cooperativa.',
+      };
+    }
+    if (phase === 'seca' || phase === 'pico') {
+      return {
+        title: phase === 'pico' ? 'Pico da seca: cuide da água' : 'Seca do ano 2: partilha da água',
+        detail:
+          'Sem chuva e com o rio baixo, planta sem água perde crescimento no pico. Regue com critério, mantenha a feira cheia e apoie a escola rural.',
+      };
+    }
+    if (phase === 'chuva_salvadora' || phase === 'recuperacao') {
+      return {
+        title: 'A chuva voltou ao vale',
+        detail: 'Rio se recuperando e escola rural salva. Replante, celebre os festivais e prepare o ano 3 da marca da cooperativa.',
+      };
+    }
     return {
       title: 'Seca e comunidade',
       detail: 'Cuide da água, apoie a escola rural e mantenha a feira da cooperativa cheia durante o ano 2.',
@@ -984,10 +1319,26 @@ export function getStoryObjective(world: WorldState): { title: string; detail: s
   };
 }
 
-/** Cutscene de história para a manhã atual (ano 1), se ainda não vista. */
+/** Cutscene de história para a manhã atual, se ainda não vista. */
 export function getStoryCutsceneForMorning(world: WorldState): string | null {
   const seen = world.story.seenCutscenes;
   const flags = world.story.flags ?? {};
+  // v0.6.0: epílogo pendente tem prioridade na manhã seguinte à assembleia.
+  if (flags.avaliacao_pendente && world.story.evaluation) {
+    return `final_${world.story.evaluation.ending}`;
+  }
+  // v0.6.0: arcos dos anos 2 e 3 por data (uma cena por manhã).
+  const datedScenes: Array<[boolean, string]> = [
+    [world.year === 2 && world.season === 'primavera' && world.day >= 22, 'ano2_seca_alerta'],
+    [world.year === 2 && world.season === 'verao' && world.day >= 1, 'ano2_partilha_agua'],
+    [world.year === 2 && world.season === 'verao' && world.day >= 26, 'ano2_chuva_salvadora'],
+    [world.year === 2 && world.season === 'outono' && world.day >= 5, 'ano2_escola_rural'],
+    [world.year === 3 && world.season === 'primavera' && world.day >= 3, 'ano3_marca_cooperativa'],
+    [world.year === 3 && world.season === 'outono' && world.day >= 10, 'ano3_oferta_final'],
+  ];
+  for (const [due, id] of datedScenes) {
+    if (due && !seen.includes(id)) return id;
+  }
   if (
     world.year === 1 &&
     world.season === 'primavera' &&
@@ -1139,6 +1490,81 @@ export function createMilestoneLetters(world: WorldState): MailLetter[] {
       senderId: 'thomas',
       title: 'Felicidades aos Recém-Casados!',
       body: 'A cerimônia da Aliança do Vale foi a mais emocionante dos últimos 20 anos na Vila do Rio Claro! Desejo que a Fazenda Sol Nascente seja sempre repleta de amor, paz e grandes colheitas!',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+
+  // v0.6.0: cartas dos arcos dos anos 2 e 3
+  const phase = droughtPhase(world);
+  if (phase === 'alerta' && !existingIds.has('mail_seca_alerta')) {
+    added.push({
+      id: 'mail_seca_alerta',
+      sender: 'Cooperativa do Rio Claro',
+      senderId: 'jeff',
+      title: 'Alerta de seca — verão do ano 2',
+      body: 'Vizinho, o rio baixou abaixo da marca antiga e a previsão é de verão sem chuva. No primeiro dia do verão a cooperativa decide a partilha da água: rodízio, prioridade ou mutirão da nascente. Pense com carinho — a escolha ecoa até a assembleia.',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+  if (phase === 'pico' && !existingIds.has('mail_seca_pico')) {
+    added.push({
+      id: 'mail_seca_pico',
+      sender: 'Clara (Botânica do Lago)',
+      senderId: 'goddess',
+      title: 'O rio virou fio — cuide das plantas',
+      body: 'Estamos no pico da seca: planta que passa o dia sem água perde crescimento, e o poço rende menos sem rodízio ou mutirão. A página 10 do caderno do seu avô está perto da margem baixa do lago. A chuva vem no dia 26 — aguenta firme!',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+  if (flags.escola_rural_salva && !existingIds.has('mail_escola_salva')) {
+    added.push({
+      id: 'mail_escola_salva',
+      sender: 'Marina (Biblioteca)',
+      senderId: 'mary',
+      title: 'A escola rural fica!',
+      body: 'Conseguimos: o município voltou atrás e a escola rural continua aberta, com professor novo vindo da cidade de volta para casa. A página 9 do caderno do seu avô virou cartaz na parede. Obrigada por segurar essa com a vila!',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+  if (flags.marca_cooperativa && !existingIds.has('mail_marca_cooperativa')) {
+    added.push({
+      id: 'mail_marca_cooperativa',
+      sender: 'Jorge (Armazém)',
+      senderId: 'jeff',
+      title: 'Nasceu a marca Vale do Rio Claro!',
+      body: 'Queijo, geleia, mel e farinha com a nossa marca já estão na cidade! Este é o ano da assembleia: fazenda, amizades, comunidade, museu, segredos e escolhas contam. O diário (aba História) mostra sua preparação.',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+  if (
+    world.year === 3 &&
+    world.season === 'inverno' &&
+    world.day >= 25 &&
+    !existingIds.has('mail_assembleia_vespera')
+  ) {
+    added.push({
+      id: 'mail_assembleia_vespera',
+      sender: 'Prefeito Heitor',
+      senderId: 'thomas',
+      title: 'A assembleia é no fim do inverno',
+      body: 'Faltam poucos dias para a assembleia que decide o destino da Fazenda Sol Nascente. Confira a preparação no diário, celebre a Noite das Histórias e durma tranquilo: o vale viu seu trabalho nestes 3 anos.',
+      dayReceived: stamp,
+      read: false,
+    });
+  }
+  if (world.story.evaluation && !existingIds.has('mail_avaliacao_final')) {
+    const ev = world.story.evaluation;
+    added.push({
+      id: 'mail_avaliacao_final',
+      sender: 'Cooperativa do Rio Claro',
+      senderId: 'thomas',
+      title: `Ata da assembleia — nota ${ev.total}/100`,
+      body: `${ENDING_LABELS[ev.ending].epilogue} Critérios: fazenda ${ev.farm}, relacionamentos ${ev.relationships}, comunidade ${ev.community}, segredos/museu ${ev.secretsMuseum}, escolhas ${ev.storyChoices}.`,
       dayReceived: stamp,
       read: false,
     });

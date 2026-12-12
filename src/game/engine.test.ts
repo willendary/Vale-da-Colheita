@@ -52,9 +52,9 @@ test('32x22 expanded 6-zone world starts with 160 farm plots, 24 greenhouse plot
   assert.equal(ZONE_LIST.length, 6);
   assert.equal(VILLAGER_LIST.length, 10);
   assert.equal(Object.keys(CROPS).length, 13);
-  assert.equal(RECIPES.length, 24);
-  assert.equal(QUESTS.length, 30);
-  assert.equal(ACHIEVEMENTS.length, 33);
+  assert.equal(RECIPES.length, 26);
+  assert.equal(QUESTS.length, 36);
+  assert.equal(ACHIEVEMENTS.length, 36);
   assert.equal(ARTISAN_RECIPES.length, 11);
   assert.equal(MUSEUM_DONATABLE_ITEMS.length, 20);
 

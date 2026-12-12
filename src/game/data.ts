@@ -73,7 +73,7 @@ export const FARM_UPGRADE_COSTS = {
     wood: 10,
     stone: 8,
     name: 'Cozinha Completa',
-    description: 'Desbloqueia as 24 receitas da sua Casa da Fazenda, com qualidade de prato!',
+    description: 'Desbloqueia as 26 receitas da sua Casa da Fazenda, com qualidade de prato!',
   },
   expandedBag: {
     gold: 1400,

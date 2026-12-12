@@ -81,6 +81,7 @@ import {
   shopHoursLabel,
 } from '../game/routines';
 import { CUTSCENES, GRANDFATHER_DIARY_ENTRIES, STORY_CHAPTERS, getStoryObjective } from '../game/story';
+import { ENDING_LABELS, assemblyPrep, droughtPhase } from '../game/finale';
 import type {
   AnimalType,
   DaySummary,
@@ -164,6 +165,7 @@ interface GameModalsProps {
   onReplayCutscene: (cutsceneId: string) => void;
   onChangeSeason: (season: Season, weather?: Weather) => void;
   onCheckTvEasterEgg: () => void;
+  onLearnTvRecipe: () => void;
   onConfirmSleep: () => void;
   onSaveNow: () => void;
   onRestartFarm: () => void;
@@ -220,6 +222,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onReplayCutscene,
   onChangeSeason,
   onCheckTvEasterEgg,
+  onLearnTvRecipe,
   onConfirmSleep,
   onSaveNow,
   onRestartFarm,
@@ -997,6 +1000,27 @@ export const GameModals: React.FC<GameModalsProps> = ({
                   </p>
                 </div>
 
+                {/* Canal 6 · Receitas do Vale (v0.6.0) */}
+                <div className="rounded-xl bg-[#fff3d6] border-2 border-[#d99d36] p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-[#8a4d0e]">
+                      Canal 6 · Receitas do Vale
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#6b4222] mt-0.5">
+                      {(world.story.learnedRecipes ?? []).includes('rec_cha_nascente')
+                        ? 'Chá da Nascente aprendido! Flor da Lua + Mel Floral na sua cozinha.'
+                        : 'Hoje: Chá da Nascente, o chá do mutirão. Assista para aprender a receita!'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onLearnTvRecipe}
+                    className="min-h-[36px] px-3 rounded-lg bg-[#b97a1e] hover:bg-[#a06815] text-xs font-extrabold text-white shrink-0 cursor-pointer"
+                  >
+                    Assistir
+                  </button>
+                </div>
+
                 {/* Fita VHS do Avô · Canal 4 */}
                 <div className="rounded-xl bg-[#4a3623] border-2 border-[#8c6742] p-3 flex items-center justify-between gap-3 text-[#fff7e6]">
                   <div className="min-w-0">
@@ -1108,9 +1132,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     <div className="grid grid-cols-1 gap-2">
                       {RECIPES.map((rec) => {
                         const out = ITEMS[rec.resultItemId];
-                        const canCook = rec.ingredients.every(
-                          (ing) => (world.inventory[ing.itemId] ?? 0) >= ing.qty
-                        );
+                        const locked =
+                          Boolean(rec.learnedFrom) &&
+                          !(world.story.learnedRecipes ?? []).includes(rec.id);
+                        const canCook =
+                          !locked &&
+                          rec.ingredients.every(
+                            (ing) => (world.inventory[ing.itemId] ?? 0) >= ing.qty
+                          );
                         const quality = computeDishQuality(rec, world.skills.culinaria.level);
                         const qualityPrice = saleUnitPrice(world, rec.resultItemId, quality).unitPrice;
                         return (
@@ -1130,12 +1159,14 @@ export const GameModals: React.FC<GameModalsProps> = ({
                                   </span>
                                 </p>
                                 <p className="text-[11px] font-semibold text-[#6b4222]">
-                                  {rec.ingredients
+                                  {locked
+                                    ? `🔒 Receita não aprendida — ${rec.learnedFrom}`
+                                    : rec.ingredients
                                     .map((ing) => {
                                       const have = world.inventory[ing.itemId] ?? 0;
                                       return `${ITEMS[ing.itemId].shortName} (${have}/${ing.qty})`;
                                     })
-                                    .join(' + ')}
+                                      .join(' + ')}
                                 </p>
                               </div>
                             </div>
@@ -1861,6 +1892,68 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     </p>
                   </div>
                 </div>
+
+                {/* v0.6.0: seca, preparação da assembleia e avaliação final */}
+                {droughtPhase(world) && (
+                  <div className="rounded-xl bg-[#fdeeda] border-2 border-[#d98a2b] p-3">
+                    <p className="text-xs font-extrabold text-[#8a4d0e]">
+                      ☀️ Seca do ano 2 · fase: {droughtPhase(world)}
+                    </p>
+                    <p className="text-xs font-semibold text-[#6b4222] mt-0.5">
+                      {world.story.droughtChoice
+                        ? 'Partilha da água decidida na cooperativa. No pico, planta sem água perde crescimento.'
+                        : 'A cooperativa ainda vai decidir a partilha da água no verão.'}
+                    </p>
+                  </div>
+                )}
+                {(world.year >= 2 || world.story.evaluation) && (
+                  <div className="rounded-xl bg-[#efe0bd] border-2 border-[#b38f5c] p-3 space-y-1.5">
+                    <h4 className="font-pixel text-xs font-bold text-[#3a2314]">
+                      Preparação da Assembleia (fim do ano 3)
+                    </h4>
+                    {assemblyPrep(world).map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-2 text-xs font-bold">
+                        <span className={item.done ? 'text-[#2b6b26]' : 'text-[#4f321c]'}>
+                          {item.done ? '✓' : '○'} {item.label}
+                        </span>
+                        <span className="tabular-nums text-[#7c502b]">
+                          {Math.min(item.current, item.target)}/{item.target}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {world.story.evaluation && (
+                  <div className="rounded-xl bg-[#e7f7ea] border-2 border-[#5ba365] p-3 space-y-1.5">
+                    <h4 className="font-pixel text-xs font-bold text-[#1f5228]">
+                      {ENDING_LABELS[world.story.evaluation.ending].title} · Nota{' '}
+                      {world.story.evaluation.total}/100
+                    </h4>
+                    {(
+                      [
+                        ['Fazenda', world.story.evaluation.farm],
+                        ['Relacionamentos', world.story.evaluation.relationships],
+                        ['Comunidade', world.story.evaluation.community],
+                        ['Segredos e museu', world.story.evaluation.secretsMuseum],
+                        ['Escolhas da história', world.story.evaluation.storyChoices],
+                      ] as Array<[string, number]>
+                    ).map(([label, value]) => (
+                      <div key={label} className="flex items-center gap-2 text-xs font-bold text-[#2b4a2e]">
+                        <span className="w-36 shrink-0">{label}</span>
+                        <span className="flex-1 h-2.5 rounded-full bg-[#cfe6d2] overflow-hidden">
+                          <span
+                            className="block h-full bg-[#3b7d31]"
+                            style={{ width: `${value}%` }}
+                          />
+                        </span>
+                        <span className="tabular-nums">{value}</span>
+                      </div>
+                    ))}
+                    <p className="text-xs font-semibold leading-relaxed text-[#2b4a2e]">
+                      {ENDING_LABELS[world.story.evaluation.ending].epilogue}
+                    </p>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                   <div className="rounded-xl bg-[#efe0bd] border border-[#b38f5c] p-2">
@@ -2771,6 +2864,18 @@ export const GameModals: React.FC<GameModalsProps> = ({
           {summary.spritesHelpedSummary && (
             <div className="rounded-xl bg-[#e7f7ea] border border-[#5ba365] p-2.5 text-xs font-extrabold text-[#1f5228] text-center">
               🧑‍🌾 Aprendizes Rurais: {summary.spritesHelpedSummary}
+            </div>
+          )}
+
+          {summary.droughtNote && (
+            <div className="rounded-xl bg-[#fdeeda] border border-[#d98a2b] p-2 text-xs font-bold text-[#7a4a08] text-center">
+              ☀️ {summary.droughtNote}
+            </div>
+          )}
+
+          {summary.evaluationNote && (
+            <div className="rounded-xl bg-[#e7f7ea] border border-[#5ba365] p-2.5 text-xs font-extrabold text-[#1f5228] text-center">
+              🏆 {summary.evaluationNote} Veja o detalhamento na aba História do diário.
             </div>
           )}
 
